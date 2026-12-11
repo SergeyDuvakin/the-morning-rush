@@ -139,7 +139,8 @@ function m3Fine(z,why){ if(why==='hare'){ m3Caught('валидатор'); return
 // ---------- ЗОНА: перрон — табло врёт (M3-2) ----------
 // Табло: «ВАГОН N ↔» над разметкой; реальная остановка сдвинута (±½ вагона, двери не там); полосы света у реальных дверей за 1.5 с до остановки.
 ZONES.mplat={ title:z=>'ПЕРРОН · '+M3_COL[z.kind].n+' · ТАБЛО: ВАГОН '+z.board,
-  tip:z=>'табло может врать — смотри, где реально открылись двери, подойди к ним и жми «ВОЙТИ»',
+  // A-05: подсказка — одна правда здесь (текст 4.1.5 перенесён из r414.js, там строка удалена)
+  tip:function(z){ if(z.boarded) return 'внутри!'; if(z.ph==='open'||z.ph==='closing') return z.atDoor?'жми «ВОЙТИ»':'подойди к открытой двери и жми «ВОЙТИ»'; return 'жди поезд у платформы'; },
   init(z){ z.len=W; const L=z.len, P2=M3.EXT_BODY+M3.EXT_GAP; z.pitch=P2; z.ph='wait'; z.pT=4.2; z.trainX=-L*1.4; z.boarded=false; z.trains=0; z.inN=0;
     // ожидаемые двери (разметка) — вагоны 1.. справа налево; голова поезда (нос) справа
     z.headX=L-60-178; const dOff=z.kind==='mck'?76:67; z.dOff=dOff; z.cars=[]; for(let k=1;k<=7;k++){ const x0=k===1?z.headX:z.headX-(k-1)*P2; z.cars.push({k,x0,door:x0+(k===1?dOff:dOff-2)}); }

@@ -265,8 +265,6 @@ try{
 
 
 // tip/подсказки: широкая зона у двери (не «полоска»)
-try{ if(ZONES.plat){ ZONES.plat.tip=function(z){ if(z.boarded) return 'ты в вагоне!'; if(z.ph==='open'||z.ph==='closing') return z.atDoor?'жми «ВОЙТИ» у открытой двери':'подойди к открытой двери вагона и жми «ВОЙТИ»'; return z.ph==='arrive'?'поезд подходит — встань у вагона':'жди следующий поезд'; }; } }catch(e){}
-try{ if(ZONES.mplat){ ZONES.mplat.tip=function(z){ if(z.boarded) return 'внутри!'; if(z.ph==='open'||z.ph==='closing') return z.atDoor?'жми «ВОЙТИ»':'подойди к открытой двери и жми «ВОЙТИ»'; return 'жди поезд у платформы'; }; } }catch(e){}
 
 // ---------- 5) ТАБЛО «ПРОБЕЙСЯ К ДВЕРИ»: тоньше линия, заметный СМЕНИТЬ, МЕНЮ+ГЕРОЙ без overlap ----------
 { const _md=typeof m5Dims==='function'?m5Dims:null;

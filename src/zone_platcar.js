@@ -1,7 +1,8 @@
 'use strict';
 // ================= ЗОНА: ПЛАТФОРМА — пробиться к дверям =================
 ZONES.plat={ title:z=>z.short?'КОРОТКИЙ ПОЕЗД!':z.babatank?'ПЛАТФОРМА · БАБУШКА-ТАНК':'ПЛАТФОРМА',
-  tip:z=>'подойди к открытой двери и жми «ВОЙТИ»; полна — жми «ВОЙТИ» много раз',
+  // A-05: подсказка — одна правда здесь (текст 4.1.5 перенесён из r414.js, там строка удалена)
+  tip:function(z){ if(z.boarded) return 'ты в вагоне!'; if(z.ph==='open'||z.ph==='closing') return z.atDoor?'жми «ВОЙТИ» у открытой двери':'подойди к открытой двери вагона и жми «ВОЙТИ»'; return z.ph==='arrive'?'поезд подходит — встань у вагона':'жди следующий поезд'; },
   init(z){ z.len=Math.max(W,560); const L=z.len; z.ph='arrive'; z.pT=2.2; z.trainX=L+40; z.boarded=false; z.sq=0; z.trains=0;
     z.doors=[]; if(z.short){ z.shX=Math.round(Math.min(L*.45,W*.5-70)); z.doors.push({x:z.shX+90,cap:ri(2,3),n:0,open:0}); } else for(let x=110;x<L-40;x+=Math.max(80,Math.round((L-130)/Math.max(3,Math.round((L-130)/95))))) z.doors.push({x,cap:ri(2,5),n:0,open:0});
     if(z.cols){ for(let x=180;x<L-60;x+=150){ z.solids.push([x-6,z.y0+16,x+6,z.y0+26]); } }
