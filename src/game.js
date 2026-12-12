@@ -31,7 +31,7 @@ function spawnWave(list,A){ const lv=G.lv; for(const [i,t] of list.entries()){
   const side=i%2?-1:1; let x=side>0?G.camLock[1]+10+i*8:G.camLock[0]-10-i*8, y=rnd(FY0+6,FY1-2), z=0;
   if(A.fromCols){ const cols=G.ens.filter(c=>c.kind==='column'&&!c.broken&&c.x>G.camLock[0]&&c.x<G.camLock[1]); if(cols.length){ const c=pick(cols); x=c.x+rnd(-4,4); y=FY0+4; } }
   if(lv.dropIn){ x=rnd(G.camLock[0]+30,G.camLock[1]-30); z=150+i*30; }
-  const e=makeEnemy(t,x,y); e.z=z; if(z) { e.set('fly'); e.down=false; e.vz=-10; e.hp=e.maxhp; e.onLand=v=>{ e.set('idle'); e.sq=1.4; parts(e.x,e.y,0,8,'#ccc',50,40,.4); shake(1); SFX.land(); pop('ПОСАДКА',e.x,e.y-40,'#fff',6); }; }
+  const e=makeEnemy(t,x,y); e.z=z; if(z) { e.set('fly'); e.down=false; e.vz=-10; e.hp=e.maxhp; e.onLand=v=>{ e.set('idle'); FEEL.squash(e,'land'); parts(e.x,e.y,0,8,'#ccc',50,40,.4); shake(1); SFX.land(); pop('ПОСАДКА',e.x,e.y-40,'#fff',6); }; }
   { const d=lv.w*7+lv.i; const k=d<3?.85:1+d*.008; e.dmg*=k; e.maxhp=e.hp=Math.round(e.hp*(1+d*.01)*10)/10; e.spd*=1+d*.012; e.diffK=k; }
   if(t==='walker'||EN[t].walker) e.dir=side>0?-1:1;
   G.ens.push(e); }
@@ -64,7 +64,7 @@ function playUpdate(dt){ const h=G.hero, lv=G.lv; if(window.__botTick&&!paused) 
   if(G.stop>0){ G.stop-=dt; return; }
   G.time+=dt; G.coffeeT=Math.max(0,(G.coffeeT||0)-dt); G.comboT-=dt; if(G.comboT<=0) G.combo=0;
   if(G.msg){ G.msg.t-=dt; if(G.msg.t<=0) G.msg=null; }
-  heroUpdate(h,dt); if(h.hic>0){ h.hic-=dt; if(Math.random()<dt*2){ pop('ик',h.x,h.y-50,'#fff',6); h.sq=.85; } }
+  heroUpdate(h,dt); if(h.hic>0){ h.hic-=dt; if(Math.random()<dt*2){ pop('ик',h.x,h.y-50,'#fff',6); FEEL.squash(h,'hic'); } }
   // вежливые: кнопка «ДА»
   for(const e of G.ens) enemyUpdate(e,dt);
   G.ens=G.ens.filter(e=>!e.dead);

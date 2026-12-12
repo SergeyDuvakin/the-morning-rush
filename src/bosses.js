@@ -5,10 +5,10 @@ const BOSSES={
   turnstile:{n:'ТУРНИКЕТ-МУТАНТ',sub:'Приложите лицо',hp:70},
   controller:{n:'КОНТРОЛЁР АПОКАЛИПСИСА',sub:'Ваш билетик?',hp:100,spec:()=>mkSpec({skin:'#e8b48a',hairStyle:'bigcap',hair:'#2a3a8a',top:'#2a3a8a',belly:'#3a4a9a',pants:'#1a2a5a',headR:9,bodyW:16,bodyH:15,legH:9,acc:['bigcap','whistle'],face:{eyeL:2,eyeR:4,seed:4,mouth:'smug',stubble:1}})},
 };
-function makeBoss(k,x,y){ const B=BOSSES[k]; const e=new Actor(x,y,B.spec?B.spec():null); Object.assign(e,{boss:k,B,hp:B.hp,maxhp:B.hp,T:{},type:'boss',ph:1,act:'intro',actT:0,scale:1.25}); e.onLand=()=>{e.sq=1.3; shake(2);};
+function makeBoss(k,x,y){ const B=BOSSES[k]; const e=new Actor(x,y,B.spec?B.spec():null); Object.assign(e,{boss:k,B,hp:B.hp,maxhp:B.hp,T:{},type:'boss',ph:1,act:'intro',actT:0,scale:1.25}); e.onLand=()=>{FEEL.squash(e,'boss_land'); shake(2);};
   e.onHit=(d,kx,heavy,kind)=>{ if(k==='turnstile'&&!e.open){ pop('ДЗЫНЬ — ЖДИ ЗЕЛЁНУЮ',e.x,e.y-80,'#ccc',7); SFX.whiff(); return false; }
     if(k==='babatank'&&!e.stuck){ e.hp-=d*.5; e.flash=.1; SFX.hit(); pop('−'+(d*.5).toFixed(1),e.x,e.y-70,'#ccc',6); if(e.hp<=0) bossDie(e); return false; }
-    e.hp-=d; e.flash=.12; e.sq=.85; SFX.hit(); G.score+=20; addCombo(); hitstop(.04); shake(1); parts(e.x,e.y,30,6,['#fff','#ffe066'],70,90,.4); if(e.hp<=0) bossDie(e); return false; };
+    e.hp-=d; e.flash=.12; FEEL.squash(e,'boss_hit'); SFX.hit(); G.score+=20; addCombo(); FEEL.hitstop('boss_hit'); shake(1); parts(e.x,e.y,30,6,['#fff','#ffe066'],70,90,.4); if(e.hp<=0) bossDie(e); return false; };
   if(k==='turnstile'){ e.noHit=false; e.r=30; }
   return e; }
 function bossDie(e){ if(e.dying) return; e.dying=true; e.act='die'; e.actT=0; SFX.ko(); haptic('success'); shake(6); hitstop(.25); say(e.B.n+' ПОВЕРЖЕН!',2.5,P.edge); G.score+=2000; quest('boss'); }

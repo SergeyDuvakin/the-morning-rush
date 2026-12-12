@@ -41,7 +41,7 @@ function exitUpdate(dt){ const h=G.hero, lv=G.lv;
   else EX.endT+=dt;
   let tx=clamp(h.x-W*.45,0,Math.max(0,lv.len-W)); G.cam+=(tx-G.cam)*Math.min(1,dt*6); G.shake=Math.max(0,G.shake-dt*14); }
 function exitShove(h,reach,force,name,all){ if(h.st!=='dash') { h.set('atk'); h.atkPose=pick(['p1','p2']); } SFX.whiff(); let n=0;
-  for(const e of G.ens){ if(!e.crowd) continue; const dx=(e.x-h.x)*(all?Math.sign(e.x-h.x):h.face); if(dx>-4&&dx<reach&&Math.abs(e.y-h.y)<12){ const f=force/(e.mass||1); e.home.x+=(e.x>h.x?1:-1)*f*.25; e.home.y=clamp(e.home.y+(e.y>h.y?1:-1)*f*.12,FY0+4,FY1); e.flash=.1; e.sq=.8; n++; if(e.type==='sleeper'&&Math.random()<.5) pop('ЧЁ?!',e.x,e.y-52,P.red,7); } }
+  for(const e of G.ens){ if(!e.crowd) continue; const dx=(e.x-h.x)*(all?Math.sign(e.x-h.x):h.face); if(dx>-4&&dx<reach&&Math.abs(e.y-h.y)<12){ const f=force/(e.mass||1); e.home.x+=(e.x>h.x?1:-1)*f*.25; e.home.y=clamp(e.home.y+(e.y>h.y?1:-1)*f*.12,FY0+4,FY1); e.flash=.1; FEEL.squash(e,'shove'); n++; if(e.type==='sleeper'&&Math.random()<.5) pop('ЧЁ?!',e.x,e.y-52,P.red,7); } }
   if(n){ SFX.hit(); shake(1); haptic('light'); } }
 function drawExit(){ G.labels=[]; buttons=[]; const lv=G.lv, h=G.hero; const shx=G.shake>0?Math.round(rnd(-G.shake,G.shake)):0; ctx.save(); ctx.translate(shx,0);
   drawBG(G.cam); twistDraw(lv,'back');

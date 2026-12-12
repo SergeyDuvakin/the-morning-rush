@@ -56,14 +56,14 @@ function hitTest(a,reach,depth,zr,cb){ let n=0; for(const e of G.ens){ if(e.dead
   if(dx>-6&&dx<reach+(e.boss?12:0)&&Math.abs(e.y-a.y)<depth&&Math.abs(e.z-a.z)<zr){ cb(e); n++; } } return n; }
 function dmgEnemy(e,d,kx,kz,heavy,kind){ const H=G.hero; if(e.koed||e.st==="ko"||e.dead) return;
   if(e.onHit&&e.onHit(d,kx,heavy,kind)===false) return;
-  e.hp-=d; e.flash=.12; e.sq=.7; G.score+=10*d*Math.max(1,comboMul()); addCombo(); G.rage=Math.min(100,G.rage+d*3.5);
+  e.hp-=d; e.flash=.12; FEEL.squash(e,'hit_heavy'); G.score+=10*d*Math.max(1,comboMul()); addCombo(); G.rage=Math.min(100,G.rage+d*3.5);
   const px=e.x, py=e.y; parts(px,py,e.z+22,heavy?10:5,['#fff','#ffe066','#ff9a3a'],heavy?90:60,90,.4);
-  if(heavy||e.hp<=0){ e.set('fly'); e.vx=kx; e.vz=Math.max(kz,90); e.vy=rnd(-20,20); e.down=true; SFX.heavy(); hitstop(.08); shake(3); haptic('medium'); pop(pick(BOOM),px,py-e.z-36,pick(['#fff','#ffd23f','#ff7ab8','#3ff0ff']),heavy?10:8); }
-  else { e.set('hurt'); e.vx=kx*.35; e.tele=0; SFX.hit(); hitstop(.045); shake(1); haptic('light'); }
+  if(heavy||e.hp<=0){ e.set('fly'); e.vx=kx; e.vz=Math.max(kz,90); e.vy=rnd(-20,20); e.down=true; SFX.heavy(); FEEL.hitstop('hit_heavy'); shake(3); haptic('medium'); pop(pick(BOOM),px,py-e.z-36,pick(['#fff','#ffd23f','#ff7ab8','#3ff0ff']),heavy?10:8); }
+  else { e.set('hurt'); e.vx=kx*.35; e.tele=0; SFX.hit(); FEEL.hitstop('hit_light'); shake(1); haptic('light'); }
 }
 function comboMul(){ return G.combo>=50?4:G.combo>=25?3:G.combo>=10?2:1; }
 function addCombo(){ G.combo++; G.comboT=2.2; G.bestCombo=Math.max(G.bestCombo,G.combo);
-  const m={10:'НЕПЛОХО!',25:'ДАВКА!',50:'ЗАКРЫВАЙ ДВЕРИ!',100:'КОНЕЧНАЯ!!!'}[G.combo]; if(m){ pop(m,G.hero.x,G.hero.y-70,P.edge,14,1.4); hitstop(.08); SFX.ding(); haptic('success'); } }
+  const m={10:'НЕПЛОХО!',25:'ДАВКА!',50:'ЗАКРЫВАЙ ДВЕРИ!',100:'КОНЕЧНАЯ!!!'}[G.combo]; if(m){ pop(m,G.hero.x,G.hero.y-70,P.edge,14,1.4); FEEL.hitstop('combo'); SFX.ding(); haptic('success'); } }
 function namedCombo(name,bonus){ G.score+=bonus; pop(name+' +'+bonus,G.hero.x,G.hero.y-80,P.neonCyan,10,1.6); SFX.win(); G.stats.named=(G.stats.named||0)+1; quest('named'); }
 // ---------- эффекты рендер ----------
 function updFX(dt){ for(const p of G.parts){ p.t+=dt; p.vz-=GRAV*.7*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt; if(p.z<0){ p.z=0; p.vz*=-.3; p.vx*=.6; } }

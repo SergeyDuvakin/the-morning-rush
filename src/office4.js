@@ -235,7 +235,7 @@ ZONES.bclift={ title:z=>'ЛИФТОВОЙ ХОЛЛ'+(z.v?' · ЭКСПРЕСС':
     z.hint=z.ph==='open'?(this.atDoor(z)?(z.cap>0?'ЖМИ «ВОЙТИ»':'ЖМИ «ВТИСНУТЬСЯ» ЧАЩЕ!'):'к лифту! ↑'):z.ph==='ride'?'едем на 14…':'жди лифт'; },
   atDoor(z){ const h=G.hero; return z.door>=0&&Math.abs(h.x-z.dx[z.door])<16&&h.y<z.y0+14; },
   ctx(z){ if(z.ph!=='open'||z.in||!(z.open>.6)||!this.atDoor(z)||z.over>0) return {}; if(z.cap>0) return {b:{label:'ВОЙТИ',col:'#2aa860',fn:()=>{ z.cap--; this.board(z,'free'); }}};
-    return {b:{label:'ВТИСНУТЬСЯ',sq:true,col:'#d87a20',fn:()=>{ z.sq+=heroStats().TAP*.9; shake(1); pop(pick(['ЫЫЫ','ХРУСТ','ВДОХ','ПОДВИНЬТЕСЬ']),G.hero.x+(G.hero.x>W*.6?-34:34),G.hero.y-26,'#fff',7); if(z.sq>=1){ z.sq=0; if(Math.random()<.5){ z.over=1.2; tev('lift_overload'); pop('ПИ-И-И! ПЕРЕГРУЗ',z.dx[z.door],z.y0-58,'#ff6a5a',8,1.2); } else { TR.scandal+=6; this.board(z,'sq'); } } }}}; },
+    return {b:{label:'ВТИСНУТЬСЯ',sq:true,col:'#d87a20',fn:()=>{ z.sq+=heroStats().TAP*.9; shake(1); pop(pick(['ЫЫЫ','ХРУСТ','ВДОХ','ПОДВИНЬТЕСЬ']),G.hero.x+(G.hero.x>W*.6?-34:34),G.hero.y-26,'#fff',7); if(z.sq>=1){ FEEL.hitstop('crush'); z.sq=0; if(Math.random()<.5){ z.over=1.2; tev('lift_overload'); pop('ПИ-И-И! ПЕРЕГРУЗ',z.dx[z.door],z.y0-58,'#ff6a5a',8,1.2); } else { TR.scandal+=6; this.board(z,'sq'); } } }}}; },
   prog(z){ const h=G.hero; return (z.in?1000:0)+z.n*30-(z.door>=0?Math.abs(h.x-z.dx[z.door]):0)+z.sq*50; },
   unstick(z){ if(z.ph==='open'&&!z.in){ G.hero.x=z.dx[z.door]; G.hero.y=z.y0+4; this.board(z,'sq'); } else if(z.ph==='wait') z.t1=0; },
   bot(z){ const h=G.hero; if(z.ph!=='open'||z.in) return {x:W*.5,y:(z.y0+z.y1)/2}; const r={x:z.dx[z.door],y:z.y0+4}; if(z.ctxB) r.b=1; return r; },

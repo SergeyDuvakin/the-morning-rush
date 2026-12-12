@@ -28,7 +28,7 @@ ZONES.plat={ title:z=>z.short?'КОРОТКИЙ ПОЕЗД!':z.babatank?'ПЛА�
     if(!open&&z.npcs.length<z.crowd){ const d=z.short?z.doors[0]:pick(z.doors); const e=mkNpc(qType(z.d),Math.random()<.5?6:L-6,rnd(z.y0+6,z.y1)); e.door=d; e.hx=d.x+rnd(-24,24); e.hy=rnd(z.y0+2,z.y1-6); z.npcs.push(e); }
     // Бабушка-Танк: таран к двери, позади — кильватер
     const tk=z.tank; z.wake=false; if(tk&&tk.go){ const d=this.nearDoor(z); const tx=d.x, ty=z.y0; walkTo(tk,tx,ty,70,dt); tk.set('walk');
-      for(const e of z.npcs){ if(e===tk) continue; const dx=e.x-tk.x, dy=(e.y-tk.y)*2; if(Math.hypot(dx,dy)<tk.r+e.r+4){ e.y+=dy>0?14:-14; e.x+=dx>0?6:-6; e.sq=.7; if(Math.random()<.3) bubble(e,'АЙ!',.8); } }
+      for(const e of z.npcs){ if(e===tk) continue; const dx=e.x-tk.x, dy=(e.y-tk.y)*2; if(Math.hypot(dx,dy)<tk.r+e.r+4){ e.y+=dy>0?14:-14; e.x+=dx>0?6:-6; FEEL.squash(e,'crowd'); if(Math.random()<.3) bubble(e,'АЙ!',.8); } }
       const bx=h.x-tk.x, by=(h.y-tk.y)*2; if(Math.hypot(bx,by)<tk.r+h.r+2&&bx>-2&&!h.stun){ tev('tank_hit'); h.stun=.9; h.y+=by>0?16:-16; pop('СНЕСЛА!',h.x,h.y-50,P.red,8); shake(3); SFX.heavy(); }
       if(bx<0&&bx>-30&&Math.abs(by)<16){ z.wake=true; if(!z.wakeSaid){ tev('tank_wake'); z.wakeSaid=1; pop('КИЛЬВАТЕР!',h.x,h.y-52,P.neonLime,8); } }
       if(Math.abs(tk.x-tx)<5&&tk.y<z.y0+5){ tk.go=0; tk.gone=true; tk.hide=true; d.n=Math.max(0,d.n-1); } }
@@ -40,7 +40,7 @@ ZONES.plat={ title:z=>z.short?'КОРОТКИЙ ПОЕЗД!':z.babatank?'ПЛА�
   },
   board(z,d,squeeze){ const h=G.hero; tev(squeeze?'squeeze':'board'); if(z.short) tev('short_board'); z.boarded=true; z.bd=d; z.bT=.9; d.n++; h.pin=true; h.ghost=true; if(z.ph==='closing'&&z.pT<.6){ tev('pinched'); pop('ЗАЖАЛО!',h.x,h.y-52,P.red,9); shake(4); SFX.heavy(); TR.nerves=Math.max(0,TR.nerves-10); } else { pop(squeeze?'ВТИСНУЛСЯ!':'ВОШЁЛ!',h.x,h.y-52,P.neonLime,9); SFX.pick(); } haptic('success'); },
   ctx(z){ const d=z.atDoor; if(!d||z.boarded) return {}; if(d.n<d.cap) return {b:{label:'ВОЙТИ',col:'#2aa860',fn:()=>this.board(z,d)}};
-    return {b:{label:'ВОЙТИ',sq:true,col:'#d87a20',fn:()=>{ const S6=heroStats(); z.sq+=S6.TAP; if(S6.TAPSC) TR.scandal+=S6.TAPSC; z.sqT=.5; shake(1); pop(S6.TAPW||pick(['ЫЫЫ','ХРУСТ','ВДОХ']),G.hero.x,G.hero.y-50,'#fff',7); if(z.sq>=1){ z.sq=0; this.board(z,d,true); TR.scandal+=10; } }}}; },
+    return {b:{label:'ВОЙТИ',sq:true,col:'#d87a20',fn:()=>{ const S6=heroStats(); z.sq+=S6.TAP; if(S6.TAPSC) TR.scandal+=S6.TAPSC; z.sqT=.5; shake(1); pop(S6.TAPW||pick(['ЫЫЫ','ХРУСТ','ВДОХ']),G.hero.x,G.hero.y-50,'#fff',7); if(z.sq>=1){ FEEL.hitstop('crush'); z.sq=0; this.board(z,d,true); TR.scandal+=10; } }}}; },
   prog(z){ const h=G.hero, d=this.nearDoor(z); return (z.boarded?1000:0)-Math.abs(h.x-d.x)-Math.abs(h.y-z.y0)+z.trains*30; },
   unstick(z){ const h=G.hero, d=this.nearDoor(z); h.x=d.x; h.y=z.y0+4; for(const e of z.npcs) if(Math.abs(e.x-d.x)<16&&e.y<z.y0+16) e.y=z.y1; if(z.ph==='open'||z.ph==='closing') this.board(z,d,true); },
   bot(z){ const h=G.hero, d=this.nearDoor(z); const r={x:d.x,y:z.y0}; if(z.tank&&z.tank.go){ r.x=z.tank.x-14; r.y=z.tank.y; } if(z.atDoor) r.b=1; else if(h.den>3&&Math.random()<.04) r.a=1; return r; },

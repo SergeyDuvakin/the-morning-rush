@@ -5,7 +5,7 @@ const HEROES={
   baba:{name:'Бабка Зинаида',spec:()=>HERO_SPECS.baba,hp:15,spd:60,dmg:1.4,reach:28,superName:'А МНЕ ВЫХОДИТЬ!'},
 };
 function makeHero(id,x,y){ const d=HEROES[id]; const h=new Actor(x,y,d.spec()); h.id=id; h.def=d; h.hp=h.maxhp=d.hp; h.chain=0; h.chainT=0; h.buf=null; h.weapon=null; h.lastMove=null;
-  h.onLand=v=>{ h.sq=1.35; SFX.land(); parts(h.x,h.y,0,5,'#bbb',40,30,.3); if(h.st==='jump') h.set('idle'); h.airAtk=false; };
+  h.onLand=v=>{ FEEL.squash(h,'jump'); SFX.land(); parts(h.x,h.y,0,5,'#bbb',40,30,.3); if(h.st==='jump') h.set('idle'); h.airAtk=false; };
   return h; }
 const WEAPONS={
   umbrella:{n:'Мокрый зонт',uses:10,reach:32,dmg:1.5,col:'#2a6ad8'},
@@ -20,7 +20,7 @@ function heroAct(h,ev){ // события ввода
   if(ev==='tap'){ if(h.z>0){ if(!h.airAtk){ h.airAtk=true; h.vx=h.face*60; attackBox(h,24,14,40,1.2,90,140,true,'air'); } return; }
     if(h.st==='atk'&&h.stT<h.atkLen*.6){ h.buf='tap'; return; }
     startAttack(h); }
-  else if(ev==='up'){ if(h.z===0&&h.st!=='slide'){ h.set('jump'); h.vz=205; h.sq=.7; SFX.jump(); } }
+  else if(ev==='up'){ if(h.z===0&&h.st!=='slide'){ h.set('jump'); h.vz=205; FEEL.squash(h,'takeoff'); SFX.jump(); } }
   else if(ev==='down'){ if(h.z===0){ h.set('slide'); h.vx=h.face*(G.lv&&G.lv.syrup?260:170); h.slideHit=new Set(); SFX.whiff(); parts(h.x,h.y,0,6,'#ccc',30,20,.3); G.stats.slides=(G.stats.slides||0)+1; } }
   else if(ev==='left'||ev==='right'){ const d=ev==='right'?1:-1; if(h.z===0){ h.face=d; h.set('dash'); h.vx=d*(h.weapon&&h.weapon.k==='scooter'?300:210); h.dashHit=new Set(); SFX.whiff(); h.lastMove='dash'; h.lastMoveT=G.t;
       if(h.weapon&&h.weapon.k==='scooter') useWeapon(h); } }
@@ -65,7 +65,7 @@ function heroUpdate(h,dt){ const d=h.def; h.chainT-=dt;
 }
 function hurtHero(dmg,kx,heavy,src){ const h=G.hero; if(h.inv>0||h.st==='down'||h.st==='ko'||h.st==='fly'||h.st==='super') return false;
   if(G.cheat) dmg=0;
-  h.hp-=dmg; G.hurtTaken+=dmg; G.combo=0; h.flash=.2; h.sq=.75; G.rage=Math.min(100,G.rage+dmg*7); SFX.hurt(); haptic(heavy?'heavy':'rigid'); shake(heavy?4:2);
+  h.hp-=dmg; G.hurtTaken+=dmg; G.combo=0; h.flash=.2; FEEL.squash(h,'hurt'); G.rage=Math.min(100,G.rage+dmg*7); SFX.hurt(); haptic(heavy?'heavy':'rigid'); shake(heavy?4:2);
   parts(h.x,h.y,24,6,['#fff','#ffb0b0'],60,90,.4);
   if(heavy||h.hp<=0){ h.set('fly'); h.vx=kx; h.vz=150; h.inv=.4; } else { h.set('hurt'); h.vx=kx*.4; h.inv=.35; }
   if(h.weapon&&heavy){ dropWeapon(h); }

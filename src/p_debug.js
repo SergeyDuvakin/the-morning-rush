@@ -24,7 +24,7 @@ function dbgInfo(){ const B=typeof BUILD!=='undefined'?BUILD:{ver:FB6.ver,commit
   let sz=0; try{ sz=new TextEncoder().encode(JSON.stringify(save)).length; }catch(e){ sz=-1; }
   const sa=(()=>{ try{ return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true; }catch(e){ return false; } })();
   const errs=(window.__errs||[]).slice(-10), he=(HOOK.err||[]).slice(-10).map(e=>e.msg);
-  const L=['ВЕРСИЯ '+B.ver+' · commit '+B.commit+' · сборка '+B.date,
+  const L=['ВЕРСИЯ '+B.ver+' · commit '+B.commit+' · сборка '+B.date+' · платформа '+(typeof PLATFORM!=='undefined'?PLATFORM.id:'?'),
     'UA '+String(navigator.userAgent).slice(0,80),
     'ОКНО '+innerWidth+'×'+innerHeight+' · VV '+(vv?Math.round(vv.width)+'×'+Math.round(vv.height):'нет')+' · DPR '+DPR+' · SC '+SC+' · W×H '+W+'×'+H,
     'SA l'+SA.l+' t'+SA.t+' r'+SA.r+' b'+SA.b+' · РЕЖИМ '+(sa?'standalone (экран «Домой»)':'вкладка')+' · СЕЙВ '+(sz/1024).toFixed(1)+' КБ',

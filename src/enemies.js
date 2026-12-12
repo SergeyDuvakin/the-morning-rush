@@ -20,7 +20,7 @@ const EN={
 const KO_GAG={polite:'«Извините…»',bag:'застрял в сумке',aunt:'капуста!',musician:'блямм…',courier:'заказ отменён',sleeper:'zzz…',kid:'НЕЕЕТ, ТЕЛЕФОН',seeds:'тьфу',trainee:'ик-свисть',dancer:'лунная походка',statue:'в музей',tourist:'где выход?'};
 function makeEnemy(type,x,y,o={}){ const T=EN[type]; const e=new Actor(x,y,T.spec?T.spec():null); Object.assign(e,{type,T,hp:T.hp,maxhp:T.hp,spd:T.spd*rnd(.9,1.1),dmg:T.dmg,cd:rnd(.6,1.6),tele:0,atkWind:T.charger?.6:.35},o);
   if(T.sleeper) e.set('sleep'); if(T.stone) e.stone=true; if(T.peaceful) e.noHit=false;
-  e.onLand=v=>{ if(e.st==='fly'){ e.set('down'); e.vx*=.3; parts(e.x,e.y,0,6,'#ccc',50,30,.4); e.sq=1.4; shake(1); } };
+  e.onLand=v=>{ if(e.st==='fly'){ e.set('down'); e.vx*=.3; parts(e.x,e.y,0,6,'#ccc',50,30,.4); FEEL.squash(e,'land'); shake(1); } };
   if(T.shield) e.onHit=(d,kx,heavy,kind)=>{ if(!heavy&&kind!=='slide'&&kind!=='super'&&kind!=='spin'&&Math.sign(kx)===-Math.sign(e.face)&&e.st!=='hurt'){ pop('ДЗЫНЬ',e.x,e.y-40,'#ccc',7); SFX.whiff(); e.vx=kx*.2; e.flash=.05; return false; } };
   if(T.peaceful) e.free=true;
   if(T.peaceful) e.onHit=()=>{ G.score=Math.max(0,G.score-100); pop(type==='mom'?'Совсем уже?! −100':'Э, торт! −100',e.x,e.y-50,'#ff8a8a',8); SFX.hurt(); G.stats.rude=(G.stats.rude||0)+1; return false; };
