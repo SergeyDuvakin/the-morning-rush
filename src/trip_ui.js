@@ -23,11 +23,6 @@ function mapIconBtn(x,y,s,cb,id){ ctx.fillStyle=P.ink; ctx.fillRect(x-2,y-2,s+4,
   const k=Math.max(1,Math.floor(s/14)), w=10*k, h=8*k, ix=Math.round(x+s/2-w/2), iy=Math.round(y+s/2-h/2-1); ctx.fillStyle='#f1e8d4'; ctx.fillRect(ix,iy,w,h); ctx.fillStyle='#c9bb9a'; ctx.fillRect(ix+Math.round(w/3),iy,k,h); ctx.fillRect(ix+Math.round(2*w/3),iy,k,h); ctx.fillStyle='#e8354a'; ctx.fillRect(ix+2*k,iy+2*k,2*k,2*k); ctx.fillStyle='#2aa860'; ctx.fillRect(ix+w-4*k,iy+h-4*k,2*k,2*k);
   buttons.push({x,y,w:s,h:s,id,icon:1,cb:()=>{SFX.ui(); haptic('select'); cb();}}); }
 // ---------- карта: станции по очкам + кривая открытий ----------
-function stationLocs(idx){ const z=stationTrip(idx); const s=new Set(); for(const q of z){ if(q.k==='gate'){ s.add('турникеты'); if(q.vend) s.add('автомат кофе'); if(q.detector) s.add('рамка'); if(q.turnboss) s.add('турникет-мутант'); }
-  if(q.k==='esc') s.add(q.mode==='stairs'?'лестница':'эскалатор'); if(q.k==='plat'){ if(q.short) s.add('короткий поезд'); if(q.babatank) s.add('Бабушка-Танк'); }
-  if(q.k==='car'){ if(q.terminal) s.add('конечная'); if(q.controller) s.add('контролёр'); if(q.gangway) s.add('тамбур'); }
-  if(q.k==='passage'){ s.add(q.title==='ПОДЗЕМНЫЙ ПЕРЕХОД'?'переход':'пересадка'); for(const f of q.feat) s.add({kiosk:'ларьки',musician:'музыкант',walkway:'траволатор',repairs:'ремонт',service:'служебка',lost:'бюро находок',vendp:'автомат'}[f]); if(q.flow==='headon') s.add('узкий проход'); }
-  if(q.k==='exitz'&&q.rain) s.add('дождь'); } return [...s]; }
 // ---------- хуки в главный цикл ----------
 window.wantsStick=()=>(G.scene==='trip')&&!paused;
 window.onBack=()=>{ if(G.scene==='trip'){ paused=!paused; } else if(G.scene==='map') toTitle(); else if(G.scene==='result') toMap(); };

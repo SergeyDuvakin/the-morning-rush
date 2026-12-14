@@ -66,4 +66,3 @@ function drawBossExtra(e){ const sx=Math.round(e.x-G.cam);
 function drawBossBar(e){ const w=Math.min(200,W-120), x=Math.round(W/2-w/2), y=SA.t+20; ctx.fillStyle=P.ink; ctx.fillRect(x-2,y-2,w+4,9); ctx.fillStyle='#3a2a3a'; ctx.fillRect(x,y,w,5); ctx.fillStyle=e.hp<e.maxhp*.33?P.red:P.neonPink; ctx.fillRect(x,y,Math.max(0,w*e.hp/e.maxhp),5); ctx.fillStyle='#fff6'; ctx.fillRect(x,y,Math.max(0,w*e.hp/e.maxhp),1);
   G.labels.push([e.B.n,W/2,y+13,7,'#fff']); }
 // банки бабушки: летят дугой и разбиваются соленьями
-function updBossProj(p,dt){}

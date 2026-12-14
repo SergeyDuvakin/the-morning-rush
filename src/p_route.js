@@ -1,5 +1,5 @@
 // ================= p_route.js — домен «маршруты» (A-14, ТЗ v2.4) =================
-// Домен: route — 8 маршрутов «от двери до двери» (ROUTES41, rt41*), открытие маршрутов и миграция сейва (migrate4, mergeCloud4), planRoute/planRoute2, unl4, nextUnlock4, dayWeather, map4Idx/map4Def, уведомление о новом маршруте в toMap.
+// Домен: route — 8 маршрутов «от двери до двери» (ROUTES41, rt41*), открытие маршрутов и миграция сейва (migrate4), planRoute/planRoute2, unl4, nextUnlock4, dayWeather, map4Idx/map4Def, уведомление о новом маршруте в toMap.
 // Пункты ТЗ: A-14 (перенос живого кода из r41.js без изменения тел функций и порядка цепочек).
 // Правило домена (A-04): только HOOK.* для глобальных функций — бывшие алиас-обёртки (константа-алиас + присваивание глобалу) стали
 // HOOK.wrap(имя, '<домен>.<rфайл>_<строка>', function(<прежний алиас>, …){ прежнее тело }). Обёртки свойств объектов
@@ -60,9 +60,6 @@ function fmtN41(v){ return String(v|0).replace(/\B(?=(\d{3})+(?!\d))/g,' '); }
 function dn41(n){ n=Math.abs(n|0); const a=n%10,b=n%100; return a===1&&b!==11?'день':a>=2&&a<=4&&(b<12||b>14)?'дня':'дней'; }
 // ← r41.js:50
 HOOK.wrap('migrate4','route.r41_50',function(_m,s){ s=_m(s); try{ rt41Init(s); }catch(e){} return s; });
-// ← r41.js:51
-HOOK.wrap('mergeCloud4','route.r41_51',function(_mc,a,b){ const ca=a&&+a.career||0, cb=b&&+b.career||0, ra=a&&a.routes, rb=b&&b.routes; const r=_mc(a,b);
-    try{ r.career=Math.max(ca,cb,r.career|0); if(rb&&Array.isArray(rb.open)){ r.routes.open=[...new Set([...r.routes.open,...rb.open.map(Number).filter(x=>x>=1&&x<=8)])].sort((x,y)=>x-y); r.routes.days=Math.max(r.routes.days|0,rb.days|0); for(const k in rb.best||{}) r.routes.best[k]=Math.max(r.routes.best[k]|0,rb.best[k]|0); for(const k in rb.stars||{}) r.routes.stars[k]=Math.max(r.routes.stars[k]|0,rb.stars[k]|0); } rt41Init(r); }catch(e){} return r; });
 // ← r41.js:53
 rt41Init(save);
 // ← r41.js:53

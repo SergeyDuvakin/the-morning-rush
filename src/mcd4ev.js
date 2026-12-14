@@ -109,7 +109,6 @@ function m3CtlDraw(z,layer){ const C=z.C, c=G.cam, h=G.hero, fk=Math.floor(G.t*4
     for(const sd of C.sides){ const L=sd==='L', bw=64, x=L?SA.l+10:W-SA.r-10-bw, y=SA.t+58; ctx.fillStyle=P.ink; ctx.fillRect(x,y,bw,20); ctx.fillStyle=fk?'#3a2a50':'#2a1e3c'; ctx.fillRect(x+1,y+1,bw-2,18); m3CtlFace(L?x+4:x+bw-18,y+3); G.labels.push([(L?'← ':'')+Math.ceil(C.wt)+' с'+(L?'':' →'),L?x+40:x+24,y+10,7,'#ffb84a','center',null]); }
     G.labels.push(['ПРОВЕРКА БИЛЕТОВ'+(C.both?' · С ДВУХ КОНЦОВ':''),W/2,Math.max(SA.t+60,FY0-110),8,'#ffb84a','center',P.ink]); } }
 function m3CtlFace(x,y){ const f=(a,b,w,h,c)=>{ ctx.fillStyle=c; ctx.fillRect(x+a,y+b,w,h); }; f(0,0,14,14,P.ink); f(1,1,12,4,'#2a3a7a'); f(1,4,12,1,'#ffd23f'); f(2,5,10,8,'#f0c090'); f(4,7,2,2,P.ink); f(8,7,2,2,P.ink); f(5,11,4,1,'#a04030'); f(-1,4,16,1,P.ink); }
-function m3Vest(x,y,fk){ const f=(a,b,w,h,c)=>{ ctx.fillStyle=c; ctx.fillRect(x+a,y+b,w,h); }; f(-1,-1,16,20,P.ink); f(0,0,14,18,fk?'#ff8a1f':'#ffa23f'); f(5,0,4,6,P.ink); f(0,8,14,2,'#fff6c0'); f(0,13,14,2,'#fff6c0'); f(6,6,2,12,'#c85a10'); }
 // ---------- зайцы в метро: створка «ПРОХОДИТЕ!» у турникетов; контролёр на выходе (15%) ----------
 { const Gz=ZONES.gate, u0=Gz.update, c0=Gz.ctx, d0=Gz.draw;
   Gz.update=function(z,dt){ u0.call(this,z,dt); if(z.passed||m3NoHare()||TR.mode!=='trip') return; const H0=z.m3h||(z.m3h={t:rnd(3,6),on:0}); H0.t-=dt;

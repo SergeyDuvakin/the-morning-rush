@@ -28,9 +28,6 @@ const LOC=[ // [id, станция-индекс, название, описан�
  ['controller',23,'Контролёр апокалипсиса','идёт по вагону, сбивает всех на пути'] ];
 // миграция сейва v3 (бои) → v4 (очки поездок): открытые раньше станции остаются открытыми
 (function(){ if(save.migr4) return; save.migr4=1; const ks=Object.keys(save.stars||{}).filter(k=>save.stars[k]>0); if(ks.length&&!save.tbest){ const idx=ks.map(k=>{ const [w,i]=k.split('.').map(Number); return w*8+i; }); const n=Math.min(23,Math.max(...idx)+1); save.tbest={}; const per=Math.ceil(ST_THR[n]/idx.length/10)*10; for(const i of idx) save.tbest[i]=per; } try{ store(); }catch(e){} })();
-function locOpen(id){ const l=LOC.find(l=>l[0]===id); return !l||G.cheat||tripPts()>=ST_THR[l[1]]; }
-lvOpen=function(w,i){ if(G.cheat) return true; return tripPts()>=ST_THR[w*8+i]; };
-lineOpen=function(w){ return G.cheat||tripPts()>=ST_THR[w*8]; };
 // ---------- состав поездки по станции ----------
 function stationTrip(idx,pick){ const w=Math.floor(idx/8), i=idx%8, d=idx; const L=LEVELS[idx];
   const has=id=>{ const l=LOC.find(l=>l[0]===id); return l&&l[1]<=idx; }; // место уже введено к этой станции

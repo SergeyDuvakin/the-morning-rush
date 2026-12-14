@@ -4,18 +4,7 @@ const LINE_NAMES=['Компотная','Тортральная','Пирожан�
 const LINE_TILES=[{tile:'#efe2c8',grout:'#c9b48e',floor:'#6c6274',floor2:'#5a5163'},{tile:'#d8efe0',grout:'#9ac8ac',floor:'#5f6a70',floor2:'#4e585e'},{tile:'#dfe6f6',grout:'#a8b4d8',floor:'#5e6078',floor2:'#4c4e66'}];
 const POOL=[['polite','bag','kid','tourist','aunt','sleeper'],['polite','bag','aunt','musician','courier','seeds','kid','tourist'],['polite','bag','aunt','musician','courier','seeds','trainee','kid','sleeper']];
 const LEVELS=[]; LINES_SRC.forEach((L,w)=>L[2].forEach((s,i)=>LEVELS.push({w,i,line:w,name:s[0],twistText:s[1],boss:i===7?['babatank','turnstile','controller'][w]:null})));
-function lvIndex(w,i){ return w*8+i; }
 function rollWave(lv,n,extra=[]){ const pool=POOL[lv.w]; const out=[...extra]; while(out.length<n) out.push(pick(pool)); return out; }
-function buildLevel(L){ const lv=Object.assign({},L,LINE_TILES[L.w]); lv.bg='station'; lv.arenas=[]; lv.props=[]; lv.items=[]; lv.poles=[]; lv.hooks={};
-  const AW=Math.max(300,Math.min(W,470)); lv.AW=AW; const d=L.w*7+L.i; // сложность 0..20
-  const nA=L.boss?1:(L.i===0&&L.w===0?3:3+(d>10?1:0)); let x=AW*0.15;
-  for(let a=0;a<nA;a++){ x+=AW*(a===0?0.4:1.1); const per=2+Math.min(2,Math.floor(d/6)); lv.arenas.push({x0:x-AW/2,x1:x+AW/2,waves:[rollWave(lv,per),rollWave(lv,per+1)]}); }
-  lv.len=x+AW*0.9; lv.par=30+nA*22;
-  // фишки ветки по станции
-  const key=L.w+'.'+(L.i+1); const T=TWISTS[key]; if(T) T(lv);
-  if(!L.boss&&L.w>=1&&lv.arenas[2]) lv.items.push({k:'pie',x:lv.arenas[2].x0+40,y:FY0+8}); // пирожок на лавке перед 3-й ареной
-  if(L.boss){ lv.len=x+AW/2+6; }
-  return lv; }
 const between=(lv,a)=>rnd(lv.arenas[a].x0+40,lv.arenas[a].x1-40);
 function carDoors(lv){ lv.bg='car'; lv.doors=[]; for(let x=150;x<lv.len+200;x+=300) lv.doors.push(x);
   const per=8; lv.doorState=x=>{ const t=(G.t+x*.01)%per; return t<3?'open':t<4?'closing':'closed'; };

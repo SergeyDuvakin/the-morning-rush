@@ -338,9 +338,6 @@ try{
 }catch(e){} })();
 // ← r414.js:264
 
-// learn.js использует массив внутри startLearn — патчим say/tip уже через ZONES.
-// Подправим подписи LEARN в learn.js: они в замыкании. Перехватим learnStart card texts via trip if needed.
-{ const _sl=typeof startLearn==='function'?startLearn:null; }
 // ← r414.js:270
 
 

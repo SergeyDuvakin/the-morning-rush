@@ -23,7 +23,7 @@ function saveMigrate(s){
   if(sv>SAVE_SV) return s; // сейв новее сборки: схему не трогаем
   for(;sv<SAVE_SV;sv++){ s=SAVE_MIG[sv](s); s.v=1; s.sv=sv+1; }
   return s; }
-// Старые вызовы migrate4 (heroesFix, mergeCloud4, …) видят сейв v3 как v2: иначе «первый проход» save4.js:8
+// Старые вызовы migrate4 (heroesFix, …) видят сейв v3 как v2: иначе «первый проход» save4.js:8
 // пересчитал бы громкость из mute и вернул sv=2. После вызова sv=3 возвращается.
 HOOK.wrap('migrate4','save.sv3',function(orig,s,...a){ const three=!!(s&&typeof s==='object'&&s.sv===SAVE_SV); if(three) s.sv=2;
   let r; try{ r=orig(s,...a); } finally{ if(three&&s&&typeof s==='object') s.sv=SAVE_SV; }

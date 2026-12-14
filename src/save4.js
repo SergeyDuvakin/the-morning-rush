@@ -23,13 +23,6 @@ function migrate4(s){ if(!s||typeof s!=='object') s={v:1};
   if(s.weekendDone&&!h.owned.includes('tima')) h.owned.push('tima');
   if(!HERO_IDS4.includes(s.hero)||!h.owned.includes(s.hero)) s.hero='serega';
   s.sv=2; return s; }
-// мерж облака (§Q5): owned — объединение, монеты кошелька — максимум
-function mergeCloud4(a,b){ a=migrate4(a); if(!b||typeof b!=='object') return a; b=migrate4(JSON.parse(JSON.stringify(b)));
-  a.heroes.owned=[...new Set([...a.heroes.owned,...b.heroes.owned])]; a.heroes.seen=[...new Set([...a.heroes.seen,...b.heroes.seen])];
-  if(a.wallet||b.wallet){ a.wallet=a.wallet||{}; a.wallet.coins=Math.max(a.wallet.coins|0,(b.wallet&&b.wallet.coins)|0); }
-  if(b.weekendDone) a.weekendDone=true; a.unlocks4=[...new Set([...a.unlocks4,...b.unlocks4])]; if((b.streak.best|0)>a.streak.best) a.streak.best=b.streak.best;
-  return migrate4(a); }
 const LOCAL_OWNED4=(()=>{ try{ return migrate4(JSON.parse(JSON.stringify(save))).heroes.owned.slice(); }catch(e){ return ['serega']; } })();
 function heroesFix(){ migrate4(save); for(const x of LOCAL_OWNED4) if(!save.heroes.owned.includes(x)) save.heroes.owned.push(x); return save.heroes; }
 { const before=JSON.stringify(save); migrate4(save); if(JSON.stringify(save)!==before) store(); }
-try{ if(inTG&&tgv('6.9')) tg.CloudStorage.getItem(SAVE_KEY,(err,v)=>{ setTimeout(()=>{ try{ const c=JSON.parse(v||'null'); if(c&&c.v===1){ mergeCloud4(save,c); heroesFix(); store(); } }catch(e){} },0); }); }catch(e){}

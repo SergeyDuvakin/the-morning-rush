@@ -124,11 +124,6 @@ function persFloorRaw(cam,col,step,ctx){ const FY=FY0; const h=H-FY; ctx.fillSty
   for(let i=1;i<9;i++){ const d=Math.pow(i/9,1.6); ctx.fillRect(0,Math.round(FY0_+d*h),W,1); }
   const k0=Math.floor((cam-W)/step)-2, k1=Math.ceil((cam+W*1.4)/step)+2;
   for(let k=k0;k<=k1;k++){ const X=k*step; for(let r=0;r<h;r++){ const d=r/h, s=dS(d); const sx=Math.round((X-cam-W/2)*s+W/2); if(sx>=0&&sx<W) ctx.fillRect(sx,FY0_+r,1,1); } } }
-function persFloorOld(cam,col,step){
-  const h=H-FY0; ctx.fillStyle=col;
-  for(let i=1;i<9;i++){ const d=Math.pow(i/9,1.6); ctx.fillRect(0,Math.round(FY0+d*h),W,1); }
-  const k0=Math.floor((cam-W)/step)-2, k1=Math.ceil((cam+W*1.4)/step)+2;
-  for(let k=k0;k<=k1;k++){ const X=k*step; for(let r=0;r<h;r++){ const d=r/h, s=dS(d); const sx=Math.round((X-cam-W/2)*s+W/2); if(sx>=0&&sx<W) ctx.fillRect(sx,FY0+r,1,1); } } }
 function floorAO(){ const g=ctx.createLinearGradient(0,FY0,0,FY0+14); g.addColorStop(0,'rgba(10,6,20,.55)'); g.addColorStop(1,'rgba(10,6,20,0)'); ctx.fillStyle=g; ctx.fillRect(0,FY0,W,14); }
 function wallFog(wallB){ ctx.fillStyle='rgba(40,30,80,.16)'; ctx.fillRect(0,0,W,wallB); const g=ctx.createLinearGradient(0,wallB-18,0,wallB); g.addColorStop(0,'rgba(10,6,20,0)'); g.addColorStop(1,'rgba(10,6,20,.45)'); ctx.fillStyle=g; ctx.fillRect(0,wallB-18,W,18); }
 function lampPools(cam){ // объёмные конусы света до пола и пятна

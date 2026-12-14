@@ -142,9 +142,8 @@ function toTitle(){ G.scene='title'; tgBack(false); musTheme=3; musOn=true; floo
 function drawTitle(){} // I-02: заменено в ui31.js (тело удалено, имя оставлено: его оборачивают)
 // ---------- карта ----------
 function toMap(){ G.scene='map'; tgBack(true); musTheme=3; musOn=true; mapSel=-1; }
-function starsTotal(){ return Object.values(save.stars).reduce((a,b)=>a+b,0); }
-function lineOpen(w){ return w===0||!!save.stars[(w-1)+'.7']; }
-function lvOpen(w,i){ if(G.cheat) return true; if(!lineOpen(w)) return false; return i===0||!!save.stars[w+'.'+(i-1)]; }
+function lineOpen(){} // I-03: заменено в p_route.js (тело удалено, имя оставлено: его оборачивают)
+function lvOpen(){} // I-03: заменено в p_route.js (тело удалено, имя оставлено: его оборачивают)
 function drawMap(){} // I-02: заменено в map5.js (тело удалено, имя оставлено: его оборачивают)
 function wrap(s,maxW){ const words=s.split(' '); const out=[]; let cur=''; for(const w of words){ const t=cur?cur+' '+w:w; if(txtW(t,7)>maxW&&cur){ out.push(cur); cur=w; } else cur=t; } if(cur) out.push(cur); return out; }
 // ---------- рендер ----------

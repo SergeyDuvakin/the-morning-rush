@@ -11,25 +11,9 @@ function m5Calm(){ return !!save.calm; }
 // ---------- LED ----------
 const LED5C={};
 function led5Cols(s){ const o=[]; for(const ch of String(s).toUpperCase()){ if(ch===' '){ o.push(0,0,0); continue; } const g=LED5_FONT[ch]||LED5_FONT['?']; for(let i=0;i<g.length;i+=2) o.push(parseInt(g.substr(i,2),16)); o.push(0); } if(o.length) o.pop(); return o; }
-function led5Img(s,col,p,k){ const key=s+'|'+col+'|'+p+'|'+k; if(LED5C[key]) return LED5C[key]; const c=led5Cols(s), cv=document.createElement('canvas'); cv.width=Math.max(1,c.length*p+1); cv.height=8*p+1; const x=cv.getContext('2d');
-  x.globalAlpha=.22; x.fillStyle=col; for(let i=0;i<c.length;i++) for(let r=0;r<8;r++) if(c[i]>>r&1) x.fillRect(i*p,r*p,p+1,p+1); x.globalAlpha=1;
-  for(let i=0;i<c.length;i++) for(let r=0;r<8;r++) if(c[i]>>r&1){ x.fillStyle=col; x.fillRect(i*p,r*p,k,k); if(k>1){ x.fillStyle=shade(col,.45); x.fillRect(i*p,r*p,1,1); } }
-  const o={cv,w:c.length*p,n:c.length}; if(Object.keys(LED5C).length>80) for(const kk in LED5C) delete LED5C[kk]; LED5C[key]=o; return o; }
-function led5Grid(w,h,p,k){ const key='g|'+w+'|'+h+'|'+p+'|'+k; if(LED5C[key]) return LED5C[key]; const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const x=cv.getContext('2d');
-  x.fillStyle='#100a0e'; x.fillRect(0,0,w,h); x.fillStyle='#2a171c'; for(let yy=k;yy<h-k;yy+=p) for(let xx=k;xx<w-k;xx+=p) x.fillRect(xx,yy,k,k);
-  const o={cv}; LED5C[key]=o; return o; }
-function led5Panel(x,y,w,h,k,p){ ctx.fillStyle=P.ink; ctx.fillRect(x-k,y-k,w+2*k,h+2*k); ctx.fillStyle='#3a3442'; ctx.fillRect(x-k,y+h,w+2*k,k); ctx.drawImage(led5Grid(w,h,p,k).cv,x,y);
-  ctx.fillStyle='rgba(255,255,255,.06)'; ctx.fillRect(x,y,w,Math.max(1,k)); }
-// текст в окне [x0,x0+w): по центру, если влезает; иначе бегущая строка (calm — статично, обрезка по символам с «…»)
-function led5Line(s,col,x0,y,w,k,p,scroll,align){ let im=led5Img(s,col,p,k); const pad=p*2;
-  if(im.w<=w-pad*2){ const x=align==='left'?x0+pad:Math.round(x0+(w-im.w)/2); ctx.drawImage(im.cv,x,y); return {fit:true,s}; }
-  if(!scroll){ let t=s; while(t.length>2&&led5Img(t+'…',col,p,k).w>w-pad*2) t=t.slice(0,-1); im=led5Img(t+'…',col,p,k); ctx.drawImage(im.cv,x0+pad,y); return {fit:false,s:t+'…'}; }
-  const per=im.n+14, off=Math.floor(G.t*24)%per; ctx.save(); ctx.beginPath(); ctx.rect(x0+k,y-k,w-2*k,8*p+2*k); ctx.clip(); ctx.drawImage(im.cv,x0+w-pad-off*p,y); ctx.drawImage(im.cv,x0+w-pad-off*p+per*p,y); ctx.restore(); return {fit:false,s,scroll:true}; }
 // пиктограмма погоды на LED (8×8 точек)
 const LED5_WX={clear:['..#..#..','#..##..#','..####..','.######.','.######.','..####..','#..##..#','..#..#..'],rain:['..###...','.#####..','########','.######.','........','.o..o..o','o..o..o.','........'],
   snow:['..###...','.#####..','########','.######.','........','.*..*..*','...*..*.','.*......'],fog:['........','########','........','.######.','........','########','........','.######.']};
-function led5Wx(kind,x,y,k,p){ const R=LED5_WX[kind]||LED5_WX.clear; for(let j=0;j<8;j++) for(let i=0;i<8;i++){ const ch=R[j][i]; if(ch==='.') continue; const col=ch==='#'?(kind==='clear'?'#ffd23f':'#dcdcec'):(ch==='o'?'#5aa0ff':'#ffffff');
-  ctx.globalAlpha=.22; ctx.fillStyle=col; ctx.fillRect(x+i*p,y+j*p,p+1,p+1); ctx.globalAlpha=1; ctx.fillRect(x+i*p,y+j*p,k,k); } }
 function m5Temp(day,wx){ const r=((day.seed>>>5)%9); return wx==='snow'?-3-r:wx==='rain'?5+r:wx==='fog'?2+(r%6):9+r*1.5|0; }
 // ---------- раскладка ----------
 function m5Reg(kind,x,y,w,h){ const r={kind,x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h)}; MAP5.rects.push(r); if(kind==='lab') MAP5.labs.push(r); return r; }
@@ -396,7 +380,7 @@ function m5Card(Y,day,plan,idx){ const {k,L,by,bh,dx0}=Y, x=L, y=by+2*k, w=dx0-9
       .concat([['★ вовремя · ★★ запас '+sp+' с · ★★★ + место'],['★ вовремя ★★ +'+sp+' с ★★★ +место'],['★ вовремя · ★★ запас '+sp+' с'],['★★ запас '+sp+' с']]);
     let pick=null; for(const c of G2){ for(let f=fsS;f>=m5fs(9,k)-.01&&!pick;f-=.5) if(c.every(q=>txtW(q,f)<=bwFull)) pick={c,f}; if(pick) break; }
     if(pick){ pick.c.forEach((q,j)=>m5Lab(q,tx,gy+j*lhS,pick.f,j?'#7a5a2a':'#5a4a6a','left','card')); MAP5.goalLines=pick.c; }
-    const yb=1e9; if(false){ const bw=bwFull, r=Math.min(1,rec/Math.max(1,plan.target)); const bt=big?3*k:2*k; m5Box(tx,yb,bw,bt,'#d8ccae',k); ctx.fillStyle=r>=1?'#3cb860':'#ffb43a'; ctx.fillRect(tx,yb,Math.round(bw*r),bt); ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fillRect(tx,yb,Math.round(bw*r),k); m5Reg('bar',tx-k,yb-k,bw+2*k,4*k); } }
+    }
   if(plan.wk&&MAP5.rt&&MAP5.rt.wk){ const pr=(MAP5.rt.N.find(n=>n.t==='wk')||{}).pair||[]; let yy=Math.round(gy+lhS*1.2); for(const kk of pr){ const d=WK5[kk]; if(!d||yy+lhS/2>botY-2*k) break; m5MiniIco(M5_WKV[kk]||'bus',tx+5*k,yy,k); { const sub=(day.weekday===6?d.sun:d.sub), cands=[d.t.toLowerCase()+': '+sub,sub,d.t.toLowerCase()], ww=bwFull-14*k; let pk=null; for(const c of cands){ for(let f=fsS;f>=m5fs(9,k)-.01&&!pk;f-=.5) if(txtW(c,f)<=ww) pk=[c,f]; if(pk) break; } if(!pk) pk=[m5Fit(d.t.toLowerCase(),ww,m5fs(9,k)),m5fs(9,k)]; m5Lab(pk[0],tx+13*k,yy,pk[1],shade(d.col,-.25),'left','card'); } m5Reg('wkico',tx-k,yy-5*k,12*k,10*k); yy+=Math.max(lhS,11*k); } }
   // нижняя строка: погода · риски дня · звёзды
   ctx.fillStyle='#d8ccae'; for(let xx=x+7*k;xx<x+w-3*k;xx+=4*k) ctx.fillRect(xx,botY,2*k,k);
