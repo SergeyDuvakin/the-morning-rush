@@ -72,13 +72,3 @@ const CUTS={
 };
 // ---------- результат ----------
 function showResult(){ G.scene='result'; tgBack(true); musOn=true; musTheme=3; }
-drawResult=function(){ G.labels=[]; buttons=[]; ctx.fillStyle='#2a1d33'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#3a2a48'; for(let x=0;x<W;x+=24) ctx.fillRect(x,0,12,H);
-  const lv=G.lv, w=G.win; G.labels.push([w?'«'+lv.name+'» — пройдено!':'Опоздал на «'+lv.name+'»',W/2,SA.t+20,12,w?P.edge:'#ff8a8a']);
-  if(w){ for(let i=0;i<3;i++){ const on=i<G.stars, x=W/2+(i-1)*34, y=SA.t+52, sc=on?1+Math.max(0,.4-Math.abs((G.t*2%3)-i)*.2):1; G.labels.push(['★',x,y,22*sc,on?P.edge:'#5a4a6a']); }
-    G.labels.push(['★ пройти · ★ потерял < половины здоровья · ★ быстрее '+lv.par+' с',W/2,SA.t+76,7,'#bbb']); }
-  const rows=[['Очки',G.score],['Жетоны',G.coins],['Лучшее комбо',G.bestCombo],['Время',Math.round(G.time)+' с']]; rows.forEach((r,i)=>{ G.labels.push([r[0],W/2-10,SA.t+96+i*14,9,'#ddd','right']); G.labels.push([String(r[1]),W/2+10,SA.t+96+i*14,9,'#fff','left']); });
-  const bh=Math.max(28,48*DPR/SC), y=H-SA.b-bh-8, bw=Math.min(130,(W-SA.l-SA.r-40)/3);
-  bigBtn('КАРТА',W/2-bw*1.5-10,y,bw,bh,'#8a3ad8',()=>{ mapLine=lv.w; toMap(); },'rmap');
-  bigBtn('ЕЩЁ РАЗ',W/2-bw/2,y,bw,bh,'#3a6ad8',()=>startLevel(curIdx),'retry');
-  const nx=curIdx+1; if(w&&nx<LEVELS.length) bigBtn('ДАЛЬШЕ ▶',W/2+bw/2+10,y,bw,bh,'#2aa860',()=>{ const L=LEVELS[nx]; if(L.i===0&&!save.cut['line'+L.w]){ save.cut['line'+L.w]=1; store(); startCut('line',()=>startLevel(nx),L.w); } else startLevel(nx); },'next');
-};

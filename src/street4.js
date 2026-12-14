@@ -66,9 +66,7 @@ function st4Poles(z){ const g=st4Geo(), c=G.cam*1.25, h=G.hero, hx=Math.round(h.
   for(let x=-(Math.round(c)%170)+60;x<W+20;x+=170){ const near=Math.abs(x-hx)<14; ctx.globalAlpha=near?.45:1; ctx.fillStyle=P.ink; ctx.fillRect(x-2,g.facadeB-78,5,H); ctx.fillStyle='#4a4a58'; ctx.fillRect(x-1,g.facadeB-77,3,H); ctx.fillStyle='#6a6a7a'; ctx.fillRect(x-1,g.facadeB-77,1,H);
     ctx.fillStyle=P.ink; ctx.fillRect(x-1,g.facadeB-80,14,3); ctx.fillStyle='#ffe9a8'; ctx.fillRect(x+9,g.facadeB-78,4,2); ctx.globalAlpha=1; } }
 // машины на дороге переднего плана (полоса глубины ближе героя)
-function st4CarsDraw(z){ if(!atlOk('tr')) return; const g=st4Geo(); for(const q of z.cars||[]){ const r=ATL4.tr.f[q.spr]; if(!r) continue; const sx=Math.round(q.x-G.cam), y=g.carY-r[3]+Math.round(Math.sin(G.t*9+q.x*.1)*.5);
-  if(sx<-r[2]-4||sx>W+4) continue; ctx.fillStyle='rgba(10,6,20,.3)'; ctx.fillRect(sx+3,g.carY-2,r[2]-6,3); atlDraw(ctx,'tr',q.spr,sx,y,q.dir<0);
-  if(q.brake){ ctx.fillStyle='#ff3a3a'; ctx.fillRect(q.dir>0?sx:sx+r[2]-2,y+r[3]-12,2,2); } } }
+function st4CarsDraw(){} // I-02: заменено в street4ev.js (тело удалено, имя оставлено: его оборачивают)
 function st4CarsTick(z,dt){ z.cars=z.cars||[]; if(z.carsOff){ z.cars=z.cars.filter(q=>q.spl); for(const q of z.cars) q.x+=q.dir*q.v*dt; return; } z.carT=(z.carT||rnd(1,3))-dt; const g=st4Geo();
   if(z.carT<=0&&z.cars.length<3){ const dir=Math.random()<.5?1:-1, spr=pick(['car_hatch','car_sedan','car_van','taxi','car_hatch_1']); const w=(ATL4.tr&&ATL4.tr.f[spr]||[0,0,60])[2]; z.cars.push({spr,dir,x:dir>0?G.cam-w-20:G.cam+W+20,v:rnd(90,130),w}); z.carT=rnd(2.2,4.5)*(z.weather==='snow'?1.4:1); }
   for(const q of z.cars){ q.x+=q.dir*q.v*dt; } z.cars=z.cars.filter(q=>q.x>G.cam-200&&q.x<G.cam+W+200); }

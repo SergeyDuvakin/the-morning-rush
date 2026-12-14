@@ -99,7 +99,6 @@ function startTrip(idx,opts={}){ CUT=null; curIdx=idx; curTrip=idx; const L=LEVE
   nextZone();
   if(TR.wasDaily) setTimeout(()=>{ if(G.scene==='trip') say('Соседка дала жетон и 10 монет — ежедневный бонус!',2.6,P.neonLime); },2600);
 }
-startLevel=function(idx){ startTrip(idx); };
 function nextZone(){ TR.zi++; if(TR.zi>=TR.zones.length){ return tripFinish(true); }
   const z=TR.zones[TR.zi]; TR.z=z; Object.assign(z,{t:0,npcs:[],solids:[],len:Math.max(W,420),y0:FY0+3,y1:FY1,x0:4,done:false,hint:'',ctxA:null,ctxB:null,stage:0});
   const h=G.hero; h.x=24; h.y=(FY0+FY1)/2; h.vx=h.vy=0; h.set('idle'); h.hold=null; h.seat=null; h.stun=0; h.pin=false; h.ghost=false; h.noSolid=false; h.passing=0; h.rot=0; h.z=0; h.face=1;

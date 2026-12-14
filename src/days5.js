@@ -359,8 +359,6 @@ function collLine5(){ const p=collProg5(); return 'Коллекции: '+Object.
 // статистика дня на экране итога (8 строк в 2 колонки)
 function dayStats5(){ const sh=(TR.ev&&TR.ev.shove)||0, ev=TR.plan&&TR.plan.events?TR.plan.events.length+(TR.plan.segs||[]).reduce((a,g)=>a+(g.id!=='metro'?g.events.length:0),0):0;
   const r=[['Очки',TR.score],TR.wk?['Выходной',(WK5[TR.wk.c]||{}).t||'—']:['Запас',Math.round(TR.tLeft)+' с'],['В вагоне',TR.spotName],['Толчки',sh],['Скандалы',TR.scandals],['Событий',ev],['Монеты','+'+TR.coinsGot],['Вовремя подряд',((save.streak&&save.streak.n)|0)+' дн.']]; return r; }
-// строка коллекций — над строкой дня недели/задания
-{ const _dr=drawResult; drawResult=function(){ _dr.apply(this,arguments); if(TR.mode==='escape'||!TR.day||!TR.win) return; const bh=Math.max(28,48*DPR/SC), by=H-SA.b-bh-8; G.labels.push([collLine5(),W/2,by-22,7,TR.collNew?P.neonLime:'#b8a8d8']); }; }
 // косметика коллекций Заяц/Кофе на герое
 { const _da=drawActor; drawActor=function(a,ex){ _da(a,ex); if(a!==G.hero||a.hide||window.__silh||!save.cosmetics||!save.cosmetics.on) return; const on=save.cosmetics.on; if(!(G.scene==='trip'||G.scene==='cut')) return; const x=Math.round(a.x-(G.scene==='trip'?G.cam:0)), y=Math.round(a.y-(a.z||0)), f=a.face||1;
     if(on.shades){ ctx.fillStyle=P.ink; ctx.fillRect(x-5+f,y-38,11,3); ctx.fillStyle='#3a3a4a'; ctx.fillRect(x-4+f,y-38,4,2); ctx.fillRect(x+1+f,y-38,4,2); }

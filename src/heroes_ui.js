@@ -53,7 +53,6 @@ function drawHeroes(){ G.labels=[]; buttons=[]; HS.rects=[]; const L=SA.l+6, R=W
   if(HS.boom>0){ HS.boom-=1/60; const cx=fx+fw/2, cy2=fy+20; for(const c of HS.conf){ c.vy+=180/60; c.x+=c.vx/60; c.y+=c.vy/60; ctx.fillStyle=c.c; ctx.fillRect(Math.round(cx+c.x),Math.round(cy2+c.y),2,2); } G.labels.push(['ГЕРОЙ ОТКРЫТ!',tx+tw/2,Math.max(top+4,fy+fh-12),11,P.neonLime]); }
   if(G.msg){ G.msg.t-=1/60; if(G.msg.t<=0) G.msg=null; else G.labels.push([G.msg.s,W/2,cy-10,8,G.msg.col,'center','#000']); } }
 function lock4(x,y){ ctx.fillStyle=P.ink; ctx.fillRect(x,y,7,7); ctx.fillStyle='#c8c0d8'; ctx.fillRect(x+1,y+3,5,3); ctx.fillStyle=P.ink; ctx.fillRect(x+3,y+4,1,1); ctx.fillStyle='#c8c0d8'; ctx.fillRect(x+2,y+1,1,2); ctx.fillRect(x+4,y+1,1,2); ctx.fillRect(x+2,y+1,3,1); }
-{ const _dm=drawMap; drawMap=function(){ if(HS.open) return drawHeroes(); return _dm.apply(this,arguments); }; }
 { const _ob=window.onBack; window.onBack=()=>{ if(G.scene==='map'&&HS.open){ closeHeroes(); return; } return _ob&&_ob(); }; }
 { const _tm=toMap; toMap=function(){ HS.open=false; return _tm.apply(this,arguments); }; }
 heroUnlockSync();

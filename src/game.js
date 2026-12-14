@@ -11,12 +11,7 @@ function today(){ const d=new Date(Date.now()+3*3600e3); return d.toISOString().
 function questsToday(){ const d=today(); if(save.qd!==d){ save.qd=d; let s=[...d].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7); const idx=[]; while(idx.length<3){ s=(s*1103515245+12345)&0x7fffffff; const i=s%QUESTS.length; if(!idx.includes(i)) idx.push(i);} save.q=idx.map(i=>({i,n:0,done:false})); store(); } return save.q; }
 function quest(id,n=1){ for(const q of questsToday()){ const Q=QUESTS[q.i]; if(Q[0]===id&&!q.done){ q.n+=n; if(q.n>=Q[1]){ q.done=true; save.coins+=40; say('КВЕСТ: '+Q[2]+' ✓ +40',2.2,P.neonLime); SFX.win(); } } } }
 // ---------- старт уровня ----------
-function startLevel(idx){ curIdx=idx; const L=LEVELS[idx]; floorBand(); const lv=buildLevel(L); curLv=lv; G.lv=lv;
-  Object.assign(G,{ens:[],items:[],fx:[],parts:[],pops:[],cam:0,camLock:null,score:0,coins:0,combo:0,comboT:0,bestCombo:0,rage:0,msg:null,hurtTaken:0,time:0,stats:{},arena:-1,wave:-1,done:false,cutDone:false,win:false,lost:false,tilt:0,coffeeT:0,cakeLost:false,moves:new Set(),tut:lv.tutorial?0:-1,doneT:0});
-  G.hero=makeHero(heroId,40,(FY0+FY1)/2); G.items=lv.items.map(i=>Object.assign({z:0},i)); G.ens=[...lv.props];
-  if(NIGHT3()) G.items.push({k:'pie',x:120,y:FY1-6});
-  bgReset(lv); musTheme=L.w; musOn=true; G.scene='play'; paused=false; tgBack(true);
-  say('Станция «'+L.name+'»',2.6,'#fff'); setTimeout(()=>{ if(G.lv===lv&&!L.boss) say(L.twistText.split(':')[0].split('—')[0].trim(),3,P.edge); },2700); SFX.ding(); }
+function startLevel(){} // I-02: заменено в day.js (тело удалено, имя оставлено: его оборачивают)
 function arenaUpdate(dt){ const lv=G.lv, h=G.hero;
   if(G.camLock){ const A=lv.arenas[G.arena];
     if(liveEnemies().length===0&&!G.spawning&&!G.ens.some(e=>e.boss&&!e.dead)){ G.wave++; if(G.wave<A.waves.length) spawnWave(A.waves[G.wave],A); else { // арена пройдена
@@ -140,69 +135,17 @@ function heart(x,y,f){ ctx.fillStyle=P.ink; ctx.fillRect(x-1,y,11,8); ctx.fillRe
   ctx.fillStyle='#4a2a3a'; ctx.fillRect(x,y,9,7); ctx.fillRect(x+2,y+7,5,2); if(f>0){ ctx.fillStyle=P.red; ctx.fillRect(x,y,f<1?5:9,7); ctx.fillRect(x+2,y+7,f<1?3:5,2); ctx.fillStyle='#ffb0b0'; ctx.fillRect(x+1,y+1,2,2);} }
 function bigBtn(label,x,y,w,h,col,cb,id,fs=10){ ctx.fillStyle=P.ink; ctx.fillRect(x-2,y-2,w+4,h+4); ctx.fillStyle=shade(col,-.35); ctx.fillRect(x,y+h-3,w,3); ctx.fillStyle=col; ctx.fillRect(x,y,w,h-3); ctx.fillStyle=shade(col,.3); ctx.fillRect(x,y,w,2);
   G.labels.push([label,x+w/2,y+h/2-1,fs,'#fff']); buttons.push({x,y,w,h,id,cb:()=>{SFX.ui(); haptic('select'); cb();}}); }
-function drawPause(){ G.labels.length=0; ctx.fillStyle='#120c18d0'; ctx.fillRect(0,0,W,H); G.labels.push(['ПАУЗА',W/2,H*.2,16,P.edge]);
-  const bh=Math.max(26,48*DPR/SC), bw=150; let y=H*.32; bigBtn('ПРОДОЛЖИТЬ',W/2-bw/2,y,bw,bh,'#2aa860',()=>paused=false,'resume'); y+=bh+8;
-  bigBtn('ЗАНОВО',W/2-bw/2,y,bw,bh,'#3a6ad8',()=>{paused=false; startLevel(curIdx);},'restart'); y+=bh+8;
-  bigBtn('НА КАРТУ',W/2-bw/2,y,bw,bh,'#8a3ad8',()=>{paused=false; toMap();},'map');
-  { const tw=Math.max(110,W*.3), th=Math.max(22,40*DPR/SC), ty=H-SA.b-th-8;
-    bigBtn(save.mute?'ЗВУК: ВЫКЛ':'ЗВУК: ВКЛ',SA.l+8,ty,tw,th,save.mute?'#5a4a5a':'#3a7a5a',()=>{save.mute=!save.mute; if(master) master.gain.value=save.mute?0:.45; store();},'mute',8);
-    bigBtn(save.noHaptic?'ВИБРО: ВЫКЛ':'ВИБРО: ВКЛ',SA.l+16+tw,ty,tw,th,save.noHaptic?'#5a4a5a':'#3a7a5a',()=>{save.noHaptic=!save.noHaptic; store(); haptic('select');},'hapt',8); } }
+function drawPause(){} // I-02: заменено в art5.js (тело удалено, имя оставлено: его оборачивают)
 // ---------- титул ----------
 const TITLE={crowd:[]};
 function toTitle(){ G.scene='title'; tgBack(false); musTheme=3; musOn=true; floorBand(); TITLE.crowd=[]; const specs=[heroSpec('serega'),...['polite','aunt','musician','kid','bag','courier','seeds'].map(t=>EN[t].spec())]; for(let i=0;i<10;i++) TITLE.crowd.push({spec:specs[i%specs.length],x:i/10,ph:rnd(0,9),sp:rnd(.6,1.2)}); BG.lv={name:'Давка',line:0,bg:'station',len:9999}; bgReset(BG.lv); }
-function drawTitle(){ G.labels=[]; buttons=[]; BG.t+=0; drawBG(G.t*20); vignette();
-  // толпа бежит
-  const by=FY1; for(const c of TITLE.crowd.sort((a,b)=>a.ph-b.ph)){ const x=((c.x*W*1.4+G.t*24*c.sp)%(W*1.4))-W*.2; const img=personSprite(c.spec,'walk',Math.floor(G.t*10*c.sp+c.ph)%8,'norm',Math.floor(G.t*10)); const y=by-4-(c.ph%3)*5; ctx.drawImage(img,Math.round(x-32),Math.round(y-60)); }
-  ctx.fillStyle='#120c18a0'; ctx.fillRect(0,SA.t+8,W,64);
-  const lx=W/2, ly=SA.t+30; const wob=Math.sin(G.t*3)*1.5;
-  G.labels.push(['ДАВКА',lx-60,ly+wob,26,P.edge,'center',P.ink]); G.labels.push(['ДО РАБОТЫ',lx+56,ly-wob+2,20,P.neonPink,'center']);
-  G.labels.push(['опоздай красиво',lx,ly+24,8,'#fff']);
-  buttons.push({x:lx-120,y:SA.t+8,w:240,h:50,id:'logo',cb:()=>{ logoTaps++; SFX.squeak(); if(logoTaps>=7&&!save.eggs.metrofan){ save.eggs.metrofan=true; store(); say('Кот Метрофан вышел из туннеля! 🐈',3,P.neonLime); G.catRun=G.t; } }});
-  if(G.catRun&&G.t-G.catRun<4){ const cx=(G.t-G.catRun)/4*(W+40)-20; drawProp({kind:'cat',x:cx+G.cam,y:FY0+20,z:0,face:1,col:'#4a4a4a'}); }
-  const bh=Math.max(28,52*DPR/SC);
-  bigBtn('▶ ИГРАТЬ',W/2-80,H*.52,160,bh,'#d8265e',()=>{ if(!save.cut.intro){ startCut('intro',()=>{ save.cut.intro=1; store(); startCut('metro',()=>toMap()); }); } else toMap(); },'play',12);
-  bigBtn('ПРОБИТЬСЯ · 20 с',W/2-80,H*.52+bh+8,160,bh,'#3d6ff0',()=>startExit(),'exit',9); if(save.escBest) G.labels.push(['рекорд '+save.escBest.toFixed(1)+' с',W/2,H*.52+bh*2+18,7,'#fff']);
-  if(G.msg){ G.msg.t-=1/60; if(G.msg.t<=0) G.msg=null; else G.labels.push([G.msg.s,W/2,H-SA.b-16,9,G.msg.col]); }
-}
+function drawTitle(){} // I-02: заменено в ui31.js (тело удалено, имя оставлено: его оборачивают)
 // ---------- карта ----------
 function toMap(){ G.scene='map'; tgBack(true); musTheme=3; musOn=true; mapSel=-1; }
 function starsTotal(){ return Object.values(save.stars).reduce((a,b)=>a+b,0); }
 function lineOpen(w){ return w===0||!!save.stars[(w-1)+'.7']; }
 function lvOpen(w,i){ if(G.cheat) return true; if(!lineOpen(w)) return false; return i===0||!!save.stars[w+'.'+(i-1)]; }
-function drawMap(){ G.labels=[]; buttons=[]; const L=SA.l+6, R=W-SA.r-6, T=SA.t+4;
-  ctx.fillStyle='#f1e8d4'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#e2d6bc'; for(let x=0;x<W;x+=16) ctx.fillRect(x,0,1,H); for(let y=0;y<H;y+=16) ctx.fillRect(0,y,W,1);
-  const lc=LINE_COL[mapLine];
-  // шапка
-  const bh=Math.max(24,44*DPR/SC);
-  bigBtn('◀',L,T,bh,bh,'#4a3a5a',()=>{ mapLine=(mapLine+2)%3; mapSel=-1; },'prev',12);
-  bigBtn('▶',R-bh,T,bh,bh,'#4a3a5a',()=>{ mapLine=(mapLine+1)%3; mapSel=-1; },'next',12);
-  G.labels.push([LINE_NAMES[mapLine]+' ветка',W/2,T+bh/2-4,12,lc,'center','#fff']); G.labels.push(['★ '+starsTotal()+'   🪙 '+save.coins,W/2,T+bh/2+9,8,'#1a1020','center','#fff']);
-  // линия
-  const y0=Math.round(H*.48), x0=L+20, x1=R-20, open=lineOpen(mapLine);
-  ctx.fillStyle=P.ink; ctx.fillRect(x0-2,y0-4,x1-x0+4,9); ctx.fillStyle=open?lc:'#aaa'; ctx.fillRect(x0,y0-2,x1-x0,5);
-  const st=LEVELS.filter(l=>l.w===mapLine);
-  st.forEach((s,i)=>{ const x=Math.round(x0+(x1-x0)*i/7), op=lvOpen(mapLine,i), k=mapLine+'.'+i, stars=save.stars[k]||0, sel=mapSel===i;
-    const r=s.boss?8:6; disc(ctx,x,y0,r+1,r+1,P.ink); disc(ctx,x,y0,r,r,op?'#fff':'#bbb'); if(stars) disc(ctx,x,y0,r-3,r-3,lc); if(sel){ ctx.strokeStyle=P.neonPink; ctx.lineWidth=2; ctx.strokeRect(x-r-3,y0-r-3,r*2+6,r*2+6);} 
-    if(s.boss) G.labels.push(['☠',x,y0,7,P.ink,'center',null]);
-    const up=i%2===0, ty=up?y0-18:y0+18; const words=wrap(s.name,62); words.forEach((w,j)=>G.labels.push([w,x,ty+(up?-(words.length-1-j)*10:j*10),7,op?'#1a1020':'#9a9090','center','#fff']));
-    G.labels.push(['★'.repeat(stars)+'☆'.repeat(3-stars),x,up?y0+13:y0-13,6,P.edge,'center',P.ink]);
-    const hb=Math.max(28,44*DPR/SC); buttons.push({x:x-hb/2,y:y0-hb/2,w:hb,h:hb,id:'st'+i,cb:()=>{ if(op){ mapSel=i; SFX.ui(); } else { say('Сначала пройди предыдущую станцию',1.6,P.red); SFX.hurt(); } }}); });
-  if(!open) G.labels.push(['🔒 Пройди конечную прошлой ветки',W/2,y0+40,9,'#8a3a3a','center','#fff']);
-  // панель станции
-  if(mapSel>=0){ const s=st[mapSel]; const ph=Math.max(30,50*DPR/SC), py=H-SA.b-ph-8; ctx.fillStyle=P.ink; ctx.fillRect(L,py-2,R-L,ph+4); ctx.fillStyle='#fff8e8'; ctx.fillRect(L+2,py,R-L-4,ph);
-    G.labels.push(['«'+s.name+'»',L+10,py+ph*.3,9,lc,'left',null]); G.labels.push([s.twistText.length>70?s.twistText.slice(0,68)+'…':s.twistText,L+10,py+ph*.72,7,'#1a1020','left',null]);
-    bigBtn('ПОЕХАЛИ',R-100,py+4,92,ph-8,'#2aa860',()=>{ const idx=lvIndex(mapLine,mapSel); if(LEVELS[idx].boss&&!save.cut['boss']) {} if(mapSel===0&&mapLine>0&&!save.cut['line'+mapLine]){ save.cut['line'+mapLine]=1; store(); startCut('line',()=>startLevel(idx),mapLine); } else startLevel(idx); },'go',10); }
-  else { // квесты дня + герой
-    const qy=H-SA.b-8; questsToday().forEach((q,j)=>{ const Q=QUESTS[q.i]; G.labels.push([(q.done?'✅ ':'▫️ ')+Q[2]+(q.done?'':' ('+Math.min(q.n,Q[1])+'/'+Q[1]+')'),L+4,qy-10-(2-j)*12,7,'#1a1020','left','#fff']); });
-    G.labels.push(['КВЕСТЫ ДНЯ',L+4,qy-48,8,P.neonPink,'left','#fff']);
-    const hb=Math.max(30,50*DPR/SC); const hx=R-hb*2-10, hy=H-SA.b-hb-8;
-    for(const [j,id] of ['serega','baba'].entries()){ const x=hx+j*(hb+6), ok=id==='serega'||save.unlockedBaba; ctx.fillStyle=P.ink; ctx.fillRect(x-2,hy-2,hb+4,hb+4); ctx.fillStyle=heroId===id?'#ffd23f':'#d8ccb4'; ctx.fillRect(x,hy,hb,hb);
-      const img=personSprite(HERO_SPECS[id],'idle',Math.floor(G.t*6)%6,'norm',Math.floor(G.t*10)); ctx.globalAlpha=ok?1:.25; ctx.drawImage(img,Math.round(x+hb/2-32),Math.round(hy+hb-62)); ctx.globalAlpha=1; if(!ok) G.labels.push(['🔒',x+hb/2,hy+hb/2,10,'#fff']);
-      buttons.push({x,y:hy,w:hb,h:hb,id:'hero_'+id,cb:()=>{ if(ok){ heroId=id; save.hero=id; store(); SFX.squeak(); } else say('Бабка откроется после Бабушки-танка',2,P.red); }}); }
-    G.labels.push([HEROES[heroId].name,hx+hb,hy-8,7,'#1a1020','center','#fff']); }
-  bigBtn('⌂',L,H-SA.b-bh-8-(mapSel>=0?Math.max(30,50*DPR/SC)+8:0)-60,bh,bh,'#4a3a5a',()=>toTitle(),'home',12);
-  if(G.msg){ G.msg.t-=1/60; if(G.msg.t<=0) G.msg=null; else G.labels.push([G.msg.s,W/2,T+bh+14,9,G.msg.col,'center','#fff']); }
-}
+function drawMap(){} // I-02: заменено в map5.js (тело удалено, имя оставлено: его оборачивают)
 function wrap(s,maxW){ const words=s.split(' '); const out=[]; let cur=''; for(const w of words){ const t=cur?cur+' '+w:w; if(txtW(t,7)>maxW&&cur){ out.push(cur); cur=w; } else cur=t; } if(cur) out.push(cur); return out; }
 // ---------- рендер ----------
 function render(){ clearText(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false; floorBand();
@@ -212,7 +155,7 @@ function render(){ clearText(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothin
 function drawRotate(){ G.labels=[]; ctx.fillStyle='#1b1426'; ctx.fillRect(0,0,W,H); const a=Math.sin(G.t*2)*.8-.4; ctx.save(); ctx.translate(W/2,H*.42); ctx.rotate(a); ctx.fillStyle=P.ink; ctx.fillRect(-42,-17,84,34); ctx.fillStyle='#4a6a8a'; ctx.fillRect(-40,-15,80,30); ctx.fillStyle='#ffe9a8'; for(let i=-34;i<34;i+=17) ctx.fillRect(i,-10,12,10); ctx.fillStyle=LINE_COL[0]; ctx.fillRect(-40,5,80,3); ctx.restore();
   txt('Поверни телефон',W/2,H*.68,14,P.edge,'center'); txt('вагон не влезает 🙃',W/2,H*.68+20,9,'#fff','center'); }
 // ---------- результаты ----------
-function drawResult(){ }
+function drawResult(){} // I-02: заменено в ux5.js
 // ---------- цикл ----------
 function loop(t){ let dt=Math.min(.05,(t-last)/1000); last=t; try{ const n=window.__ts||1; for(let i=0;i<n;i++) update(dt); render(); }catch(e){ console.error(e); (window.__errs=window.__errs||[]).push(String(e.stack).slice(0,200)); } requestAnimationFrame(loop); }
 onRescale=()=>{ floorBand(); };

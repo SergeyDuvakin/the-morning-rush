@@ -2,9 +2,7 @@
 // голоса-бормотание героев (§Q3) с ducking −6 dB. Без AudioContext всё молча и без ошибок.
 const AUD={bus:{},active:[],max:12,voiceUntil:0,duckUntil:0,waves:{},nodes:0};
 function volOf(k){ const v=(save.vol&&save.vol[k]); return Number.isFinite(v)?v:VOL_DEF[k]; }
-function audApply(){ if(!AC||!AUD.bus.sfx) return; const t=AC.currentTime, duck=AC.currentTime<AUD.duckUntil?.5:1; // −6 dB
-  mus.gain.setTargetAtTime(.09*volOf('music')/60*duck,t,.03); AUD.bus.sfx.gain.setTargetAtTime(volOf('sfx')/80,t,.02); AUD.bus.voice.gain.setTargetAtTime(volOf('voice')/80*(save.calm?.5:1),t,.02);
-  master.gain.setTargetAtTime(save.mute?0:.45,t,.02); }
+function audApply(){} // I-02: заменено в fb6.js (тело удалено, имя оставлено: его оборачивают)
 function audBuild(){ if(!AC||AUD.bus.sfx) return; try{
   const lim=AC.createDynamicsCompressor(); lim.threshold.value=-6; lim.knee.value=0; lim.ratio.value=20; lim.attack.value=.003; lim.release.value=.12;
   master.disconnect(); master.connect(lim); lim.connect(AC.destination); AUD.lim=lim;
@@ -45,15 +43,6 @@ window.addEventListener('pointerdown',e=>{ const [x,y]=toIn(e.clientX,e.clientY)
 window.addEventListener('pointermove',e=>{ if(!SLD.drag||SLD.drag.id!==e.pointerId) return; const [x]=toIn(e.clientX,e.clientY); sldSet(SLD.drag.s,x); });
 const sldEnd=()=>{ if(SLD.drag){ SLD.drag=null; store(); } }; window.addEventListener('pointerup',sldEnd); window.addEventListener('pointercancel',sldEnd);
 function volSliders(x,y,w,rh){ slider('music','МУЗЫКА',x,y,w,rh); slider('voice','ГОЛОСА',x,y+rh,w,rh); slider('sfx','ЭФФЕКТЫ',x,y+rh*2,w,rh); }
-// пауза: слева 3 кнопки, справа 3 ползунка; снизу звук/вибро (как в v3.2)
-drawPause=function(){ G.labels.length=0; SLD.list=[]; ctx.fillStyle='#120c18d0'; ctx.fillRect(0,0,W,H); G.labels.push(['ПАУЗА',W/2,SA.t+Math.max(14,H*.1),16,P.edge]);
-  const bh=Math.max(26,48*DPR/SC), bw=Math.min(150,W*.32), cx=SA.l+Math.max(bw/2+10,(W-SA.l-SA.r)*.28); let y=Math.round(SA.t+Math.max(30,H*.24));
-  bigBtn('ПРОДОЛЖИТЬ',cx-bw/2,y,bw,bh,'#2aa860',()=>paused=false,'resume'); bigBtn('ЗАНОВО',cx-bw/2,y+bh+8,bw,bh,'#3a6ad8',()=>{paused=false; startLevel(curIdx);},'restart');
-  bigBtn('НА КАРТУ',cx-bw/2,y+2*(bh+8),bw,bh,'#8a3ad8',()=>{paused=false; toMap();},'map');
-  const rx=cx+bw/2+24, rw=Math.min(220,W-SA.r-12-rx), rh=Math.max(20,Math.round(30*DPR/SC)); ctx.fillStyle='#ffffff10'; ctx.fillRect(rx-8,y-6,rw+16,rh*3+12); volSliders(rx,y,rw,rh);
-  { const tw=Math.max(110,W*.3), th=Math.max(22,40*DPR/SC), ty=H-SA.b-th-8;
-    bigBtn(save.mute?'ЗВУК: ВЫКЛ':'ЗВУК: ВКЛ',SA.l+8,ty,tw,th,save.mute?'#5a4a5a':'#3a7a5a',()=>{save.mute=!save.mute; if(master) audApply(); store();},'mute',8);
-    bigBtn(save.noHaptic?'ВИБРО: ВЫКЛ':'ВИБРО: ВКЛ',SA.l+16+tw,ty,tw,th,save.noHaptic?'#5a4a5a':'#3a7a5a',()=>{save.noHaptic=!save.noHaptic; store(); haptic('select');},'hapt',8); } };
 // не держим «мёртвые» ползунки на других экранах
 { const _r=render; render=function(){ SLD.list=[]; return _r.apply(this,arguments); }; }
 // меню: «НАСТРОЙКИ» (текст-кнопка рядом с КОШЕЛЁК/ЗАСТАВКА) → карточка: 3 ползунка + спокойный режим + ГОТОВО (2 подписанные кнопки)

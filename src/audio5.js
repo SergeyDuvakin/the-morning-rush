@@ -16,9 +16,6 @@ function crowdVoice(tb,text,emo,slot,layer){ slot=slot||'other'; if(typeof AC===
 // ---------- ducking: голос → музыка −8 dB, эмбиент/эффекты −4 dB; атака 50 мс, отпуск 600 мс ----------
 const DUCK5={m:Math.pow(10,-8/20),s:Math.pow(10,-4/20),att:.05,rel:.6};
 function duck5(dur){ if(!AC) return; AUD.duckUntil=Math.max(AUD.duckUntil,AC.currentTime+dur); audApply(); clearTimeout(AUD.duckTm); AUD.duckTm=setTimeout(audApply,dur*1000+30); }
-audApply=function(){ if(!AC||!AUD.bus.sfx) return; const t=AC.currentTime, on=t<AUD.duckUntil-.005, tc=on?DUCK5.att/3:DUCK5.rel/3, bus=AUD.musBus||mus;
-  const mv=.09*volOf('music')/60*(on?DUCK5.m:1), sv=volOf('sfx')/80*(on?DUCK5.s:1); bus.gain.setTargetAtTime(mv,t,tc); AUD.bus.sfx.gain.setTargetAtTime(sv,t,tc); AUD.bus.voice.gain.setTargetAtTime(volOf('voice')/80*(save.calm?.5:1),t,.02);
-  master.gain.setTargetAtTime(save.mute?0:.45,t,.02); AUD.duckNow={on,m:on?DUCK5.m:1,s:on?DUCK5.s:1,tc}; };
 // голос героя занимает «прочий» слот
 { const _hv=heroVoice; heroVoice=function(id,text){ if(typeof AC!=='undefined'&&AC&&AC.currentTime<VSLOT.other&&VSLOT.otherBy!=='hero'){ AUD.dropped++; return false; } const r=_hv(id,text); if(r){ VSLOT.other=AUD.voiceUntil; VSLOT.otherBy='hero'; duck5(AUD.voiceUntil-AC.currentTime); } return r; }; }
 // реплики NPC (пузыри) → бормотание их тембром; пузырь — визуальный дубль звука
