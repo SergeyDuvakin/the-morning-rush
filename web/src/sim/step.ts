@@ -1,0 +1,237 @@
+import { type Input, type Run, atDoor, distance, doorOpen, opening, doors, clamp } from './model'
+import { ask, crowd, push } from './crowd'
+import { goal, green, context, fare } from './goals'
+import { hazard } from './pressure'
+import { cityStep } from './city'
+import { arrive } from './plan'
+export type Cue =
+  'step' | 'go' | 'alarm' | 'door' | 'ticket' | 'farewell' | 'please' | 'push' | 'hold' | 'win' | 'lose'
+export type Event = { attempt: number; tick: number; sequence: number; cue: Cue }
+function note(r: Run, text: string, n = 90) {
+  r.notice = text
+  r.noticeUntil = r.tick + n
+}
+function penalty(r: Run, seconds: number) {
+  const ticks = clamp(60 * seconds, 0, 2700 - r.penalties)
+  r.penalties += ticks
+  r.left = Math.max(0, r.left - ticks)
+}
+function pay(r: Run) {
+  switch (fare(r)) {
+    case 'Жетон':
+      r.spent.tokens++
+      break
+    case 'Проездной':
+      r.spent.rides++
+      break
+    case 'Купить · 5':
+      r.spent.coins += 5
+      break
+    case 'В долг −15 с':
+      r.spent.debt++
+      penalty(r, 15)
+      break
+  }
+  r.paid = true
+  r.granted = r.elapsed + (r.hero === 'rustam' ? 47 : 11)
+  note(r, 'Проход оплачен ✓', 54)
+}
+function advance(r: Run) {
+  r.tally.score += 40
+  if (r.index + 1 >= r.plan.length) {
+    r.status = r.mode === 'tutorial' ? 'learned' : 'office'
+    return
+  }
+  arrive(r, r.index + 1)
+}
+export function step(r: Run, input: Input): Event[] {
+  const events: Event[] = []
+  function emit(cue: Cue) {
+    events.push({ cue, attempt: r.attempt, tick: r.tick, sequence: events.length })
+  }
+  if (r.status !== 'active') return events
+  if (!r.started && r.mode === 'tutorial' && !input.action && !input.push && !input.x && !input.y) return events
+  r.started = true
+  if (r.mode === 'quick' && r.elapsed >= 840) {
+    r.status = 'missed'
+    emit('lose')
+    return events
+  }
+  const p = r.player,
+    zone = r.zone,
+    t = r.elapsed
+  const before = context(r)
+  crowd(r, input)
+  if (hazard(r)) {
+    note(r, 'Чуть не сбил! −2 с')
+    penalty(r, 2)
+    emit('alarm')
+  }
+  if (input.assist && r.stall >= 1080) {
+    for (const a of r.people) {
+      a.offset = a.y >= p.y ? 26 : -26
+      a.yielding = 180
+    }
+    r.tally.assisted = true
+    r.stall = 0
+    note(r, 'Проход свободнее · вперёд!')
+  }
+  if (input.push && push(r)) {
+    emit('push')
+    if (r.anger >= 100) {
+      r.anger = 0
+      r.immune = 120
+      r.tally.scandals++
+      penalty(r, 3)
+      note(r, 'Скандал! −3 с')
+      emit('alarm')
+    }
+  }
+  const action = input.action === before && input.action === context(r) ? before : ''
+  if (action === 'Пропустите') {
+    if (ask(r)) {
+      note(r, 'Проходите!', 48)
+      emit('please')
+    } else note(r, r.askCool ? 'Подожди немного' : 'Подойди поближе', 42)
+  }
+  let next = cityStep(
+    r,
+    action,
+    (text) => note(r, text, 72),
+    (n) => penalty(r, n)
+  )
+  if (
+    action &&
+    [
+      'Зарядить',
+      'Кофе · 3',
+      'Пропуск',
+      'Приложить',
+      'Находка',
+      'Лестница',
+      'В корзину',
+      'Снимок',
+      'Рассада'
+    ].includes(action)
+  )
+    emit('ticket')
+  if (zone === 'street1') {
+    if (!r.crossed && p.x >= 186) {
+      if (!green(r) || p.y < 117 || p.y > 154) {
+        if (p.vx > 0 && t >= r.granted) {
+          if (!green(r)) {
+            penalty(r, 3)
+            note(r, 'Красный! −3 с')
+            emit('alarm')
+          } else note(r, 'Иди по полосам перехода')
+          r.granted = t + 180
+        }
+        p.x = 179
+        p.vx = 0
+      } else r.crossed = true
+    }
+    if (r.crossed && p.x < 180) r.crossed = false
+    next = p.x >= 355 && p.y <= 143
+  }
+  if (zone === 'gate') {
+    if (!r.paid && action && action === fare(r)) {
+      pay(r)
+      emit('ticket')
+    }
+    if (!r.paid || r.elapsed < r.granted) p.x = Math.min(p.x, 248)
+    else if (p.x >= 248 && p.x < 276) p.y = clamp(p.y, 115, 151)
+    next = p.x >= 355 && r.paid
+  }
+  if (zone === 'escalator' || zone === 'exit') next = p.x >= 355
+  if (zone === 'platform' || zone === 'car') {
+    if (t === opening(r) || t === opening(r) - 60) emit('door')
+    if (atDoor(p)) {
+      r.nearDoor = true
+      if (action === 'Войти' || action === 'Выйти') {
+        const nextOpening = zone === 'platform' && t >= opening(r) + 480 ? opening(r) + 720 : opening(r)
+        if (t >= nextOpening - 6) r.buffer = nextOpening + 1
+        else note(r, 'Дождись открытия', 42)
+      }
+      if (doorOpen(r) && (r.buffer > t || action === 'Войти' || action === 'Выйти') && !r.asleep) {
+        if (r.mode === 'quick') r.status = 'escaped'
+        else next = true
+      }
+    } else r.buffer = 0
+  }
+  if (zone === 'car' && r.mode !== 'quick') {
+    if (action === 'Проснуться') {
+      r.asleep = false
+      r.comfort = 0
+      note(r, 'Чуть не проспал!', 45)
+    }
+    if (action === 'Держаться' || action === 'В угол' || action === 'Сесть') {
+      const rank = action === 'Сесть' ? 3 : action === 'В угол' ? 2 : 1
+      if (rank !== r.comfort) {
+        r.hold = 0
+        r.comfort = rank
+        p.vx = p.vy = 0
+      }
+    }
+    if (r.comfort && ++r.hold === 30) {
+      r.tally.bestComfort = Math.max(r.tally.bestComfort, r.comfort)
+      if (r.comfort === 1) r.tally.gripped = true
+      emit('hold')
+      note(r, 'Есть опора!', 52)
+      if (r.mode === 'tutorial') next = true
+    }
+    if (action === 'Уступить' && !r.seatGiven) {
+      r.seatGiven = true
+      r.comfort = 0
+      r.hold = 0
+      r.tally.courtesy++
+      emit('farewell')
+      note(r, 'Спасибо! +20', 48)
+    }
+    if (t === 510) emit('alarm')
+    if (t === 570 && !r.comfort && r.hero !== 'gena') {
+      p.x = Math.max(54, p.x - 16)
+      r.nerves = Math.max(0, r.nerves - 8)
+    }
+    if (r.mode !== 'tutorial') {
+      if (t === doors(r) + 240 && r.comfort === 3) r.asleep = true
+      if (t >= doors(r) + 480 && !next) {
+        r.missed = true
+        if (t >= doors(r) + 1080) {
+          if (r.asleep) r.status = 'depot'
+          else next = true
+        }
+      }
+    }
+  }
+  if (zone === 'street2' && (action === 'В офис' || action === 'Войти в БЦ')) next = true
+  if (!r.left && r.mode !== 'weekend') r.status = 'late'
+  if (next && r.status === 'active') {
+    advance(r)
+    emit('go')
+  }
+  if (r.status === 'active' && r.mode !== 'tutorial' && r.mode !== 'weekend' && !--r.left)
+    r.status = r.mode === 'quick' ? 'missed' : 'late'
+  if (r.status !== 'active') emit(['office', 'escaped', 'learned'].includes(r.status) ? 'win' : 'lose')
+  if (r.mode === 'weekend' && r.left > 0) r.left--
+  if (r.mode === 'ranked' && r.noticeUntil <= r.tick && !['car', 'platform', 'street1'].includes(zone)) {
+    const rest = r.left / r.total
+    if (rest <= 0.05 && r.extra.boss < 2) {
+      r.extra.boss = 2
+      note(r, r.hero === 'serega' ? 'Шеф · Серёжа…' : 'Шеф · Мы начинаем')
+    } else if (rest <= 0.45 && !r.extra.boss) {
+      r.extra.boss = 1
+      note(r, 'Шеф · Ты уже близко?')
+    }
+  }
+  r.tick++
+  if (zone === r.zone) {
+    r.elapsed++
+    const d = distance(goal(r), p)
+    if (d < r.nearest - 2) {
+      r.stall = 0
+      r.nearest = d
+    } else if (d > 18 && !(zone === 'street1' && !green(r) && p.x >= 154)) r.stall++
+    if (r.tick % 27 === 0 && Math.abs(p.vx) + Math.abs(p.vy) > 12) emit('step')
+  }
+  return events
+}

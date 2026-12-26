@@ -1,0 +1,46 @@
+{
+  "name": "the-morning-rush",
+  "private": true,
+  "version": "5.0.0-alpha.1",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "baseline": "node tools/baseline.mjs",
+    "dev": "npm run art:pack && vite --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1",
+    "art:pack": "node tools/art.mjs",
+    "check:content": "vitest run tests/content.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint web/src tests && node tools/boundaries.mjs",
+    "test": "vitest run",
+    "test:replay": "vitest run tests/replay.test.ts",
+    "build": "npm run art:pack -- --strict && vite build && node tools/release.mjs",
+    "check:budget": "node tools/release.mjs --check",
+    "test:e2e": "node tools/browser.mjs",
+    "test:visual": "node tools/browser.mjs --visual",
+    "test:balance": "node tools/balance.mjs",
+    "test:matrix": "node tools/matrix.mjs",
+    "test:offline": "node tools/offline.mjs",
+    "test:pages": "node tools/pages.mjs",
+    "test:journey": "node tools/journey.mjs",
+    "test:renderer": "node tools/compare.mjs",
+    "test:storage": "node tools/storage.mjs",
+    "check": "npm run baseline && npm run art:pack -- --strict && npm run typecheck && npm run lint && npm test && npm run build && npm run check:budget && npm run test:e2e && npm run test:visual && npm run test:matrix && npm run test:storage"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "vite": "^7.3.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.18",
+    "playwright": "^1.58.0",
+    "pngjs": "^7.0.0",
+    "eslint": "^9.39.0",
+    "typescript-eslint": "^8.53.0",
+    "prettier": "^3.7.4",
+    "phaser": "^3.90.0"
+  }
+}

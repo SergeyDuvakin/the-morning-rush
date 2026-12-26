@@ -1,0 +1,169 @@
+.play {
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  display: block;
+  touch-action: none;
+  overflow: hidden;
+  background: #27253d;
+}
+canvas {
+  image-rendering: pixelated;
+  background: #182238;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--field);
+  height: auto;
+}
+.hud {
+  position: absolute;
+  inset: 6px 10px auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.clock,
+.task {
+  background: #111d35f7;
+  border: 2px solid #081427;
+  border-radius: 4px;
+  box-shadow: 0 2px #01081759;
+  padding: 5px 12px;
+  line-height: 1.12;
+  text-align: center;
+}
+.clock {
+  min-width: 112px;
+}
+.clock small {
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.clock b {
+  display: block;
+  font: 800 21px/1.08 Arial;
+  color: var(--sun);
+}
+.clock span {
+  display: block;
+  line-height: 0.48;
+  font-size: 14px;
+  color: #ff778c;
+}
+.task {
+  align-self: flex-start;
+  border-bottom: 3px solid var(--sun);
+  padding: 10px 15px;
+}
+.pause {
+  width: 48px;
+  height: 48px;
+  font-weight: 900;
+  font-size: 21px;
+}
+.stick,
+.ctrl,
+.skip,
+.assist {
+  position: absolute;
+  bottom: var(--pad);
+}
+.stick {
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  left: var(--pad);
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: #10213abc;
+  border: 2px solid #fff9;
+  box-shadow: inset 0 0 0 6px #131c3052;
+}
+.stick:before,
+.stick:after {
+  content: '';
+  position: absolute;
+  width: 82%;
+  height: 2px;
+  background: #dde6f377;
+}
+.stick:after {
+  transform: rotate(90deg);
+}
+.stick i {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffcf62;
+  border: 3px solid var(--ink);
+  box-shadow:
+    inset 0 4px #ffe19c,
+    inset 0 -5px #dc942b,
+    0 3px 4px #0f112c66;
+  z-index: 1;
+  pointer-events: none;
+}
+.ctrl {
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+  right: var(--pad);
+}
+.ctrl button {
+  padding: 0 3px;
+  height: 48px;
+  width: 112px;
+}
+.ctrl button.main {
+  font-size: var(--body);
+  width: 128px;
+  height: 54px;
+}
+.left .stick {
+  left: auto;
+  right: var(--pad);
+}
+.left .ctrl {
+  left: var(--pad);
+  right: auto;
+  justify-items: start;
+}
+.skip,
+.assist {
+  left: 50%;
+  translate: -50% 0;
+}
+.skip:active,
+.assist:active {
+  translate: -50% 2px;
+}
+.assist {
+  bottom: calc(var(--pad) + 49px);
+  background: #10664a;
+}
+.compact .stick {
+  width: 80px;
+  height: 80px;
+}
+.compact .ctrl button {
+  height: 44px;
+  width: 104px;
+}
+.compact .ctrl button.main {
+  width: 112px;
+  height: 48px;
+}
+.compact .clock {
+  min-width: 96px;
+  padding: 4px 6px;
+}
+.compact .task {
+  padding: 8px;
+}
+.compact .clock b {
+  font-size: 17px;
+}

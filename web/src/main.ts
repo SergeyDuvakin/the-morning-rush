@@ -1,0 +1,289 @@
+import './ui/style.css'
+import './ui/menu.css'
+import './ui/play.css'
+import { Session, today } from './app/session'
+import { Game } from './app/game'
+import { layout } from './app/layout'
+import { Sound } from './fx/audio'
+import { Controller } from './input/controller'
+import { context } from './sim/goals'
+import { weekendPending } from './domain/week'
+import { menuAction } from './app/actions'
+import { loadArt } from './render/art'
+import { screen, type Screen, type Choice } from './ui/screens'
+const root = document.querySelector<HTMLElement>('#app')!
+const menu = document.querySelector<HTMLElement>('#menu')!
+const s = new Session()
+const sound = new Sound(() => s.p.prefs)
+const input = new Controller(
+  root,
+  () => game.active,
+  () => context(s.current!),
+  () => handle('back')
+)
+const game: Game = new Game(
+  menu,
+  input,
+  sound,
+  pause,
+  finish,
+  checkpoint,
+  () => s.p.prefs.calm,
+  () => s.p.week.equipped,
+  () => writing
+)
+const choice: Choice = { route: 'R01', hero: 'serega', product: 'token' }
+let page: Screen = 'loading'
+const nav: { aboutFrom: Screen; focus: string } = { aboutFrom: 'catalog', focus: '' }
+let writing = false,
+  queued = false,
+  hard = false,
+  after: (() => void) | undefined
+let portrait = false,
+  turn = false,
+  ready = false
+function render(next: Screen, focusId = '') {
+  if (next === 'route' && weekendPending(s.p)) next = 'weekend'
+  page = next
+  input.clear()
+  root.classList.toggle('large', s.p.prefs.large)
+  root.classList.toggle('calm', s.p.prefs.calm)
+  root.classList.toggle('left', s.p.prefs.left)
+  root.classList.toggle('temporary', s.store.temporary)
+  menu.innerHTML = screen(s, portrait ? 'rotate' : next, choice)
+  const el =
+    menu.querySelector<HTMLElement>('[data-id="' + focusId + '"]') ??
+    menu.querySelector<HTMLElement>('.main') ??
+    menu.querySelector('button')
+  el?.focus({ preventScroll: true })
+}
+function resize() {
+  if (game.active) pause()
+  portrait = layout(root, turn || s.p.prefs.rotated)
+  if (ready && !game.active && !after) render(page)
+}
+function play() {
+  if (!s.current) return
+  if (portrait || document.hidden) {
+    render('pause')
+    return
+  }
+  s.current.passDate = today()
+  game.start(s.current)
+  if (s.current.mode === 'tutorial' && !s.current.started) sound.cue('alarm')
+}
+function checkpoint(boundary = false) {
+  requestWrite(undefined, boundary)
+}
+function requestWrite(callback?: () => void, boundary = false) {
+  if (callback) after = callback
+  hard ||= boundary
+  if (writing) {
+    queued = true
+    return
+  }
+  writing = true
+  void drain()
+}
+async function drain() {
+  try {
+    do {
+      queued = false
+      const boundary = hard
+      hard = false
+      await s.store.save(s.p, boundary)
+    } while (queued)
+  } catch (e) {
+    s.failure = e instanceof Error && e.name === 'Error' ? e.message : 'Проверка сохранения не пройдена'
+    if (game.active) {
+      game.stop()
+      after = () => render('pause')
+    }
+    writing = false
+    sound.suspend()
+    render('storage')
+    return
+  }
+  const callback = after
+  after = undefined
+  writing = false
+  callback?.()
+}
+function pause() {
+  if (!game.active) return
+  game.stop()
+  sound.suspend()
+  requestWrite(() => render('pause'))
+}
+function finish() {
+  s.finish()
+  requestWrite(() => render('summary'))
+}
+function back() {
+  if (game.active) {
+    pause()
+    return
+  }
+  switch (page) {
+    case 'catalog':
+    case 'heroes':
+    case 'stars':
+      render('route', page)
+      break
+    case 'switch':
+      render('catalog', choice.route)
+      break
+    case 'about':
+      render(nav.aboutFrom, choice.route)
+      break
+    case 'purchase':
+      render('bio')
+      break
+    case 'bio':
+      render('heroes', choice.hero)
+      break
+    case 'goods':
+      render('wallet', choice.product)
+      break
+    case 'details':
+    case 'closeDay':
+      render('summary')
+      break
+    case 'pause':
+      play()
+      break
+    case 'restart':
+      render('pause')
+      break
+    case 'reset':
+    case 'import':
+    case 'badFile':
+      render('prefs')
+      break
+    case 'prefs':
+      requestWrite(() => render('title', 'prefs'))
+      break
+    case 'title':
+    case 'storage':
+    case 'readError':
+    case 'summary':
+      break
+    default:
+      render('title', nav.focus)
+  }
+}
+function handle(id: string) {
+  if (((after && page !== 'storage') || (writing && page === 'storage')) && id !== 'turn') return
+  if (portrait && id !== 'turn') return
+  if (id === 'turn') {
+    turn = true
+    s.p.prefs.rotated = true
+    resize()
+    if (ready && page !== 'storage' && page !== 'readError' && page !== 'error') checkpoint()
+    return
+  }
+  if (id === 'reload') {
+    location.reload()
+    return
+  }
+  const p = s.p
+  const save = (dest: Screen, button = '') => requestWrite(() => render(dest, button))
+  if (id === 'back') {
+    back()
+    return
+  }
+  if (game.active) {
+    if (id === 'pause') pause()
+    if (id === 'skip' && s.current?.mode === 'tutorial') {
+      game.stop()
+      p.lesson = null
+      p.prefs.tutorial = true
+      save('route')
+    }
+    return
+  }
+  menuAction(id, { s, choice, nav, render, play, requestWrite, after })
+}
+menu.addEventListener('click', (event) => {
+  const id = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-id]')?.dataset.id : null
+  if (id) {
+    sound.cue('click')
+    handle(id)
+  }
+})
+menu.addEventListener('change', async (event) => {
+  const el = event.target
+  if (!(el instanceof HTMLInputElement) || after) return
+  const p = s.p.prefs
+  const k = el.dataset.flag,
+    v = el.dataset.volume
+  if (k === 'left' || k === 'calm' || k === 'haptic' || k === 'mute' || k === 'large') {
+    p[k] = el.checked
+    root.classList.toggle('large', p.large)
+    root.classList.toggle('left', p.left)
+    root.classList.toggle('calm', p.calm)
+    checkpoint()
+  }
+  if (v === 'music' || v === 'sfx' || v === 'voice') {
+    p[v] = el.valueAsNumber
+    checkpoint()
+  }
+  if (el.files?.[0]) {
+    try {
+      await s.readImport(el.files[0])
+      render('import')
+    } catch {
+      render('badFile')
+    }
+  }
+})
+for (const event of ['pointerdown', 'keydown'])
+  window.addEventListener(event, () => sound.unlock(), { capture: true })
+window.addEventListener('resize', resize)
+window.addEventListener('pagehide', pause)
+window.addEventListener('blur', () => {
+  input.clear()
+  if (game.active) pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    pause()
+    sound.suspend()
+  }
+})
+async function start() {
+  if (import.meta.env.DEV && s.scope === 'test') {
+    const { Recorder } = await import('./debug/replay')
+    game.recorder = new Recorder()
+  }
+  try {
+    await loadArt()
+  } catch {
+    ready = true
+    render('error')
+    return
+  }
+  try {
+    await s.open()
+  } catch (e) {
+    ready = true
+    s.failure = e instanceof Error && e.name === 'Error' ? e.message : 'Не удалось прочитать данные'
+    render('readError')
+    return
+  }
+  ready = true
+  portrait = layout(root, s.p.prefs.rotated)
+  const initial = s.store.recovered ? 'recovered' : s.current ? 'summary' : 'title'
+  requestWrite(() => render(initial))
+}
+function frame(now: number) {
+  game.frame(now)
+  requestAnimationFrame(frame)
+}
+resize()
+void start()
+requestAnimationFrame(frame)
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  navigator.serviceWorker
+    .register('./sw.js', { scope: './' })
+    .catch(() => console.warn('Автономный режим недоступен'))

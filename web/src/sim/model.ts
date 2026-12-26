@@ -1,0 +1,173 @@
+import { z } from 'zod'
+import { heroIds, journeys, lessons, outings, routeIds, zones, tasks } from '../content/catalog'
+export const nat = z.int().min(0).max(1e12)
+const seconds = nat.lte(600 * 60)
+export const extras = () => ({
+  validated: false,
+  risk: false,
+  checked: false,
+  charged: false,
+  coffee: false,
+  taxi: false,
+  taken: false,
+  secret: false,
+  pass: false,
+  lift: false,
+  stairs: false,
+  ride: false,
+  coffeeTime: 0,
+  waiting: 0,
+  floor: 0,
+  battery: 0,
+  chapter: 0,
+  daze: 0,
+  hint: 0,
+  boss: 0
+})
+const extraSchema = z.object({
+  validated: z.boolean(),
+  risk: z.boolean(),
+  checked: z.boolean(),
+  charged: z.boolean(),
+  coffee: z.boolean(),
+  taxi: z.boolean(),
+  taken: z.boolean(),
+  secret: z.boolean(),
+  pass: z.boolean(),
+  lift: z.boolean(),
+  stairs: z.boolean(),
+  ride: z.boolean(),
+  coffeeTime: nat,
+  waiting: nat,
+  floor: nat.lte(14),
+  battery: nat,
+  chapter: nat.lte(3),
+  daze: nat,
+  hint: nat,
+  boss: nat.lte(2)
+})
+const point = z.object({ x: z.number().min(0).max(448), y: z.number().min(0).max(207) })
+export type Point = z.infer<typeof point>
+const velocity = z.number().min(-256).max(256)
+const passenger = point.extend({
+  id: nat,
+  home: point,
+  lane: z.int().min(-1).max(1),
+  kind: nat.lte(11),
+  mass: z.number().min(0.5).max(3),
+  yielding: nat,
+  told: nat,
+  offset: velocity
+})
+export type Passenger = z.infer<typeof passenger>
+export const walletSchema = z.object({
+  coins: nat,
+  tokens: nat,
+  rides: nat,
+  unlim: z.string().max(10),
+  debt: nat
+})
+export type Wallet = z.infer<typeof walletSchema>
+export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed', 'learned'] as const
+export const runSchema = z
+  .object({
+    extra: extraSchema.default(extras),
+    planVersion: z.literal(1),
+    route: z.enum(routeIds),
+    hero: z.enum(heroIds),
+    mode: z.enum(['ranked', 'quick', 'practice', 'tutorial', 'weekend']),
+    dayId: nat,
+    attempt: nat,
+    seed: nat,
+    random: nat,
+    task: nat.lte(tasks.length - 1),
+    plan: z.array(z.enum(zones)).min(1).max(30),
+    index: nat,
+    zone: z.enum(zones),
+    tick: nat,
+    elapsed: nat,
+    left: seconds,
+    total: seconds.gte(1),
+    penalties: nat,
+    lastPush: nat,
+    status: z.enum(statuses),
+    player: point.extend({ vx: velocity, vy: velocity, dir: z.int().min(-1).max(1) }),
+    people: z.array(passenger).max(48),
+    spent: walletSchema,
+    paid: z.boolean(),
+    passDate: z.string().max(10),
+    initial: walletSchema,
+    tally: z.object({
+      score: nat,
+      pushHits: nat,
+      scandals: nat,
+      courtesy: nat,
+      bestComfort: nat.lte(3),
+      asked: nat,
+      gripped: z.boolean(),
+      assisted: z.boolean()
+    }),
+    nerves: z.number().min(0).max(115),
+    anger: z.number().min(0).max(100),
+    crush: nat,
+    tired: z.boolean(),
+    cool: nat,
+    askCool: nat,
+    immune: nat,
+    comfort: nat.lte(3),
+    hold: nat,
+    seatGiven: z.boolean(),
+    asleep: z.boolean(),
+    missed: z.boolean(),
+    nearDoor: z.boolean(),
+    buffer: nat,
+    stall: nat,
+    nearest: z.number().nonnegative(),
+    rest: nat,
+    crossed: z.boolean(),
+    asked: z.boolean(),
+    granted: nat,
+    notice: z.string().max(100),
+    noticeUntil: nat,
+    zoneStart: nat,
+    started: z.boolean(),
+    imperfect: z.boolean()
+  })
+  .refine(
+    (r) =>
+      r.plan[r.index] === r.zone &&
+      r.left <= r.total &&
+      r.plan.join('/') ===
+        (r.mode === 'quick'
+          ? 'car'
+          : r.mode === 'tutorial'
+            ? lessons[r.extra.chapter]?.join('/')
+            : r.mode === 'weekend'
+              ? outings[r.extra.chapter]
+              : journeys[r.route].join('/')) &&
+      new Set(r.people.map((p) => p.id)).size === r.people.length,
+    'Invalid checkpoint'
+  )
+export type Run = z.infer<typeof runSchema>
+export type Mode = Run['mode']
+export type Input = { x: number; y: number; action?: string; push?: boolean; assist?: boolean }
+export const idle: Input = { x: 0, y: 0 }
+export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+export const clamp = (n: number, l: number, h: number) => Math.max(l, Math.min(n, h))
+export const round = (n: number) => Math.round(n * 1024) / 1024
+export function random(r: { random: number }) {
+  r.random = (Math.imul(1664525, r.random) + 1013904223) >>> 0
+  return r.random / 4294967296
+}
+export const doors = (r: Run) =>
+  r.mode === 'quick' ? 360 : r.mode === 'tutorial' ? 180 : r.zone === 'platform' ? 360 : 1080
+export const opening = (r: Run) =>
+  r.zone === 'platform' ? doors(r) + Math.max(0, Math.floor((r.elapsed - doors(r)) / 720)) * 720 : doors(r)
+export const atDoor = (p: Point) => Math.abs(p.x - 331) <= 14 && p.y >= 100 && p.y <= 116
+export const doorOpen = (r: Run) => r.elapsed >= opening(r) && r.elapsed < opening(r) + 480
+export const door = { x: 331, y: 106 }
+export const pole = { x: 158, y: 117 },
+  seat = { x: 215, y: 113 },
+  corner = { x: 92, y: 107 }
+export const gate = { x: 256, y: 133 }
+export const startWallet = (): Wallet => ({ coins: 20, tokens: 2, rides: 0, unlim: '', debt: 0 })

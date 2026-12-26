@@ -1,0 +1,129 @@
+import { type Input, round } from '../sim/model'
+const keys = ['KeyA', 'KeyS', 'KeyD', 'KeyW', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+export class Controller {
+  private held = new Set<string>()
+  private stick = -1
+  private x = 0
+  private y = 0
+  private buttons = new Map<number, { target: HTMLElement; action: string }>()
+  private command = ''
+  private push = false
+  private assist = false
+  constructor(
+    private root: HTMLElement,
+    private active: () => boolean,
+    private action: () => string,
+    private back: () => void
+  ) {
+    root.addEventListener('pointerdown', (e) => {
+      if (!this.active() || !(e.target instanceof Element)) return
+      const target = e.target.closest<HTMLElement>('[data-control]')
+      if (!target || e.button !== 0) return
+      e.preventDefault()
+      const id = target.dataset.control
+      if (id === 'stick' && this.stick < 0) {
+        this.stick = e.pointerId
+        target.setPointerCapture(e.pointerId)
+        this.move(e, target)
+      } else if (id && id !== 'stick') {
+        this.buttons.set(e.pointerId, { target, action: id === 'use' ? this.action() : id })
+        target.setPointerCapture(e.pointerId)
+      }
+    })
+    root.addEventListener('pointermove', (e) => {
+      if (this.active() && e.pointerId === this.stick && e.target instanceof HTMLElement) this.move(e, e.target)
+    })
+    const release = (e: PointerEvent) => {
+      const entry = this.buttons.get(e.pointerId)
+      if (entry) {
+        this.buttons.delete(e.pointerId)
+        const r = entry.target.getBoundingClientRect()
+        if (
+          e.type === 'pointerup' &&
+          e.clientX >= r.left &&
+          e.clientX < r.right &&
+          e.clientY >= r.top &&
+          e.clientY < r.bottom
+        ) {
+          if (entry.action === 'push') this.push = true
+          else if (entry.action === 'assist') this.assist = true
+          else if (entry.action === this.action()) this.command = entry.action
+        }
+      }
+      if (e.pointerId === this.stick) this.center()
+    }
+    root.addEventListener('pointerup', release)
+    root.addEventListener('lostpointercapture', release)
+    root.addEventListener('pointercancel', () => this.clear())
+    window.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
+      if (e.code === 'Escape') {
+        e.preventDefault()
+        this.back()
+        return
+      }
+      if (!this.active()) return
+      if (keys.includes(e.code)) {
+        this.held.add(e.code)
+        e.preventDefault()
+        return
+      }
+      if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
+      if (['KeyK', 'Enter'].includes(e.code)) {
+        this.command = this.action()
+        e.preventDefault()
+      }
+      if (['KeyJ', 'Space'].includes(e.code)) {
+        this.push = true
+        e.preventDefault()
+      }
+    })
+    window.addEventListener('keyup', (e) => this.held.delete(e.code))
+    root.addEventListener('click', (e) => {
+      if (!this.active() || e.detail !== 0 || !(e.target instanceof HTMLElement)) return
+      const id = e.target.dataset.control
+      if (id === 'use') this.command = this.action()
+      if (id === 'push') this.push = true
+      if (id === 'assist') this.assist = true
+    })
+  }
+  private move(e: PointerEvent, target: HTMLElement) {
+    const r = target.getBoundingClientRect()
+    const dx = e.clientX - r.left - r.width / 2,
+      dy = e.clientY - r.top - r.height / 2
+    const rotated = this.root.classList.contains('rotated')
+    const len = Math.max(34, Math.hypot(dx, dy))
+    this.x = round((rotated ? dy : dx) / len)
+    this.y = round((rotated ? -dx : dy) / len)
+    const knob = target.querySelector<HTMLElement>('i')!
+    knob.style.transform = 'translate(' + this.x * 34 + 'px,' + this.y * 34 + 'px)'
+  }
+  private center() {
+    const base = this.root.querySelector<HTMLElement>('[data-control=stick]')
+    if (base && this.stick >= 0 && base.hasPointerCapture(this.stick)) base.releasePointerCapture(this.stick)
+    this.x = this.y = 0
+    this.stick = -1
+    const knob = base?.querySelector('i')
+    if (knob) knob.style.transform = ''
+  }
+  clear() {
+    this.buttons.clear()
+    this.center()
+    this.held.clear()
+    this.command = ''
+    this.push = this.assist = false
+  }
+  read(): Input {
+    const on = (key: string, letter: string) => Number(this.held.has(key) || this.held.has(letter))
+    const i: Input = {
+      x: this.x || on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'),
+      y: this.y || on('ArrowDown', 'KeyS') - on('ArrowUp', 'KeyW')
+    }
+    if (this.command) i.action = this.command
+    if (this.push) i.push = true
+    if (this.assist) i.assist = true
+    this.command = ''
+    this.push = this.assist = false
+    return i
+  }
+}

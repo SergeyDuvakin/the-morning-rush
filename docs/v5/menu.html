@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Давка до работы · Проект меню 5.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#edf3f7;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1040px,96%);margin:32px auto}h1{font-size:clamp(23px,3vw,34px);line-height:1.15;margin:6px 0 12px;letter-spacing:-.03em}
+p{margin:8px 0 16px;color:#b6c4d2}small{color:#77dbc8;letter-spacing:.15em;font-weight:800}a{color:#93e5df}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 16px}select,button{font:inherit;cursor:pointer;color:inherit;min-height:44px;min-width:44px;border:1px solid #53667c;padding:0 12px;background:#1f293c;border-radius:6px}
+button:focus-visible,select:focus-visible{outline:3px solid #ff7b32;outline-offset:1px}button:hover{filter:brightness(1.09)}button:active{translate:0 1px}
+figure{margin:0;background:#080e18;overflow:auto;padding:16px 0;border-radius:12px;border:1px solid #354050}
+#device{position:relative;margin:0 auto;width:896px;height:414px;background:#162034;isolation:isolate;color:#18233b;font-family:Arial,sans-serif;line-height:1.15;font-size:15px;--paper:#fff6db;--ink:#17243a;--green:#107758;--sun:#ffca45;--edge:16px;--gap:10px;--foot:56px;--cta:230px}
+#device::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 30px,#ffffff08 30px 32px),repeating-linear-gradient(transparent 0 30px,#ffffff07 30px 32px)}
+#screen{position:absolute;inset:0;display:grid;grid-template-rows:44px minmax(0,1fr) var(--foot);gap:var(--gap);padding:var(--edge)}
+#device.safe #screen{inset:0 44px 21px}
+#device button{border:2px solid #0b1528;border-radius:3px;box-shadow:inset 0 2px #ffffff36,inset 0 -3px #0002;background:#334663;color:white;font-weight:700;line-height:1.1}
+#device button.main{background:var(--sun);color:#18233b;font-size:20px;font-weight:900}
+#device button:hover{border-color:#e58132}
+#device header,#device footer{display:flex;align-items:stretch;gap:10px;color:#fff;min-width:0}
+#device header button{padding:0 16px}
+#device header b{font-size:15px;flex:1;align-self:center;text-align:center;letter-spacing:1px;color:#e3eefa}
+#device header .alt{background:#e2eee8;color:var(--ink)}#device footer button.main{width:var(--cta);flex:none}
+.info{flex:1;display:grid;align-content:center;gap:4px;padding-left:9px;font-size:14px;color:#b9c9e0}
+.info strong{font-size:16px;color:#f6fafb}
+#device .hero{display:flex;align-items:center;text-align:left;gap:10px;min-width:140px;padding:0 14px 0 6px}
+.portrait{display:block;width:32px;height:46px;flex:none;background:url('../../art/atlas/v4_heroes.png') 0 0 no-repeat;image-rendering:pixelated}
+.card{background:var(--paper);border:3px solid #080f1c;outline:1px solid #658091;box-shadow:inset 0 -4px #dccfac;display:grid;grid-template-rows:30% 1fr 22%;position:relative;min-width:0}
+.cardtop{display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:2px dashed #cdbd97}
+.badge{width:43px;height:43px;background:var(--green);display:grid;place-items:center;flex:none;border-radius:50%;font-size:24px;color:white;font-weight:900}
+.routeName{font-size:27px;font-weight:900;letter-spacing:-.6px}
+#device button.stars{background:none;color:#714910;box-shadow:none;border:0;font-size:24px;padding:0 8px;letter-spacing:1px}
+.cardtop .budget{margin-left:auto;text-align:right;font-size:14px;color:#47556b}
+.budget b{font-weight:900;color:#14273d;display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.map{position:relative;display:flex;justify-content:space-around;align-items:center;min-height:0}
+.rail{height:8px;position:absolute;left:var(--end);right:var(--end);top:calc(50% - 4px);background:#d5325b}
+.node{position:relative;display:grid;place-items:center;flex:1;height:100%}
+.node i{position:absolute;display:grid;place-items:center;font-style:normal;width:22px;height:22px;border-radius:50%;border:5px solid var(--ink);background:var(--paper);font-weight:bold;font-size:13px}
+.node.active i{background:var(--sun);outline:3px solid #fff6db;box-shadow:0 0 0 6px #d39113}
+.node.past i{background:#166a55;color:white;border:2px solid #166a55}
+.node strong{position:absolute;top:calc(50% + 20px);font-size:16px;text-align:center}
+.node em{position:absolute;bottom:calc(50% + 20px);font-size:13px;font-weight:900;font-style:normal;text-align:center;color:#515e70;letter-spacing:.4px}
+.node.active em{color:#86510d}.node.past em{color:#12684f}
+.call{display:flex;align-items:center;gap:14px;padding:0 18px;color:#fff;background:#1c624f;font-weight:700}
+.call b{color:#ffe59c;letter-spacing:.5px;flex:none}
+.call span{border-left:2px solid #86b8a8;padding-left:14px}
+.catalogue{grid-row:2/4;display:grid;gap:8px;grid-template:repeat(4,1fr)/1fr 1fr;min-height:0}
+#device button.row{display:flex;align-items:center;gap:12px;text-align:left;justify-content:flex-start;background:#fff6db;color:var(--ink);font-size:16px;padding:0 12px}
+#device button.row.current{background:#ffe5a0;border-color:var(--sun)}
+#device button.row.locked{background:#354866;color:#f4f6fd}
+.row .badge{width:32px;height:32px;font-size:16px}.row.locked .badge{background:#23344e;color:#b9cdeb}
+.row span:nth-child(2){flex:1}
+.row em{display:block;font-size:13px;font-style:normal;font-weight:500;line-height:1.2;margin-top:3px}
+#device .box{grid-row:2/4;background:var(--paper);padding:16px 26px;display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;gap:12px;box-shadow:inset 0 5px var(--sun)}
+.box h2{margin:0;font-size:26px}.box p{color:#36445e;margin:0;max-width:620px;font-size:17px}
+.actions{display:flex;gap:10px}.actions button{min-width:118px}
+#device button.risk{background:#a82d43}.train{width:166px;height:62px;background:url('../../art/atlas/v4_transport.png') 0 0 no-repeat;image-rendering:pixelated}
+#device.compact{--edge:10px;--gap:8px;--foot:48px;--cta:168px;font-size:14px}
+.compact .badge{width:33px;height:33px;font-size:18px}.compact .routeName{font-size:21px}
+.compact .cardtop{gap:7px;padding:0 10px}.compact .node strong{font-size:14px;top:calc(50% + 16px)}.compact .node em{bottom:calc(50% + 16px);font-size:12px}
+.compact .call{font-size:13px;gap:7px;padding:0 8px}.compact .call span{padding-left:8px}.compact .info{padding:0;font-size:12px;gap:2px}.compact .info strong{font-size:13px}
+#device.compact button.row{font-size:14px;gap:8px;padding:0 6px}.compact .row em{font-size:12px}
+#device.compact button.stars{font-size:18px;padding:0 4px}
+#device.compact button.main{font-size:16px}
+#device.compact .box{gap:8px;padding:10px 18px}.compact .box h2{font-size:21px}.compact .box p{font-size:15px}
+#device.compact .train{display:none}
+#device.compact header button{padding:0 8px}
+#device.compact header b{font-size:13px;letter-spacing:0}
+#device.compact .hero{min-width:117px;gap:4px;padding:0 6px}.compact .budget b{font-size:18px}.compact .cardtop .budget{font-size:12px}
+#device.compact .portrait{height:44px}
+#device.grid button{outline:2px dashed #f15293;outline-offset:-2px}
+#desc{font-size:15px}#readout{font:14px/1.6 monospace;color:#85e0ce}
+@media print{body,main{background:white;color:#111}nav,small{display:none}figure{overflow:visible}*{print-color-adjust:exact}}
+</style></head>
+<body><main>
+<small>ДАВКА ДО РАБОТЫ / 5.0 &nbsp; · &nbsp; UX-03</small>
+<h1>Поездка и выбор маршрута</h1>
+<p>Макет для обсуждения. Нажмите «Все маршруты», откройте закрытую линию или попробуйте сменить поездку на этапе 2. Состояние живёт только на этой странице.</p>
+<nav aria-label="Условия просмотра">
+<select id="profile" aria-label="Профиль"><option value="fresh">Первый день</option><option value="resume" selected>Этап 2 из 3</option><option value="open">Всё открыто</option></select>
+<select id="size" aria-label="Размер"><option>896×414</option><option>844×390</option><option>844×390 · вырез</option><option>667×375</option><option>568×320</option></select>
+<button id="grid" aria-pressed="false">Зоны касания</button><button id="reset">Сначала</button>
+</nav>
+<figure><div id="device"><div id="screen"></div></div></figure>
+<p id="readout" aria-live="polite"></p>
+<p id="desc">Геометрия в CSS-пикселях. В узком окне кадр можно прокрутить. Декор, шрифт и оттенки уточняются при утверждении итоговых макетов. Экран старта, героев и итогов здесь обозначен переходом.</p>
+<a href="04-interface.md">Требования к интерфейсу</a> · <a href="../GAME_SPEC.md">К оглавлению ТЗ</a>
+</main><script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const screenBox=byId('screen'),device=byId('device');
+const routes=[
+ ['Первый день',0,0,'2:35','Дом|Метро|Офис','Светофор, турникет и поезд без пересадок.'],
+ ['Через светофор',1200,2,'3:10','Дом|Переход|Метро|Офис','Перейди перекрёсток и успей купить кофе.'],
+ ['С пересадкой',3500,4,'3:55','Дом|Метро|Пересадка|Офис','Две линии метро и переход со встречным потоком.'],
+ ['Автобус до метро',6500,6,'4:15','Дом|Автобус|Метро|Офис','Успей к автобусу и обойди стройку по пути к офису.'],
+ ['Бизнес-центр',10000,8,'4:40','Дом|Метро|БЦ|Офис','Лифт с очередью или четырнадцать этажей пешком?'],
+ ['По кольцу',15000,11,'5:15','Дом|Метро|МЦК|Офис','Найди переход на кольцо и нужный вагон.'],
+ ['Из области',21000,14,'5:50','Дом|МЦД|Метро|БЦ|Офис','Проверь билет в электричке. Впереди пересадка.'],
+ ['Через весь город',28000,18,'6:45','Дом|Автобус|Метро|МЦК|БЦ|Офис','Автобус, пересадка в метро, кольцо и офис.']
+];
+let cur,opened,points,days,active,view='card',detail=0,hero=0;
+const names=['Серёга','Варя','Зинаида'],pic=['0 0','-272px -96px','-136px -48px'];
+const num=n=>n.toLocaleString('ru-RU');
+const left=i=>{const d=routes[i][2]-days;return 'Ещё '+num(routes[i][1]-points)+' очк. или '+d+' '+(d===1?'день':d<5?'дня':'дней')};
+const button=(id,txt,cls='')=>'<button type="button" data-id="'+id+'" class="'+cls+'">'+txt+'</button>';
+const header=(txt,btn='')=>'<header>'+button('back','‹ &nbsp; Назад')+'<b>'+txt+'</b>'+btn+'</header>';
+function reset(){
+ [opened,points,days,active]=({fresh:[1,0,0,false],resume:[2,1540,3,true],open:[8,30000,19,false]})[byId('profile').value];
+ cur=active?1:0;hero=0;view='card';draw();
+}
+function card(){
+ const [name,,,time,path,what]=routes[cur], nodes=path.split('|'),pos=active?nodes.indexOf('Метро'):0;
+ const weekday=['Понедельник','Вторник','Среда','Четверг','Пятница'][days%5];
+ let str=header(weekday+(active?' · В пути':' · До 09:00'),button('catalog','Все маршруты · '+opened+'/8','alt'));
+ str+='<section class="card"><div class="cardtop"><span class="badge">'+(cur+1)+'</span><span class="routeName">'+name+'</span>'+button('stars',opened===8?'★★★':'☆☆☆','stars')+'<div class="budget">'+(active?'Осталось':'В пути')+'<b>'+(active?'1:43':'≈ '+time)+'</b></div></div>';
+ str+='<div class="map" style="--end:'+50/nodes.length+'%"><div class="rail"></div>';
+ nodes.forEach((v,i)=>{const status=i===pos?'active':i<pos?'past':'';
+ str+='<div class="node '+status+'"><em>'+(i<pos?'ГОТОВО':i===pos?(active?'ВЫ ЗДЕСЬ':'СТАРТ'):i===nodes.length-1?'К 09:00':'')+'</em><i>'+(i<pos?'✓':'')+'</i><strong>'+v+'</strong></div>'});
+ str+='</div><div class="call"><b>'+(active?'Этап 2 из 3':'Сегодня')+'</b><span>'+(active?'Продолжишь у турникетов. В офис к 09:00.':cur===0&&days===0?'Сядь в поезд и доберись до офиса к 09:00.':what)+'</span></div></section>';
+ str+='<footer>'+button('hero','<span class="portrait" style="background-position:'+pic[hero]+'"></span><span>Герой<br>'+names[hero]+'</span>','hero')+
+ '<div class="info">'+(opened<8?'<strong>До маршрута '+(opened+1)+'</strong>'+left(opened):'<strong>Открыты все 8</strong>Личный рекорд · '+num(920+cur*50))+'</div>'+button('go',active?'Продолжить ▶':'Поехали ▶','main')+'</footer>';return str;
+}
+function catalogue(){
+ return header('Открыто '+opened+' из 8 · Выбери маршрут')+'<div class="catalogue">'+routes.map(([name,,,t],i)=>button('r'+i,
+ '<span class="badge">'+(i+1)+'</span><span>'+name+'<em>'+(i>=opened?left(i):(i===cur?(active?'В пути · этап 2':'Выбран'):'Доступен')+' · '+t)+'</em></span><span>'+(i>=opened?'Закрыт':'›')+'</span>',
+ 'row '+(i===cur?'current':i>=opened?'locked':''))).join('')+'</div>';
+}
+function box(title,txt,actions){return header('Маршрут '+(cur+1))+'<section class="box"><div class="train"></div><h2>'+title+'</h2><p>'+txt+'</p><div class="actions">'+actions+'</div></section>'}
+function draw(focus){
+ let html='';
+ if(view==='card')html=card();
+ if(view==='catalog')html=catalogue();
+ if(view==='locked')html=box(routes[detail][0],routes[detail][5]+'<br>'+left(detail)+'. Сейчас '+num(points)+' очк., дней в зачёте — '+days+'.',button('back','Понятно','main'));
+ if(view==='switch')html=box('Начать другую поездку?','Сейчас вы на этапе 2 из 3. Результат попытки пропадёт.<br>Выбрано «'+routes[detail][0]+'».',button('stay','Остаться','main')+button('ok','Сменить маршрут','risk'));
+ if(view==='go')html=box(active?'К турникетам · 1:43':'Старт от дома · '+routes[cur][3],'Здесь начинается игра. В макете переход остановлен.<br>'+names[hero]+' · '+routes[cur][0],button('back','Вернуться','main'));
+ if(view==='hero')html=active?box('Поездка уже началась','Сменить героя можно перед следующей поездкой.',button('back','Понятно','main')):box('Выбери героя','Показаны доступные персонажи учебного профиля.',names.slice(0,opened===8?3:opened).map((n,i)=>button('h'+i,n,i===hero?'main':'')).join(''));
+ if(view==='stars')html=box('Как получить три звезды','★ Успей к 09:00 · ★★ Оставь не менее 20% времени.<br>★★★ Сохрани этот запас и займи угол или сиденье.',button('back','Понятно','main'));
+ if(view==='title')html=box('Давка до работы','Переход на титульный экран. Попытка сохранена в макете.',button('back','К маршруту','main'));
+ screenBox.innerHTML=html;const stars=screenBox.querySelector('.stars');if(stars)stars.setAttribute('aria-label','Условия получения звёзд');
+ const btn=screenBox.querySelector('[data-id="'+focus+'"]');if(btn)btn.focus({preventScroll:true});
+ byId('readout').textContent=device.offsetWidth+' × '+device.offsetHeight+'   /   '+(active?'В пути':'Перед стартом')+'   /   '+(cur+1)+' · '+routes[cur][0]+'   /   Открыто '+opened+' из 8';
+}
+function act(id){
+ let focus='';
+ if(id==='back'){
+  if(view==='locked'||view==='switch'){view='catalog';focus='r'+detail}
+  else if(view==='card')view='title';
+  else{focus=view==='catalog'?'catalog':view;view='card'}
+ } else if(/^r\d$/.test(id)){
+  detail=Number(id[1]);
+  if(detail>=opened){view='locked';focus='back'}
+  else if(active&&cur!==detail){view='switch';focus='stay'}
+  else{cur=detail;view='card';focus='go'}
+ } else if(id==='stay'){view='card';focus='go'}
+ else if(id==='ok'){cur=detail;active=false;view='card';focus='go'}
+ else if(/^h\d$/.test(id)){hero=Number(id[1]);view='card';focus='hero'}
+ else {view=id;focus=id==='catalog'?'r'+cur:'back'}
+ draw(focus)
+}
+function resize(){const s=byId('size').value,[w,h]=s.split(' ')[0].split('×').map(Number);device.style.width=w+'px';device.style.height=h+'px';device.classList.toggle('compact',w<720||h<360);device.classList.toggle('safe',s.includes('вырез'));draw()}
+screenBox.onclick=e=>{const b=e.target.closest('button');if(b)act(b.dataset.id)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view!=='title')act('back')});
+byId('profile').onchange=reset;byId('size').onchange=resize;byId('reset').onclick=reset;
+byId('grid').onclick=e=>e.target.setAttribute('aria-pressed',String(device.classList.toggle('grid')));reset();
+</script></body></html>
