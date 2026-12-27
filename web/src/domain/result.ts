@@ -19,6 +19,7 @@ export function outcome(r: Run): Receipt {
           3 * time +
           40 * t.bestComfort +
           20 * t.courtesy +
+          5 * r.extra.found +
           (r.extra.secret ? 50 : 0) -
           30 * t.scandals
       )
@@ -34,7 +35,7 @@ export function outcome(r: Run): Receipt {
     points,
     stars,
     task,
-    coins: personal ? 0 : 3 * stars + (task ? 5 : 0),
+    coins: personal || !won ? 0 : 3 * stars + r.extra.found + (task ? 5 : 0),
     personal
   }
 }

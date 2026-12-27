@@ -1,3 +1,4 @@
+import { laneY } from '../sim/timetable'
 import { labels, lineName, routes, stages, station } from '../content/catalog'
 import type { Run } from '../sim/model'
 
@@ -58,7 +59,7 @@ export function resumeHint(r: Run) {
     case 'mck':
       return r.extra.validated ? 'Билет проверен, иди к поезду.' : 'Приложи билет перед посадкой.'
     case 'transfer':
-      return 'Обойди ремонт сверху.'
+      return laneY(r) > 130 ? 'Обойди ремонт снизу.' : 'Обойди ремонт сверху.'
     default:
       return 'Продолжишь с места остановки.'
   }

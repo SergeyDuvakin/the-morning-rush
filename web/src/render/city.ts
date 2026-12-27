@@ -1,7 +1,8 @@
+import { asForecast, laneY } from '../sim/timetable'
 import type { Brush } from './art'
 import { type Run } from '../sim/model'
 import { riskZone } from '../sim/pressure'
-import { busHere, liftHere, trainHere, weather } from '../sim/city'
+import { hasFind, findSpot, busMotion, liftHere, railMotion } from '../sim/city'
 const navy = '#1b243d',
   mint = '#71ffbd',
   gold = '#ffd25d',
@@ -9,24 +10,58 @@ const navy = '#1b243d',
 export function roadside(b: Brush, r: Run, time: number) {
   const { rect, sign, draw } = b
   if (r.zone === 'bus') {
-    const shift = busHere(r) ? 0 : Math.floor((234 - (r.elapsed % 480)) * 1.1)
-    draw('tr', busHere(r) ? 'bus_ext_open' : 'bus_ext', 199 + shift, 57)
+    const { open, shift } = busMotion(r)
+    rect(0, 94, 448, 12, '#414157')
+    rect(0, 106, 448, 2, '#ffde83')
+    draw('tr', open ? 'bus_ext_open' : 'bus_ext', 199 + shift, 57)
     sign('№ 42  •  МЕТРО', 213, 39, 84)
-    draw('tr', 'taxi', 125, 93)
-    sign('ТАКСИ  •  8', 133, 73, 57, '#deb042', navy)
+    draw('tr', 'taxi', 118, 101)
+    sign('ТАКСИ  •  8', 122, 85, 57, '#deb042', navy)
     sign('ПЕШКОМ →', 348, 115, 69)
     return
   }
   if (r.route === 'R01') return
   if (r.zone === 'street1') {
-    draw('pr', weather(r.dayId) === 'Гололёд' ? 'ice' : 'puddle', 276, 145)
-    if (r.route === 'R04' || r.route === 'R08') {
-      sign('АВТОБУС', 314, 52, 66, '#107758')
-      draw('pr', 'cone', 302, 152)
-      draw('pr', 'pit_boards', 315, 156)
+    draw('pr', asForecast(r) === 'Гололёд' ? 'ice' : 'puddle', 276, 145)
+    if (r.route === 'R04' || r.route === 'R08') sign('АВТОБУС', 314, 52, 66, '#107758')
+    const event = r.schedule?.event
+    if (event === 'roadwork') {
+      draw('pr', 'cone', 298, 143)
+      draw('pr', 'pit_boards', 306, 148)
+      draw('pr', 'cone', 323, 140)
+    } else if (event === 'market') {
+      rect(268, 85, 40, 20, navy)
+      for (let i = 0; i < 5; i++) rect(268 + i * 8, 84, 8, 7, i % 2 ? gold : blush)
+      draw('pr', 'seedbox_0', 274, 93)
+      draw('pr', 'seedbox_1', 288, 93)
+    } else if (event === 'pigeons') {
+      const flight = r.extra.bird ? r.tick + 1 - r.extra.bird : 0
+      for (let i = 0; i < 5; i++) {
+        const a = Math.max(0, flight - i * 5)
+        if (a > 108 || (!time && a)) continue
+        const pose =
+          a > 12
+            ? 'fly_' + (Math.floor(a / 5) % 2)
+            : a
+              ? 'takeoff_' + Math.min(2, Math.floor(a / 4))
+              : 'peck_' + (Math.floor(time / 23 + i) % 2)
+        draw('pg', 'pigeon_' + pose, 277 + i * 12 + a * 1.6, 126 + (i % 2) * 10 - a * 1.45)
+      }
+    }
+    if (hasFind(r)) {
+      const { x, y } = findSpot
+      rect(x - 8, y + 4, 17, 3, '#201e4280')
+      rect(x - 6, y - 6, 13, 12, navy)
+      rect(x - 5, y - 5, 11, 10, '#e89b35')
+      rect(x - 4, y - 5, 9, 8, gold)
+      rect(x - 1, y - 4, 2, 6, '#a04a23')
+      if (time % 90 < 34) {
+        rect(x + 5, y - 12, 1, 7, '#fff')
+        rect(x + 2, y - 9, 7, 1, '#fff')
+      }
     }
     if (r.route === 'R07') sign('МЦД', 314, 52, 66, '#a12750')
-    if (weather(r.dayId) === 'Дождь')
+    if (asForecast(r) === 'Дождь')
       for (let i = 0; i < 60; i++)
         rect((i * 149 + Math.floor(time / 4)) % 448, (i * 31 + time * 2) % 207, 1, 6, '#bddff883')
   } else {
@@ -43,11 +78,10 @@ export function otherScene(b: Brush, r: Run, t: number) {
     z = r.zone,
     e = r.extra
   if (z === 'mck' || z === 'mcd') {
-    const here = trainHere(r),
-      offset = here ? 0 : Math.floor((300 - (r.elapsed % 720)) * 0.8)
+    const { open: here, shift: offset } = railMotion(r)
     const car = z === 'mck' ? 'lastochka_ext' : 'mcd_ext'
     rect(0, 39, 448, 64, '#3f526e')
-    for (let x = -241; x < 500; x += 181) draw('tr', car + (here && z === 'mck' ? '_open' : ''), x + offset, 41)
+    for (let x = 280; x > -260; x -= 179) draw('tr', x === 280 ? car : 'mcd2_ext', x + offset, 41)
     rect(0, 99, 448, 5, navy)
     rect(0, 106, 448, 2, gold)
     if (here) {
@@ -64,14 +98,15 @@ export function otherScene(b: Brush, r: Run, t: number) {
   }
   if (z === 'transfer') {
     sign(r.plan[r.index + 1] === 'mck' ? 'МЦК    →' : 'ЛИНИЯ  2    →', 273, 43, 113, '#155747')
-    rect(184, 134, 35, 26, navy)
+    const dy = laneY(r) > 130 ? -33 : 0
+    rect(184, 134 + dy, 35, 26, navy)
     for (let i = 0; i < 4; i++) {
-      rect(186 + i * 8, 135, 6, 6, gold)
-      rect(186 + i * 8, 148, 6, 6, blush)
+      rect(186 + i * 8, 135 + dy, 6, 6, gold)
+      rect(186 + i * 8, 148 + dy, 6, 6, blush)
     }
-    sign('РЕМОНТ', 175, 125, 56)
-    for (const x of [165, 229]) draw('pr', 'cone', x, 153)
-    if (!e.secret) draw('pr', 'badge', 199, 165)
+    sign('РЕМОНТ', 175, 125 + dy, 56)
+    for (const x of [165, 229]) draw('pr', 'cone', x, 153 + dy)
+    if (!e.secret) draw('pr', 'badge', 240, 158)
     return
   }
   if (z === 'office') {

@@ -1,4 +1,7 @@
-import { type Input, type Run, atDoor, distance, doorOpen, opening, doors, clamp } from './model'
+import { brace } from './approach'
+import { keepClear } from './traffic'
+import { nextBeat } from './timetable'
+import { type Input, type Run, byDoor, distance, doorOpen, opening, doors, clamp } from './model'
 import { ask, crowd, push } from './crowd'
 import { goal, green, context, fare } from './goals'
 import { hazard } from './pressure'
@@ -60,7 +63,9 @@ export function step(r: Run, input: Input): Event[] {
   const p = r.player,
     zone = r.zone,
     t = r.elapsed
+  const target = goal(r)
   const before = context(r)
+  const atDoorBefore = byDoor(r)
   crowd(r, input)
   if (hazard(r)) {
     note(r, 'Чуть не сбил! −2 с')
@@ -87,7 +92,7 @@ export function step(r: Run, input: Input): Event[] {
       emit('alarm')
     }
   }
-  const action = input.action === before && input.action === context(r) ? before : ''
+  const action = input.action === before ? before : ''
   if (action === 'Пропустите') {
     if (ask(r)) {
       note(r, 'Проходите!', 48)
@@ -108,6 +113,7 @@ export function step(r: Run, input: Input): Event[] {
       'Пропуск',
       'Приложить',
       'Находка',
+      'Подобрать',
       'Лестница',
       'В корзину',
       'Снимок',
@@ -116,7 +122,8 @@ export function step(r: Run, input: Input): Event[] {
   )
     emit('ticket')
   if (zone === 'street1') {
-    if (!r.crossed && p.x >= 186) {
+    if (r.crossed && !green(r) && p.x < 264 && p.x > 174) p.x = 264
+    if (!r.crossed && p.x > 174) {
       if (!green(r) || p.y < 117 || p.y > 154) {
         if (p.vx > 0 && t >= r.granted) {
           if (!green(r)) {
@@ -124,13 +131,15 @@ export function step(r: Run, input: Input): Event[] {
             note(r, 'Красный! −3 с')
             emit('alarm')
           } else note(r, 'Иди по полосам перехода')
-          r.granted = t + 180
+          r.granted = green(r) ? t + 120 : t + 360
         }
-        p.x = 179
+        p.x = 174
         p.vx = 0
       } else r.crossed = true
     }
-    if (r.crossed && p.x < 180) r.crossed = false
+    if (r.crossed && p.x <= 174) r.crossed = false
+    if (r.crossed && p.x >= 174 && p.x <= 262) p.y = clamp(p.y, 117, 154)
+    keepClear(r)
     next = p.x >= 355 && p.y <= 143
   }
   if (zone === 'gate') {
@@ -138,14 +147,19 @@ export function step(r: Run, input: Input): Event[] {
       pay(r)
       emit('ticket')
     }
-    if (!r.paid || r.elapsed < r.granted) p.x = Math.min(p.x, 248)
-    else if (p.x >= 248 && p.x < 276) p.y = clamp(p.y, 115, 151)
+    if (!r.paid || r.elapsed < r.granted) {
+      if (p.x >= 248) {
+        p.x = 248
+        p.vx = Math.min(0, p.vx)
+      }
+    } else if (p.x >= 248 && p.x < 276) p.y = clamp(p.y, 115, 151)
     next = p.x >= 355 && r.paid
   }
   if (zone === 'escalator' || zone === 'exit') next = p.x >= 355
   if (zone === 'platform' || zone === 'car') {
     if (t === opening(r) || t === opening(r) - 60) emit('door')
-    if (atDoor(p)) {
+    r.selectedDoor = byDoor(r)
+    if (r.selectedDoor || (atDoorBefore && (action === 'Войти' || action === 'Выйти'))) {
       r.nearDoor = true
       if (action === 'Войти' || action === 'Выйти') {
         const nextOpening = zone === 'platform' && t >= opening(r) + 480 ? opening(r) + 720 : opening(r)
@@ -169,6 +183,7 @@ export function step(r: Run, input: Input): Event[] {
       if (rank !== r.comfort) {
         r.hold = 0
         r.comfort = rank
+        brace(r, input)
         p.vx = p.vy = 0
       }
     }
@@ -187,9 +202,11 @@ export function step(r: Run, input: Input): Event[] {
       emit('farewell')
       note(r, 'Спасибо! +20', 48)
     }
-    if (t === 510) emit('alarm')
-    if (t === 570 && !r.comfort && r.hero !== 'gena') {
+    if (t % 720 === 510 && t < doors(r)) emit('alarm')
+    if (nextBeat(r) && t < doors(r) && !r.comfort && r.hero !== 'gena') {
       p.x = Math.max(54, p.x - 16)
+      r.focus = null
+      r.selectedDoor = byDoor(r)
       r.nerves = Math.max(0, r.nerves - 8)
     }
     if (r.mode !== 'tutorial') {
@@ -204,6 +221,7 @@ export function step(r: Run, input: Input): Event[] {
     }
   }
   if (zone === 'street2' && (action === 'В офис' || action === 'Войти в БЦ')) next = true
+  if (zone === 'car' && t > 0 && t % 720 === 0 && t < doors(r) && r.mode !== 'tutorial') emit('door')
   if (!r.left && r.mode !== 'weekend') r.status = 'late'
   if (next && r.status === 'active') {
     advance(r)
@@ -226,8 +244,14 @@ export function step(r: Run, input: Input): Event[] {
   r.tick++
   if (zone === r.zone) {
     r.elapsed++
-    const d = distance(goal(r), p)
-    if (d < r.nearest - 2) {
+    const marker = goal(r)
+    if (Math.abs(target.x - marker.x) > 15 || Math.abs(target.y - marker.y) > 15) {
+      r.stall = 0
+      r.nearest = 999
+    }
+    const d = distance(marker, p)
+    if (d <= 18 || r.comfort || ((zone === 'platform' || zone === 'car') && r.selectedDoor)) r.stall = 0
+    else if (d < r.nearest - 2) {
       r.stall = 0
       r.nearest = d
     } else if (d > 18 && !(zone === 'street1' && !green(r) && p.x >= 154)) r.stall++

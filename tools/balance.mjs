@@ -1,7 +1,7 @@
 import { createServer } from 'vite'
 const server = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, watch: null, ws: false },
   optimizeDeps: { noDiscovery: true }
 })
 const load = (name) => server.ssrLoadModule('/web/src/' + name + '.ts')
@@ -13,11 +13,14 @@ const { command } = await load('sim/bot')
 const { heroIds, routeIds, supported, routes } = await load('content/catalog')
 const { outcome } = await load('domain/result')
 await server.close()
-const csv = ['route,hero,level,seed,status,ticks,left,stars,push,help,zone']
+const csv = [
+  'route,hero,level,seed,status,ticks,left,stars,push,help,zone,task,penalty,coins,comfort,stall,legs'
+]
 const start = Number(process.argv[2] ?? 0),
   count = Number(process.argv[3] ?? 100)
 let failed = 0
-fs.mkdirSync('reports', { recursive: true })
+const folder = 'reports/series-' + start
+fs.mkdirSync(folder, { recursive: true })
 for (const route of routeIds.filter(supported))
   for (const hero of heroIds)
     for (const level of hero === 'serega' ? [0, 1, 2] : [1]) {
@@ -28,10 +31,16 @@ for (const route of routeIds.filter(supported))
       for (let seed = start; seed < start + n; seed++) {
         const r = createRun('ranked', seed, routes[route].days + 1 + (seed % 5), 1, hero, undefined, '', route)
         let i = { x: 0, y: 0 }
+        let stall = 0
+        const legs = []
         while (r.status === 'active' && r.tick <= r.total) {
           if (r.tick % interval === 0) i = command(r, level)
           else i = { x: i.x, y: i.y }
+          const zone = r.zone
+          const elapsed = r.elapsed
           step(r, i)
+          stall = Math.max(stall, r.stall)
+          if (zone !== r.zone || r.status !== 'active') legs.push(zone + ':' + (elapsed + 1))
         }
         assert(Number.isFinite(r.player.x) && r.status !== 'active' && r.spent.coins <= r.initial.coins)
         csv.push(
@@ -46,14 +55,20 @@ for (const route of routeIds.filter(supported))
             outcome(r).stars,
             r.tally.pushHits,
             r.tally.assisted,
-            r.zone
+            r.zone,
+            outcome(r).task,
+            r.penalties,
+            r.spent.coins,
+            r.tally.bestComfort,
+            stall,
+            legs.join('|')
           ].join(',')
         )
         if (r.status === 'office') times.push(r.tick / 60)
         else {
           failed++
           fs.writeFileSync(
-            'reports/fail-' + route + '-' + hero + '-' + level + '-' + seed + '.json',
+            folder + '/fail-' + route + '-' + hero + '-' + level + '-' + seed + '.json',
             JSON.stringify({
               seed,
               hero,
@@ -84,5 +99,5 @@ for (const route of routeIds.filter(supported))
         assist
       )
     }
-fs.writeFileSync('reports/balance-' + start + '.csv', csv.join('\n'))
+fs.writeFileSync(folder + '/balance-' + start + '.csv', csv.join('\n'))
 console.log('defeats:', failed)

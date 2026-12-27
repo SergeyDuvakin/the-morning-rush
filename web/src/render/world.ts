@@ -1,6 +1,6 @@
 import type { Run } from '../sim/model'
 import { distance, doorOpen } from '../sim/model'
-import { goal, ready } from '../sim/goals'
+import { goal, ready, actionPoint, context, highlight } from '../sim/goals'
 import { spriteName } from '../content/catalog'
 import { brush, type Brush } from './art'
 import { gear } from './gear'
@@ -45,18 +45,24 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     bob = calm ? 0 : Math.round(Math.sin(t / 11) * 2)
   const rail = r.zone === 'car' || r.zone === 'platform'
   const mark = rail && target.x === 331
-  const shade = mark && doorOpen(r) ? '#78ffb5' : '#ffce38'
-  glow(b, target.x, target.y, 14, '#ffce38')
+  const signal = highlight(r, context(r))
+  const close = signal !== 'away'
+  const available = signal === 'ready'
+  const shade = available || (mark && doorOpen(r)) ? '#78ffb5' : '#ffce38'
+  glow(b, target.x, target.y, 14, shade)
   if (r.zone === 'car' && ready(r) && r.mode !== 'quick') glow(b, 215, 113, 11, '#70ffd0')
   const people = r.people.map((a) => ({ a, x: a.x, y: a.y, id: a.id }))
-  const actors = [...people, { a: null, x: p.x, y: p.y, id: 100 }].sort((a, b) => a.y - b.y || a.id - b.id)
+  // При посадке герой остаётся читаемым даже в нескольких рядах выходящих пассажиров.
+  const actors = [...people, { a: null, x: p.x, y: p.y, id: 100 }].sort((a, b) =>
+    close && a.a !== b.a && (!a.a || !b.a) ? (a.a ? -1 : 1) : a.y - b.y || a.id - b.id
+  )
   for (const { a, x, y } of actors) {
     rect(x - 9, y - 1, 18, 3, shadow)
     rect(x - 6, y - 2, 12, 5, shadow)
     if (a) {
       const overlapsHero = y > p.y && Math.abs(x - p.x) < 18 && y - p.y < 38
       const overlapsObject = Math.abs(x - target.x) < 16 && Math.abs(y - target.y) < 28
-      if (overlapsHero || overlapsObject) c.globalAlpha = overlapsHero ? 0.38 : 0.66
+      if (overlapsHero || overlapsObject) c.globalAlpha = overlapsHero ? (close ? 0.64 : 0.32) : 0.66
       const walking = !!(a.lane || a.yielding || a.told)
       const name =
         kinds[a.kind] +
@@ -70,7 +76,7 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
       c.globalAlpha = 1
       if (a.told || a.yielding > 45) marker(b, x, y - 46, '#68f3bc')
     } else {
-      glow(b, x, y, 10, '#fff6db')
+      if (!close) glow(b, x, y, 10, '#fff6db')
       const moving = Math.hypot(p.vx, p.vy) > 3
       const pose = r.asleep
         ? 'sleepy'
@@ -87,8 +93,11 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
       gear(b, equipped, x, y, p.dir)
     }
   }
-  marker(b, p.x, p.y - 52 + bob, '#ffcf35')
-  if (distance(p, target) > 23) {
+  marker(b, p.x, p.y - 52 + bob, close && available ? shade : '#ffcf35')
+  if (close) {
+    rect(target.x - 11, target.y + 3, 23, 2, shade)
+    for (const dir of [-1, 1]) rect(target.x + dir * 14 - 1, target.y - 2, 3, 5, shade)
+  } else if (distance(p, target) > 23 || actionPoint(r)) {
     if (mark) {
       const y = 55 - bob
       rect(327, y, 8, 15, '#151326')
@@ -96,10 +105,10 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
       marker(b, 331, y + 12, shade)
       rect(315, 93, 3, 14, shade)
       rect(345, 93, 3, 14, shade)
-      glow(b, 331, 108, 14, shade)
+      glow(b, 331, 106, 14, shade)
     } else {
       marker(b, target.x, target.y - 31 - bob, '#fff393')
-      glow(b, target.x, target.y, 12, '#ffce38')
+      glow(b, target.x, target.y, 14, shade)
     }
   }
   if (r.zone === 'car' && ready(r) && r.mode !== 'quick' && !r.comfort) marker(b, 215, 82 + bob, '#56facc')

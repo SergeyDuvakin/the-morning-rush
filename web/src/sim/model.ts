@@ -1,3 +1,4 @@
+import { timetableSchema, planDay } from './timetable'
 import { z } from 'zod'
 import { heroIds, journeys, lessons, outings, routeIds, zones, tasks } from '../content/catalog'
 export const nat = z.int().min(0).max(1e12)
@@ -22,6 +23,10 @@ export const extras = () => ({
   chapter: 0,
   daze: 0,
   hint: 0,
+  crossingHold: 0,
+  floorsEnergy: 100,
+  found: 0,
+  bird: 0,
   boss: 0
 })
 const extraSchema = z.object({
@@ -44,6 +49,10 @@ const extraSchema = z.object({
   chapter: nat.lte(3),
   daze: nat,
   hint: nat,
+  crossingHold: nat.default(0),
+  floorsEnergy: nat.lte(100).default(100),
+  found: nat.lte(2).default(0),
+  bird: nat.default(0),
   boss: nat.lte(2)
 })
 const point = z.object({ x: z.number().min(0).max(448), y: z.number().min(0).max(207) })
@@ -72,7 +81,8 @@ export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed
 export const runSchema = z
   .object({
     extra: extraSchema.default(extras),
-    planVersion: z.literal(1),
+    planVersion: z.union([z.literal(1), z.literal(2)]),
+    schedule: timetableSchema.optional(),
     route: z.enum(routeIds),
     hero: z.enum(heroIds),
     mode: z.enum(['ranked', 'quick', 'practice', 'tutorial', 'weekend']),
@@ -91,6 +101,10 @@ export const runSchema = z
     penalties: nat,
     lastPush: nat,
     status: z.enum(statuses),
+    focus: point
+      .extend({ dx: velocity, dy: velocity, bypass: z.boolean(), holding: z.boolean() })
+      .nullable()
+      .default(null),
     player: point.extend({ vx: velocity, vy: velocity, dir: z.int().min(-1).max(1) }),
     people: z.array(passenger).max(48),
     spent: walletSchema,
@@ -120,6 +134,7 @@ export const runSchema = z
     asleep: z.boolean(),
     missed: z.boolean(),
     nearDoor: z.boolean(),
+    selectedDoor: z.boolean().default(false),
     buffer: nat,
     stall: nat,
     nearest: z.number().nonnegative(),
@@ -137,6 +152,13 @@ export const runSchema = z
     (r) =>
       r.plan[r.index] === r.zone &&
       r.left <= r.total &&
+      (r.planVersion === 1
+        ? !r.schedule
+        : (r.mode === 'ranked' || r.mode === 'practice') &&
+          !!r.schedule &&
+          r.total === r.schedule.seconds * 60 &&
+          JSON.stringify(r.schedule) ===
+            JSON.stringify(timetableSchema.parse(planDay(r.route, r.dayId, r.seed)))) &&
       r.plan.join('/') ===
         (r.mode === 'quick'
           ? 'car'
@@ -160,14 +182,21 @@ export function random(r: { random: number }) {
   return r.random / 4294967296
 }
 export const doors = (r: Run) =>
-  r.mode === 'quick' ? 360 : r.mode === 'tutorial' ? 180 : r.zone === 'platform' ? 360 : 1080
+  r.mode === 'quick'
+    ? 360
+    : r.mode === 'tutorial'
+      ? 180
+      : r.schedule?.service[r.index]?.doorAt || (r.zone === 'platform' ? 360 : 1080)
 export const opening = (r: Run) =>
   r.zone === 'platform' ? doors(r) + Math.max(0, Math.floor((r.elapsed - doors(r)) / 720)) * 720 : doors(r)
 export const atDoor = (p: Point) => Math.abs(p.x - 331) <= 14 && p.y >= 100 && p.y <= 116
+export const byDoor = (r: Run) =>
+  atDoor(r.player) ||
+  (r.selectedDoor && Math.abs(r.player.x - 331) <= 17 && r.player.y >= 100 && r.player.y <= 119)
 export const doorOpen = (r: Run) => r.elapsed >= opening(r) && r.elapsed < opening(r) + 480
 export const door = { x: 331, y: 106 }
 export const pole = { x: 158, y: 117 },
   seat = { x: 215, y: 113 },
   corner = { x: 92, y: 107 }
-export const gate = { x: 256, y: 133 }
+export const gate = { x: 241, y: 133 }
 export const startWallet = (): Wallet => ({ coins: 20, tokens: 2, rides: 0, unlim: '', debt: 0 })

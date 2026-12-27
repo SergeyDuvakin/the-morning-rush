@@ -1,4 +1,5 @@
-import { journeys, taskFor, lessons, routes, type RouteId, type Zone, type HeroId } from '../content/catalog'
+import { planDay } from './timetable'
+import { journeys, taskFor, lessons, type RouteId, type Zone, type HeroId } from '../content/catalog'
 import { type Run, type Mode, type Wallet, startWallet, extras } from './model'
 import { populate } from './crowd'
 export function arrive(r: Run, index: number) {
@@ -6,6 +7,7 @@ export function arrive(r: Run, index: number) {
   if (!next) throw Error('Неизвестная зона')
   r.index = index
   r.zone = next
+  r.focus = null
   r.elapsed = 0
   r.zoneStart = r.tick
   r.missed = false
@@ -36,12 +38,12 @@ export function arrive(r: Run, index: number) {
     rest: 0,
     buffer: 0,
     granted: 0,
+    selectedDoor: false,
     nearDoor: false
   })
   populate(r)
 }
-export const duration = (route: RouteId, seed: number) =>
-  routes[route].min + (seed % Math.min(21, routes[route].max - routes[route].min + 1))
+export const duration = (route: RouteId, seed: number, day = 1) => planDay(route, day, seed).seconds
 export function createRun(
   mode: Mode,
   seed: number,
@@ -61,8 +63,9 @@ export function createRun(
         : mode === 'weekend'
           ? [(['shop', 'garden', 'park'] as const)[chapter]!]
           : [...journeys[route]]
+  const schedule = mode === 'ranked' || mode === 'practice' ? planDay(route, dayId, seed) : undefined
   const total =
-    (mode === 'quick' ? 14 : mode === 'tutorial' ? 60 : mode === 'weekend' ? 45 : duration(route, seed)) * 60
+    (mode === 'quick' ? 14 : mode === 'tutorial' ? 60 : mode === 'weekend' ? 45 : schedule!.seconds) * 60
   const r: Run = {
     mode,
     seed,
@@ -71,7 +74,8 @@ export function createRun(
     hero,
     route,
     plan,
-    planVersion: 1,
+    planVersion: schedule ? 2 : 1,
+    schedule,
     total,
     left: total,
     extra: { ...extras(), chapter },
@@ -82,6 +86,7 @@ export function createRun(
     tick: 0,
     elapsed: 0,
     status: 'active',
+    focus: null,
     player: { x: 82, y: 135, vx: 0, vy: 0, dir: 1 },
     people: [],
     initial: { ...initial },
@@ -112,6 +117,7 @@ export function createRun(
     seatGiven: false,
     asleep: false,
     missed: false,
+    selectedDoor: false,
     nearDoor: false,
     buffer: 0,
     stall: 0,
@@ -141,6 +147,10 @@ export function restart(run: Run, attempt: number, practice = false) {
     run.route,
     run.extra.chapter
   )
+  r.schedule = run.schedule ? structuredClone(run.schedule) : undefined
+  r.total = r.left = run.total
+  r.planVersion = run.planVersion
+  r.task = run.task
   r.imperfect = run.imperfect
   return r
 }

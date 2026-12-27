@@ -72,17 +72,17 @@ export class Game {
         return
       }
       if (prev !== r.zone) {
-        this.input.clear()
+        this.input.clearActions()
         boundary = true
         break
       }
       if (r.tick > 0 && r.tick % 300 === 0) checkpoint = true
     }
+    this.show?.(r, this.calm())
     if ((boundary || checkpoint) && ['ranked', 'tutorial', 'weekend'].includes(r.mode)) {
       this.save(boundary)
       return
     }
-    this.show?.(r, this.calm())
     this.sound.music(r.zone.startsWith('street'))
   }
 }

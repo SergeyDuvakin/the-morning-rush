@@ -96,7 +96,7 @@ export function card(p: Profile, seed: number) {
     .join('')
   const line = '<div class="rail" style="--gap-end:' + 50 / route.nodes.length + '%">' + path + '</div>'
   const subtitle = r ? 'Этап ' + stage + '/3 · ' + locationText(r) : week[p.days % 5] + ' · До 09:00'
-  const news = dailyNews(id, p.days + 1)
+  const news = dailyNews(id, p.days + 1, seed)
   const target = r ? resumeHint(r) : news ? news + '.' : route.description
   return (
     '<section class="route">' +
@@ -110,7 +110,7 @@ export function card(p: Profile, seed: number) {
     '<span>' +
     (r ? 'Осталось' : 'На дорогу') +
     '<b>' +
-    (r ? timeText(Math.ceil(r.left / 60)) : timeText(duration(id, seed))) +
+    (r ? timeText(Math.ceil(r.left / 60)) : timeText(duration(id, seed, p.days + 1))) +
     '</b></span></div>' +
     line +
     '<div class="ribbon"><strong>' +

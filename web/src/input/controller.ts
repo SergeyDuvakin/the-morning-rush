@@ -40,10 +40,10 @@ export class Controller {
         const r = entry.target.getBoundingClientRect()
         if (
           e.type === 'pointerup' &&
-          e.clientX >= r.left &&
-          e.clientX < r.right &&
-          e.clientY >= r.top &&
-          e.clientY < r.bottom
+          e.clientX >= r.left - 4 &&
+          e.clientX < r.right + 4 &&
+          e.clientY >= r.top - 4 &&
+          e.clientY < r.bottom + 4
         ) {
           if (entry.action === 'push') this.push = true
           else if (entry.action === 'assist') this.assist = true
@@ -54,7 +54,10 @@ export class Controller {
     }
     root.addEventListener('pointerup', release)
     root.addEventListener('lostpointercapture', release)
-    root.addEventListener('pointercancel', () => this.clear())
+    root.addEventListener('pointercancel', release)
+    root.addEventListener('contextmenu', (e) => {
+      if (this.active()) e.preventDefault()
+    })
     window.addEventListener('keydown', (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
       if (e.code === 'Escape') {
@@ -92,11 +95,12 @@ export class Controller {
     const dx = e.clientX - r.left - r.width / 2,
       dy = e.clientY - r.top - r.height / 2
     const rotated = this.root.classList.contains('rotated')
-    const len = Math.max(34, Math.hypot(dx, dy))
+    const travel = Math.max(16, Math.min(r.width, r.height) * 0.34)
+    const len = Math.max(travel, Math.hypot(dx, dy))
     this.x = round((rotated ? dy : dx) / len)
     this.y = round((rotated ? -dx : dy) / len)
     const knob = target.querySelector<HTMLElement>('i')!
-    knob.style.transform = 'translate(' + this.x * 34 + 'px,' + this.y * 34 + 'px)'
+    knob.style.transform = 'translate(' + this.x * travel + 'px,' + this.y * travel + 'px)'
   }
   private center() {
     const base = this.root.querySelector<HTMLElement>('[data-control=stick]')
@@ -107,9 +111,13 @@ export class Controller {
     if (knob) knob.style.transform = ''
   }
   clear() {
-    this.buttons.clear()
     this.center()
     this.held.clear()
+    this.clearActions()
+  }
+  // Непрерывное движение проходит границу улица → станция. Действие всегда принадлежит своему экрану.
+  clearActions() {
+    this.buttons.clear()
     this.command = ''
     this.push = this.assist = false
   }

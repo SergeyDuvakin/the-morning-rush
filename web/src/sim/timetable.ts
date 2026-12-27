@@ -1,0 +1,159 @@
+import { z } from 'zod'
+import { journeys, routes, routeNumber, station, type Zone, type RouteId } from '../content/catalog'
+type Run = {
+  schedule?: Timetable | undefined
+  dayId: number
+  index: number
+  elapsed: number
+  mode: string
+  zone: Zone
+}
+
+// Вся случайность дня выбирается до поездки. Смена картинки, частоты кадров и времени устройства её не меняет.
+export const weatherFor = (day: number) =>
+  day < 3 ? 'Ясно' : day % 5 === 4 ? 'Дождь' : day % 7 === 0 ? 'Гололёд' : 'Ясно'
+const stops = [
+  'Будильная',
+  'Подушечная',
+  'Зевково',
+  'Кофейная',
+  'Сонная',
+  'Пересадочная',
+  'Планёрная',
+  'Кольцевая'
+] as const
+const stopSchema = z.enum(stops)
+const seconds = z.int().min(0).max(600)
+export const timetableSchema = z.object({
+  seconds: seconds,
+  forecast: z.enum(['Ясно', 'Дождь', 'Гололёд']),
+  news: z.enum(['peak', 'rush', 'alley', 'meeting', 'clear', 'works', 'quiet']),
+  event: z.enum(['market', 'couriers', 'roadwork', 'pigeons', 'none']),
+  fastLane: z.enum(['upper', 'lower']),
+  tries: z.int().min(0).max(8),
+  service: z
+    .array(
+      z.object({
+        stops: z.array(stopSchema).max(5),
+        doorAt: z.int().min(0).max(4500),
+        rush: z.boolean(),
+        reference: seconds,
+        minimum: seconds,
+        wait: seconds
+      })
+    )
+    .min(1)
+    .max(30)
+})
+export type Timetable = z.infer<typeof timetableSchema>
+const base: Record<Zone, [number, number, number]> = {
+  street1: [4, 7, 3],
+  street2: [3, 5, 0],
+  gate: [3, 5, 0],
+  escalator: [3, 4, 0],
+  platform: [3, 5, 1],
+  car: [0, 0, 18],
+  bus: [3, 5, 1],
+  office: [3, 5, 2],
+  transfer: [4, 6, 0],
+  exit: [3, 4, 0],
+  mck: [3, 5, 1],
+  mcd: [3, 5, 1],
+  shop: [3, 6, 0],
+  park: [3, 6, 0],
+  garden: [3, 6, 0]
+}
+const events = ['market', 'couriers', 'roadwork', 'pigeons'] as const
+export function planDay(route: RouteId, day: number, seed: number): Timetable {
+  const n = routeNumber(route),
+    path = journeys[route],
+    budget = routes[route]
+  const forecast = weatherFor(day)
+  const news =
+    day < 2
+      ? 'clear'
+      : day >= 4 && day % 5 === 3
+        ? 'meeting'
+        : day % 5 === 2
+          ? 'alley'
+          : day < 4
+            ? 'clear'
+            : day % 5 === 1
+              ? 'peak'
+              : day % 5 === 0
+                ? 'quiet'
+                : forecast === 'Ясно'
+                  ? 'works'
+                  : 'rush'
+  // Разные пары сцен для соседних дней. В день обучения нет тяжёлых событий.
+  const event = day < 2 || n === 1 ? 'none' : events[2 * (day % 2) + ((seed >>> 3) % 2)]!
+  const reserve = n === 1 ? 1.25 : n <= 4 ? 1.2 : 1.15
+  for (let tries = 1; tries <= 9; tries++) {
+    const fallback = tries === 9
+    let value = (seed ^ Math.imul(day, 65537) ^ Math.imul(n, 0x71a1) ^ Math.imul(tries, 0x9e3779b9)) >>> 0
+    const choice = (limit: number) => {
+      value = (Math.imul(value, 1664525) + 1013904223) >>> 0
+      return fallback ? 0 : Math.floor((limit * value) / 4294967296)
+    }
+    let heavy = event === 'none' ? 0 : 1
+    const service = path.map((zone, index) => {
+      const [minimum, reference, delay] = base[zone]
+      const rail = zone === 'car'
+      const rush = !fallback && heavy < 3 && n > 1 && rail && choice(3) !== 0
+      if (rush) heavy++
+      const count = rail && n > 1 && !fallback ? 1 + choice(n < 5 ? 2 : 3) : 0
+      const first = choice(4)
+      const line: Timetable['service'][number]['stops'] = []
+      if (rail) {
+        for (let i = 0; i < count; i++) line.push(stops[(first + i) % 4]!)
+        line.push(stopSchema.parse(station(path, index)))
+      }
+      const wait = rail ? 18 + count * 12 : zone === 'platform' && n > 1 ? delay + choice(4) : delay
+      const doorAt = rail ? wait * 60 : zone === 'platform' ? (reference + wait) * 60 : 0
+      return { minimum, reference, wait, rush, doorAt, stops: line }
+    })
+    const needed = Math.ceil(service.reduce((s, x) => s + x.reference + x.wait, 0) * reserve)
+    if (needed > budget.max && !fallback) continue
+    if (needed > budget.max) throw Error('Невыполнимый запасной план')
+    return {
+      forecast,
+      news,
+      event: fallback ? 'none' : event,
+      fastLane: choice(2) ? 'lower' : 'upper',
+      seconds: Math.max(budget.min, needed),
+      tries: fallback ? 0 : tries,
+      service
+    }
+  }
+  throw Error('Нет подходящего плана')
+}
+export function lineStop(r: Run) {
+  const service = r.schedule?.service[r.index]
+  if (!service?.stops.length) return null
+  const index = Math.min(service.stops.length - 1, Math.floor(r.elapsed / 720))
+  return {
+    index,
+    names: service.stops,
+    current: service.stops[index]!,
+    final: index === service.stops.length - 1,
+    remaining: Math.ceil(
+      ((index === service.stops.length - 1 ? service.doorAt : (index + 1) * 720) - r.elapsed) / 60
+    )
+  }
+}
+export const asForecast = (r: Run) => r.schedule?.forecast ?? weatherFor(r.dayId)
+export const laneY = (r: Run) => (r.schedule?.fastLane === 'lower' ? 157 : 110)
+export function nextBeat(r: Run) {
+  if (r.mode === 'quick' || r.mode === 'tutorial' || r.zone !== 'car') return false
+  return r.elapsed % 720 === 570
+}
+export function serviceHint(r: Run) {
+  const current = lineStop(r)
+  if (!current || current.final) return ''
+  const time = r.elapsed % 720
+  if (time >= 510 && time < 570) return '! Качка · держись'
+  if (time >= 570) return '«' + current.current + '» · пропусти выходящих'
+  if (time < 152 && current.index > 0)
+    return 'Едем дальше · ещё ' + (current.names.length - current.index) + ' ост.'
+  return ''
+}

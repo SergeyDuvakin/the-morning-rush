@@ -71,6 +71,14 @@ canvas {
   position: absolute;
   bottom: var(--pad);
 }
+.stick,
+.ctrl,
+.ctrl button,
+.play canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
 .stick {
   display: grid;
   place-items: center;
@@ -166,4 +174,13 @@ canvas {
 }
 .compact .clock b {
   font-size: 17px;
+}
+.ctrl button[data-signal='ready'] {
+  background: #78ffb5;
+  color: #10213a;
+}
+.ctrl button[data-signal='wait'] {
+  background: #17243a;
+  color: #ffdc76;
+  border-color: #ffdc76;
 }

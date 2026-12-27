@@ -1,4 +1,7 @@
-import { type Run, type Passenger, type Input, random, round, clamp, distance } from './model'
+import { settle } from './approach'
+import { laneY, asForecast } from './timetable'
+import { walkerStreet } from './traffic'
+import { type Run, type Passenger, type Input, random, round, clamp, distance, doors } from './model'
 import { expressCrowd } from './pressure'
 import { heroes } from '../content/catalog'
 const amount = {
@@ -20,7 +23,7 @@ const amount = {
 }
 export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 'quick' ? 18 : amount[r.zone]) {
   if (count < 30 && (r.mode === 'ranked' || r.mode === 'practice')) {
-    const factor = r.dayId > 1 && r.dayId % 5 === 1 ? 1.15 : r.dayId % 5 === 0 ? 0.9 : 1
+    const factor = r.dayId >= 4 && r.dayId % 5 === 1 ? 1.15 : r.dayId % 5 === 0 ? 0.9 : 1
     count = Math.min(48, Math.round((count + (r.route === 'R01' ? 0 : Number(r.route.slice(-1)))) * factor))
   }
   r.people = []
@@ -30,10 +33,20 @@ export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 
   for (let i = 0; i < count; i++) {
     let x = 74 + random(r) * 302,
       y = 103 + random(r) * 67
-    const kind = Math.floor(random(r) * 12)
+    let kind = Math.floor(random(r) * 12)
     let lane = i % 2 ? 1 : -1
     if (train || platform || r.zone === 'gate') lane = 0
     if (street) y = i % 2 ? 116 : 159
+    if (r.zone === 'street1' && x >= 166 && x <= 270) x = lane > 0 ? 136 + (i % 3) * 12 : 287 + (i % 5) * 14
+    if (r.zone === 'street1' && i < 3) {
+      if (r.schedule?.event === 'couriers') kind = 8
+      if (r.schedule?.event === 'market') {
+        kind = i === 0 ? 1 : 0
+        x = 282 + i * 15
+        y = i === 0 ? 121 : 111
+        lane = 0
+      }
+    }
     if (r.zone === 'transfer' && i < 6) {
       y = 102 + i * 4
       lane = -1
@@ -94,10 +107,16 @@ function movePeople(r: Run) {
         p.x = p.home.x = p.lane > 0 ? 54 : 393
       }
     }
-    if (r.zone === 'gate' && p.id < 4) p.home.x = Math.min(279, 238 - p.id * 20 + r.elapsed * 0.18)
+    if (r.zone === 'street1') walkerStreet(r, p)
+    if (r.zone === 'gate' && p.id < 4) {
+      // Головной пассажир проходит и освобождает очередь.
+      const walk = Math.max(0, r.elapsed - p.id * 32)
+      p.home.x = Math.min(379 - p.id * 14, 238 - p.id * 20 + walk * 0.64)
+      if (p.home.x > 278) p.home.y = p.id % 2 ? 108 : 168
+    }
     if (r.zone === 'platform') {
       if (p.id === 0 && r.asked) p.home.y = 151
-      if (p.id > 0 && p.id < 4 && r.mode !== 'tutorial' && r.elapsed >= 360) {
+      if (p.id > 0 && p.id < 4 && r.mode !== 'tutorial' && r.elapsed >= doors(r)) {
         p.home.y = 169
         p.home.x = 268 + p.id * 16
       }
@@ -140,13 +159,35 @@ function pairs(r: Run) {
     resolve(a, r.player, r.comfort || r.rest > 0 ? 1e6 : 2.8)
   }
 }
+// Смягчаем небольшую ошибку пальца только при движении к проходу. Вертикальный ввод всегда имеет приоритет.
+function steer(r: Run, i: Input) {
+  const p = r.player
+  if (i.x < 0.36 || Math.abs(i.y) > 0.26) return i
+  const z = r.zone
+  let y = 0
+  if (z === 'street1') y = p.x > 282 ? 123 : 135
+  else if (z === 'gate' && p.x < 273) y = 133
+  else if (z === 'street2' && p.x > 237) y = 115
+  else if ((z === 'platform' || z === 'car') && p.x > 251 && p.x < 347) y = 107
+  else if (z === 'office' && !r.extra.stairs) y = !r.extra.pass ? 133 : p.y > 147 ? 158 : 112
+  else if (z === 'transfer' && p.x < 230) y = laneY(r)
+  else if (z === 'car' && r.mode === 'tutorial') y = 117
+  else if (z === 'shop') y = 160
+  else if (z === 'park' || z === 'garden') y = 117
+  else if (z === 'mck' || z === 'mcd') y = r.extra.validated ? 117 : 127
+  else if (z === 'bus') y = 117
+  if (!y) return i
+  return { x: i.x, y: clamp((y - p.y) / 22, -0.83, 0.83) }
+}
 export function crowd(r: Run, i: Input) {
   const p = r.player,
     h = r.hero
   expressCrowd(r)
   movePeople(r)
   const n = r.people.filter((a) => distance(p, a) < 18 && !a.yielding).length
-  const strength = Math.hypot(i.x, i.y),
+  const anchored = settle(r, i)
+  const intent = anchored ? { x: 0, y: 0 } : steer(r, i)
+  const strength = Math.hypot(intent.x, intent.y),
     moving = strength > 0.14
   const speed =
     (r.extra.daze > r.tick ? 0.6 : 1) *
@@ -160,10 +201,13 @@ export function crowd(r: Run, i: Input) {
     if (Math.abs(i.x) > 0.1) p.dir = i.x > 0 ? 1 : -1
     r.comfort = 0
     r.hold = 0
-  } else if (r.rest) r.rest--
+  } else if (anchored || (r.zone === 'street1' && p.x >= 154 && p.x <= 174 && !r.crossed)) r.rest = 21
+  else if (r.rest) r.rest--
   const m = moving && !r.asleep ? (clamp((strength - 0.14) / 0.76, 0, 1) * speed) / strength : 0
-  p.vx = round(p.vx + (m * i.x - p.vx) * (moving ? 0.32 : 0.38))
-  p.vy = round(p.vy + (m * i.y * 0.7 - p.vy) * (moving ? 0.32 : 0.38))
+  const sliding = r.zone === 'street1' && r.extra.daze > r.tick && asForecast(r) === 'Гололёд'
+  const response = sliding ? 0.09 : moving ? 0.32 : 0.38
+  p.vx = round(p.vx + (m * intent.x - p.vx) * response)
+  p.vy = round(p.vy + (m * intent.y * 0.7 - p.vy) * response)
   if (!r.comfort && !r.asleep) {
     p.x += p.vx / 60
     p.y += p.vy / 60
@@ -172,6 +216,15 @@ export function crowd(r: Run, i: Input) {
   bounds(p)
   pairs(r)
   pairs(r)
+  if (r.zone === 'street1') {
+    // После контактов толпа не выдавливает ожидающих на проезжую часть.
+    for (const a of r.people) {
+      if (!a.lane) continue
+      if (a.home.x <= 169) a.x = Math.min(171, a.x)
+      if (a.home.x >= 268) a.x = Math.max(266, a.x)
+      if (a.x > 176 && a.x < 264) a.y = clamp(a.y, 117, 154)
+    }
+  }
   r.crush = n > 3 ? r.crush + 1 : n <= 2 ? Math.max(0, Math.min(48, r.crush) - 1) : r.crush
   const rate = r.comfort ? 6 : r.crush >= 30 ? -6 * (h === 'varya' ? 0.5 : h === 'kostya' ? 1.2 : 1) : 3
   r.nerves = round(clamp(r.nerves + rate / 60, 0, h === 'lena' ? 115 : 100))

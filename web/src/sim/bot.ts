@@ -1,29 +1,43 @@
-import { type Run, type Input, doorOpen, distance, atDoor } from './model'
+import { trainHere, busHere, liftHere } from './city'
+import { type Run, type Input, doorOpen, distance, atDoor, seat, pole, idle } from './model'
 import { goal, context, green } from './goals'
 export function command(r: Run, level = 1): Input {
-  const g = goal(r),
+  // Стандартный игрок пробует выполнить видимую задачу и заработать третью звезду.
+  const standard = level === 1 && (r.mode === 'ranked' || r.mode === 'practice')
+  if (standard && r.comfort && r.hold < 30) return idle
+  if (standard && r.comfort === 3 && context(r) === 'Уступить') return { ...idle, action: 'Уступить' }
+  const wantGrip = standard && r.zone === 'car' && r.task === 2 && !r.tally.gripped && r.elapsed < 265
+  const wantSeat = standard && r.zone === 'car' && r.tally.bestComfort < 3 && !r.seatGiven && r.elapsed < 840
+  const secret = standard && r.zone === 'transfer' && r.player.x >= 234 && r.task === 8 && !r.extra.secret
+  const g = wantGrip ? pole : wantSeat ? seat : secret ? { x: 244, y: 162 } : goal(r),
     p = r.player,
     action = context(r)
-  if (r.zone === 'transfer' && p.x < 235) g.y = 105
   if (r.extra.stairs) return { x: 1, y: 0 }
   const dx = g.x - p.x,
     dy = g.y - p.y,
     m = Math.max(1, Math.hypot(dx, dy))
   const i: Input = { x: dx / m, y: dy / m }
   if (r.zone === 'street1' && p.x >= 160 && !green(r) && !r.crossed) i.x = 0
-  if (r.zone === 'street1' && !r.crossed && Math.abs(dy) > 11) i.x = 0
+  if (r.zone === 'street1' && !r.crossed && Math.abs(dy) > 11) {
+    i.x = 0
+    i.y = Math.sign(dy)
+  }
   if (distance(g, p) < 5 || (atDoor(p) && ['car', 'platform'].includes(r.zone))) i.x = i.y = 0
   if (r.mode === 'tutorial' && r.zone === 'platform' && !r.asked && distance(g, p) < 15) i.action = 'Пропустите'
+  if ((wantGrip && action === 'Держаться') || (wantSeat && action === 'Сесть')) return { ...idle, action }
   if (action === 'Пропустите') {
-    if (r.stall >= 60) i.action = action
+    if (r.stall >= 60 && !r.askCool && r.people.some((a) => distance(a, p) <= 32) && r.stall % 120 < 27)
+      i.action = action
     if (r.stall >= 180 && level > 0) i.push = true
   } else if (action === 'Выйти' || action === 'Войти') {
-    if (doorOpen(r) || r.zone === 'mcd' || r.zone === 'mck') i.action = action
+    if (r.zone === 'mcd' || r.zone === 'mck' ? trainHere(r) : doorOpen(r)) i.action = action
   } else if (
     !['В угол', 'Держаться', 'Сесть', 'Уступить', 'Такси · 8'].includes(action) ||
     r.mode === 'tutorial'
   )
     i.action = action
+  if ((i.action === 'В автобус' && !busHere(r)) || (i.action === 'В лифт' && !liftHere(r))) delete i.action
   if (r.stall >= 1080) i.assist = true
+  if (level === 0 && i.action) return { ...idle, action: i.action }
   return i
 }

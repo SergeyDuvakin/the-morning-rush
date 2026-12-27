@@ -141,7 +141,7 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
     street2: 'Встань у вывески и нажми «В офис».'
   }
   return box(
-    result.won ? 'Успел в ' + result.city : reason,
+    result.won ? (r.dayId % 5 === 0 ? 'Пятница! Успел в ' : 'Успел в ') + result.city : reason,
     '<div class="result">' +
       portrait(spriteName(r.hero), result.won ? 'happy' : 'surprised') +
       '<b>' +
@@ -192,6 +192,9 @@ export function details(r: Run, p: Profile, receipt: Receipt) {
       ['стоя', 'поручень', 'угол', 'сиденье'][t.bestComfort] +
       ' &nbsp; Помощь · ' +
       (t.assisted ? 'да' : 'нет') +
+      (r.extra.found && receipt.won
+        ? ' &nbsp; Находка · +5 очков' + (receipt.personal ? '' : ' и 1 монета')
+        : '') +
       '</p><b>Серия · ' +
       p.streak +
       ' &nbsp; Лучшая · ' +

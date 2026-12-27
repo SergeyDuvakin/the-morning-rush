@@ -1,3 +1,4 @@
+import { weatherFor, asForecast, laneY } from './timetable'
 import { type Run, distance, clamp } from './model'
 import { station } from '../content/catalog'
 const mark = (x: number, y = 117) => ({ x, y })
@@ -8,18 +9,40 @@ const stop = mark(306),
   lift = mark(302, 112),
   stairs = mark(302, 158)
 const van = mark(160),
-  secret = mark(202, 164),
+  secret = mark(244, 162),
   kiosk = mark(184, 115),
   end = mark(365, 134)
+export const findSpot = mark(340, 162)
+export const hasFind = (r: Run) => r.zone === 'street1' && !!r.schedule && r.route !== 'R01' && !r.extra.found
 const weekend = { shop: mark(210, 160), park: mark(182), garden: mark(222) }
 const near = (r: Run, p: { x: number; y: number }, radius = 23) => distance(r.player, p) <= radius
 export const money = (r: Run) => r.initial.coins - r.spent.coins
-export function weather(day: number) {
-  return day < 3 ? 'Ясно' : day % 5 === 4 ? 'Дождь' : day % 7 === 0 ? 'Гололёд' : 'Ясно'
+export const weather = weatherFor
+// Одна фаза для подсказки, входа и анимации. Смена транспорта происходит за краями экрана.
+export function serviceMotion(
+  elapsed: number,
+  period: number,
+  arrival: number,
+  dwell: number,
+  enter: number,
+  leave: number
+) {
+  const t = elapsed % period
+  const open = t >= arrival && t < arrival + dwell
+  const wait = open ? 0 : (arrival + period - t) % period
+  const shift =
+    t < arrival
+      ? -enter * (1 - t / arrival) ** 2
+      : open
+        ? 0
+        : leave * ((t - arrival - dwell) / (period - arrival - dwell)) ** 2
+  return { open, wait, shift }
 }
-export const busHere = (r: Run) => r.elapsed % 480 >= 234
+export const busMotion = (r: Run) => serviceMotion(r.elapsed, 480, 195, 170, 345, 265)
+export const railMotion = (r: Run) => serviceMotion(r.elapsed, 720, 300, 256, 475, 690)
+export const busHere = (r: Run) => busMotion(r).open
 export const liftHere = (r: Run) => r.elapsed % 600 >= 390
-export const trainHere = (r: Run) => r.elapsed % 720 >= 300
+export const trainHere = (r: Run) => railMotion(r).open
 export const railTrip = (r: Run) => r.plan[r.index - 1] === 'mcd' || r.plan[r.index - 1] === 'mck'
 export function cityGoal(r: Run) {
   const x = r.extra
@@ -27,7 +50,7 @@ export function cityGoal(r: Run) {
     case 'bus':
       return stop
     case 'transfer':
-      return r.player.x < 234 ? mark(240, 110) : end
+      return r.player.x < 234 ? mark(240, laneY(r)) : end
     case 'mcd':
     case 'mck':
       return x.validated ? train : validator
@@ -42,6 +65,9 @@ export function cityGoal(r: Run) {
 export function otherAction(r: Run) {
   const e = r.extra
   switch (r.zone) {
+    case 'street1':
+      if (hasFind(r) && near(r, findSpot, 16)) return 'Подобрать'
+      break
     case 'bus':
       if (near(r, van) && money(r) >= 8) return e.taxi ? 'Да · 8 монет' : 'Такси · 8'
       if (near(r, stop)) return 'В автобус'
@@ -85,19 +111,24 @@ export function otherHint(r: Run) {
         ? 'Едем на такси за 8 монет?'
         : busHere(r)
           ? 'Автобус здесь · успей сесть'
-          : 'Автобус через ' + Math.ceil((234 - (t % 480)) / 60) + ' с · такси слева'
+          : 'Автобус через ' + Math.ceil(busMotion(r).wait / 60) + ' с · такси слева'
     case 'transfer':
-      return (r.plan[r.index + 1] === 'mck' ? 'На МЦК' : 'На другую линию') + ' · обойди ремонт сверху'
+      return (
+        (r.plan[r.index + 1] === 'mck' ? 'На МЦК' : 'На другую линию') +
+        ' · обойди ремонт ' +
+        (laneY(r) > 130 ? 'снизу' : 'сверху') +
+        ''
+      )
     case 'mcd':
     case 'mck':
       return !e.validated
         ? 'Приложи билет или рискни штрафом'
         : trainHere(r)
           ? 'Поезд у платформы · вход справа'
-          : 'Поезд через ' + Math.ceil((300 - (t % 720)) / 60) + ' с'
+          : 'Поезд через ' + Math.ceil(railMotion(r).wait / 60) + ' с'
     case 'office':
       if (!e.pass) return 'Покажи пропуск у стойки'
-      if (e.stairs) return 'Этаж ' + e.floor + ' из 14 · удерживай стик →'
+      if (e.stairs) return 'Этаж ' + e.floor + '/14 · силы ' + e.floorsEnergy + '% · вперёд →'
       return liftHere(r)
         ? 'Заходи в лифт сверху'
         : 'Лифт через ' + Math.ceil((390 - (t % 600)) / 60) + ' с · внизу лестница'
@@ -120,19 +151,47 @@ export function otherHint(r: Run) {
   }
   return ''
 }
+function timedEntry(r: Run, pressed: boolean, motion: { open: boolean; wait: number }, inside: boolean) {
+  if (!inside) r.buffer = 0
+  if (inside && pressed && !motion.open && motion.wait <= 6) r.buffer = r.elapsed + motion.wait + 1
+  return motion.open && (pressed || r.buffer > r.elapsed)
+}
 export function cityStep(r: Run, a: string, note: (text: string) => void, fine: (n: number) => void) {
   const e = r.extra,
     t = r.elapsed,
     p = r.player
   if (e.waiting > 0 && --e.waiting === 0) return true
   switch (r.zone) {
-    case 'street1':
-      if (r.route !== 'R01' && near(r, mark(285, 147), 14) && !e.hint) {
+    case 'street1': {
+      if (a === 'Подобрать' && hasFind(r)) {
+        e.found = 1
+        note('Находка! +5 очков при победе')
+      }
+      const event = r.schedule?.event
+      if (event === 'pigeons' && !e.bird && p.x >= 258) {
+        e.bird = r.tick + 1
+        note('Голуби, берегись!')
+      }
+      if (event === 'roadwork' && p.x >= 300 && p.x <= 330 && p.y > 138) {
+        if (p.x < 305) {
+          p.x = 299
+          p.vx = Math.min(0, p.vx)
+        } else if (p.x > 325) {
+          p.x = 331
+          p.vx = Math.max(0, p.vx)
+        } else {
+          p.y = 138
+          p.vy = Math.min(0, p.vy)
+        }
+        note('Обойди ремонт сверху')
+      }
+      if (r.route !== 'R01' && r.dayId >= 3 && near(r, mark(285, 147), 14) && !e.hint) {
         e.hint = 1
         e.daze = r.tick + 66
-        note(weather(r.dayId) === 'Гололёд' ? 'Осторожно, скользко!' : 'Угодил в лужу!')
+        note(asForecast(r) === 'Гололёд' ? 'Осторожно, скользко!' : 'Угодил в лужу!')
       }
       break
+    }
     case 'bus':
       if (!near(r, van)) e.taxi = false
       if (a === 'Такси · 8') e.taxi = true
@@ -140,7 +199,8 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         r.spent.coins += 8
         return true
       }
-      if (a === 'В автобус' && busHere(r)) return true
+      if (a === 'В автобус' && !busHere(r) && busMotion(r).wait > 6) note('Подожди автобус')
+      if (timedEntry(r, a === 'В автобус', busMotion(r), near(r, stop))) return true
       if (p.x >= 385 && p.y > 148) {
         if (!e.waiting) e.waiting = 360
         note('Пешком · ещё ' + Math.ceil(e.waiting / 60) + ' с')
@@ -151,7 +211,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         e.secret = true
         note('Нашёл значок! +50')
       }
-      if (p.y > 126 && p.x >= 178 && p.x < 223) {
+      if ((laneY(r) > 130 ? p.y < 143 : p.y > 126) && p.x >= 178 && p.x < 223) {
         if (p.x < 200) p.x = 177
         else p.x = 223
       }
@@ -162,11 +222,9 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         e.validated = true
         note('Билет подтверждён ✓')
       }
-      if (a === 'Рискнуть' || a === 'Войти') {
-        if (!trainHere(r)) {
-          note('Поезд ещё не подошёл')
-          break
-        }
+      if ((a === 'Рискнуть' || a === 'Войти') && !trainHere(r) && railMotion(r).wait > 6)
+        note('Поезд ещё не подошёл')
+      if (timedEntry(r, a === 'Рискнуть' || a === 'Войти', railMotion(r), near(r, train))) {
         if (!e.validated) e.risk = true
         e.ride = true
         return true
@@ -202,7 +260,15 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         note('Коллега придержит лифт')
       }
       if (!e.pass) p.x = Math.min(p.x, 173)
-      if (a === 'В лифт' && liftHere(r)) return true
+      if (
+        timedEntry(
+          r,
+          a === 'В лифт',
+          { open: liftHere(r), wait: 390 - (t % 600) },
+          e.pass && !e.stairs && near(r, lift, 22)
+        )
+      )
+        return true
       if (a === 'Лестница') {
         e.stairs = true
         e.floor = 1
@@ -210,7 +276,10 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
       if (e.stairs) {
         p.x = 302
         p.y = 158
-        if (p.vx > 0 && t % 36 === 0) e.floor = clamp(e.floor + 1, 0, 14)
+        if (p.vx > 0 && t % 36 === 0 && e.floorsEnergy >= 6) {
+          e.floor = clamp(e.floor + 1, 0, 14)
+          e.floorsEnergy -= 6
+        } else if (p.vx <= 0 && t % 3 === 0) e.floorsEnergy = Math.min(100, e.floorsEnergy + 1)
         if (e.floor === 14) return true
       }
       break

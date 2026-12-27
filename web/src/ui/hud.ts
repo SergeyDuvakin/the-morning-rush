@@ -1,6 +1,6 @@
 import { cityTime, timeText } from '../content/catalog'
 import { type Run } from '../sim/model'
-import { context, instruction } from '../sim/goals'
+import { context, instruction, highlight } from '../sim/goals'
 import { stageAt } from './itinerary'
 import { btn } from './cards'
 import { bedroom } from '../render/intro'
@@ -57,7 +57,10 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     const currentStage = stageAt(r)
     set(stage, quick || intro || off ? '' : '━'.repeat(currentStage) + '┄'.repeat(3 - currentStage))
     set(goal, instruction(r))
-    set(button, context(r))
+    const action = context(r)
+    set(button, action)
+    const signal = highlight(r, action)
+    if (button.dataset.signal !== signal) button.dataset.signal = signal
     help.hidden = r.stall < 1080
     const waiting = performance.now() - started
     if (!dismissed && !calm && !r.started && waiting < 1650) {

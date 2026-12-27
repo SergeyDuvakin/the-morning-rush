@@ -1,8 +1,10 @@
-import { railTrip } from '../sim/city'
+import { cars } from './traffic'
+import { lineStop } from '../sim/timetable'
+import { railTrip, serviceMotion } from '../sim/city'
 import { station } from '../content/catalog'
 import { otherScene, roadside } from './city'
 import type { Brush } from './art'
-import { type Run, doorOpen, opening } from '../sim/model'
+import { type Run, doorOpen, opening, doors } from '../sim/model'
 import { green, lightTime } from '../sim/goals'
 const night = '#14172c',
   gold = '#ffcc4a',
@@ -69,7 +71,7 @@ function outside(b: Brush, r: Run, time: number) {
   rect(0, 179, 448, 3, night)
   for (let i = 0; i < 448; i += 30) rect(i, 179, 15, 3, '#f0ceaa')
   sign('ШАУРМА', 10, 66, 65, '#ad2e42')
-  sign('КОФЕ', 122, 65, 56, '#1b6355')
+  sign('КОФЕ', first ? 118 : 122, 65, first ? 40 : 56, '#1b6355')
   rect(317, 65, 60, 41, night)
   rect(322, 67, 50, 37, '#383953')
   for (let i = 0; i < 6; i++) rect(319 - i, 96 + i * 2, 56 + i * 2, 1, '#c7bac0')
@@ -90,17 +92,14 @@ function outside(b: Brush, r: Run, time: number) {
       rect(x, 0, 4, 207, night)
       rect(x + 1, 0, 2, 207, '#cdb291')
     }
-    if (!green(r)) {
-      const y = ((time * 1.1) % 266) - 45
-      draw('tr', 'car_hatch', 193, y < 97 ? y : y + 65)
-    }
+    cars(b, r)
     rect(169, 79, 3, 45, night)
     rect(161, 60, 19, 37, night)
     for (let i = 0; i < 2; i++) {
       rect(165, 64 + i * 16, 11, 12, '#363853')
       if (+green(r) === i) rect(166, 65 + i * 16, 9, 10, i ? '#6affac' : '#ff5166')
     }
-    sign((green(r) ? 'ИДИ ' : 'СТОЙ ') + lightTime(r), 182, 83, 49, green(r) ? '#12614c' : '#a82d43')
+    sign((green(r) ? 'ИДИ ' : 'СТОЙ ') + lightTime(r), 123, 80, 36, green(r) ? '#12614c' : '#a82d43')
   } else {
     if (r.zone !== 'bus') draw('tr', 'taxi', 231, 171)
     draw('pr', 'puddle', 158, 127)
@@ -112,6 +111,11 @@ function rail(b: Brush, r: Run, time: number) {
     open = doorOpen(r)
   tiles(b, false)
   rect(0, 0, 448, 98, night)
+  const first = doors(r)
+  const train =
+    r.elapsed < first
+      ? serviceMotion(r.elapsed, first + 600, first, 480, 502, 800)
+      : serviceMotion(((r.elapsed - first) % 720) + 120, 720, 120, 480, 502, 800)
   if (car) {
     for (let x = -55; x < 448; x += 100)
       draw(
@@ -137,8 +141,7 @@ function rail(b: Brush, r: Run, time: number) {
     if (!open)
       for (let x = 0; x < 448; x += 100) rect(x + 45 + (Math.floor(time / 4) % 24), 66, 2, 7, '#ffffff33')
   } else {
-    const offset = Math.max(0, 180 - r.elapsed) * 0.84
-    for (let x = -292; x < 552; x += 166) draw('tr', 'metro_ext', x + offset, 38)
+    for (let x = 282; x > -350; x -= 166) draw('tr', 'metro_ext', x + train.shift, 38)
     rect(0, 97, 448, 6, night)
     rect(0, 104, 448, 3, gold)
     for (let x = 0; x < 448; x += 15) rect(x, 108, 8, 2, '#d9b047')
@@ -156,9 +159,29 @@ function rail(b: Brush, r: Run, time: number) {
     104,
     '#a1264b'
   )
+  if (car && r.mode !== 'quick' && r.mode !== 'tutorial') {
+    const stop = lineStop(r)
+    if (stop) {
+      const size = stop.names.length
+      rect(94, 47, 38, 12, night)
+      rect(98, 52, 29, 2, '#597085')
+      for (let i = 0; i < size; i++) {
+        const x = 98 + (i * 26) / Math.max(size - 1, 1)
+        rect(x, 51, 4, 4, i < stop.index ? '#72ffd0' : i === stop.index ? gold : lamp)
+      }
+      sign(
+        stop.final ? 'ВЫХОД' : 'ЕЩЁ ' + (size - stop.index) + ' ОСТ.',
+        132,
+        47,
+        55,
+        stop.final ? '#136553' : night
+      )
+      if (!stop.final && stop.remaining <= 2) sign('ПРОПУСТИ', 305, 60, 57, '#923651')
+    }
+  }
   const pulse = r.elapsed >= opening(r) - 180
-  if (!car && r.elapsed < 180) {
-    sign('ПОЕЗД ПРИБЫВАЕТ', 260, 66, 119)
+  if (!car && Math.abs(train.shift) > 0.5) {
+    sign(train.shift < 0 ? 'ПОЕЗД ПРИБЫВАЕТ' : 'ПОЕЗД ОТПРАВЛЯЕТСЯ', 24, 44, 132)
     return
   }
   rect(313, 46, 36, 53, open ? '#70ffd0' : pulse ? gold : '#505471')
@@ -169,7 +192,15 @@ function rail(b: Brush, r: Run, time: number) {
     rect(318, 82, 26, 14, '#c69577')
     for (let j = 0; j < 3; j++) rect(318, 88 + 4 * j, 26, 1, '#875969')
   } else {
-    draw('tr', 'metro_door_0', 318, 52)
+    draw(
+      'tr',
+      'metro_door_' +
+        (opening(r) - r.elapsed <= 12 && opening(r) > r.elapsed
+          ? Math.min(2, Math.floor((12 - opening(r) + r.elapsed) / 4))
+          : 0),
+      318,
+      52
+    )
     rect(330, 50, 2, 46, night)
   }
   sign(open ? (car ? 'ВЫХОД' : 'ВХОД') : '▼  2', 311, 33, 40, open ? '#106148' : '#1c2546', open ? lamp : gold)

@@ -1,12 +1,29 @@
-import { type Run, clamp, distance } from './model'
-import { weather } from './city'
-export function dailyNews(route: Run['route'], day: number) {
+import { type Run, clamp, distance, doors } from './model'
+import { planDay } from './timetable'
+export function dailyNews(route: Run['route'], day: number, seed: number) {
   if (day === 1) return ''
-  if (day % 5 === 1) return 'Утренний пик'
-  if (day % 5 === 3) return 'Планёрка в девять'
-  if (weather(day) !== 'Ясно') return weather(day)
-  if (day % 5 === 0) return 'Свободнее в пятницу'
-  return route === 'R01' ? 'Сначала пропусти выходящих' : 'У двора есть проход'
+  const plan = planDay(route, day, seed)
+  const event = {
+    market: 'Уличный рынок',
+    couriers: 'Спешат курьеры',
+    roadwork: 'Ремонт у метро',
+    pigeons: 'Стая голубей',
+    none: ''
+  }[plan.event]
+  const news = {
+    peak: 'Утренний пик',
+    meeting: 'Планёрка в девять',
+    quiet: 'Свободнее в пятницу',
+    rush: plan.forecast,
+    alley: 'У двора есть проход',
+    clear: '',
+    works: 'Ремонт'
+  }[plan.news]
+  return plan.forecast !== 'Ясно'
+    ? plan.forecast
+    : plan.news === 'alley' || plan.news === 'works'
+      ? event || 'Пропусти выходящих'
+      : news
 }
 export function riskZone(r: Run) {
   if (r.route === 'R01' || r.zone !== 'street2') return null
@@ -18,7 +35,9 @@ export function riskZone(r: Run) {
 }
 export function expressCrowd(r: Run) {
   if (r.zone !== 'car' || r.mode === 'quick' || r.mode === 'tutorial' || r.route === 'R01') return
-  const elapsed = r.elapsed
+  const local = r.elapsed % 720,
+    before = doors(r) - r.elapsed,
+    elapsed = r.elapsed
   for (const a of r.people) {
     if (a.yielding || a.told) continue
     if (a.id === 2 || a.id === 3) {
@@ -30,19 +49,30 @@ export function expressCrowd(r: Run) {
         a.home.y = 154
       }
     }
-    if (a.id >= 5 && a.id < 12 && elapsed >= 710 && elapsed < 1160) {
-      a.home.x = 297 + (a.id - 5) * 11
-      a.home.y = elapsed < 935 ? 144 : Math.max(100, 144 - (elapsed - 935) * 0.32)
-    }
-    if (a.id >= 5 && a.id < 12 && elapsed >= 1160) {
-      a.home.x = 350
-      a.home.y = 162
+    if (a.id >= 5 && a.id < (r.schedule?.service[r.index]?.rush ? 15 : 12)) {
+      if (before > 1080 && local >= 440) {
+        a.home.x = 281 + ((a.id * 31) % 89)
+        a.home.y = local >= 570 ? 105 : 145
+      } else if (elapsed > 720 && local < 200 && before > 850) {
+        a.home.x = 120 + ((a.id * 47) % 180)
+        a.home.y = 137 + (a.id % 3) * 13
+      } else if (before <= 370) {
+        a.home.x = before > -80 ? 290 + (a.id - 5) * 10 : 354
+        a.home.y = before <= -80 ? 163 : before > 145 ? 144 : Math.max(100, 144 - (145 - before) * 0.32)
+      }
     }
   }
 }
 export function hazard(r: Run) {
   const risk = riskZone(r)
-  if (!risk || risk.warning || r.extra.daze > r.tick || distance(risk, r.player) > 15) return false
+  if (
+    !risk ||
+    (r.player.x >= 322 && r.player.y <= 130) ||
+    risk.warning ||
+    r.extra.daze > r.tick ||
+    distance(risk, r.player) > 15
+  )
+    return false
   r.nerves = Math.max(0, r.nerves - 8)
   r.player.x = clamp(r.player.x - 10, 54, 393)
   r.extra.daze = r.tick + 64
@@ -55,9 +85,15 @@ export function askedHint(r: Run) {
     const a = riskZone(r)
     if (a?.warning && Math.abs(a.y - r.player.y) < 18) return 'Самокат справа! Смени полосу'
   }
-  if (r.zone === 'platform' && r.elapsed >= 300 && r.elapsed < 390 && r.mode !== 'tutorial')
+  if (r.zone === 'platform' && r.elapsed >= doors(r) - 60 && r.elapsed < doors(r) + 30 && r.mode !== 'tutorial')
     return 'Сначала дай пассажирам выйти'
-  if (r.zone === 'car' && r.elapsed >= 870 && r.elapsed < 945 && r.route !== 'R01' && r.mode !== 'quick')
+  if (
+    r.zone === 'car' &&
+    r.elapsed >= doors(r) - 210 &&
+    r.elapsed < doors(r) - 135 &&
+    r.route !== 'R01' &&
+    r.mode !== 'quick'
+  )
     return 'Выходящие двинулись к дверям'
   return ''
 }

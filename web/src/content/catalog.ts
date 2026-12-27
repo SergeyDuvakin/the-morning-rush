@@ -231,6 +231,7 @@ export const souvenirs = [
 export const outings = ['shop', 'garden', 'park'] as const
 export type Outing = (typeof outings)[number]
 export function taskFor(id: RouteId, day: number, money: number) {
+  if (day >= 4 && day % 5 === 3) return 4
   if ((id === 'R07' || id === 'R08') && day % 2) return 7
   if (id === 'R02' && money >= 8) return 6
   if (id === 'R03' && day % 2) return 8

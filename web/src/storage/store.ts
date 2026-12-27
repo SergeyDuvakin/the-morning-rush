@@ -1,4 +1,4 @@
-import { fresh, profileSchema, type Profile } from '../domain/profile'
+import { currentBuild, fresh, profileSchema, type Profile } from '../domain/profile'
 import { migrate } from './migrate'
 const key = 'profile'
 const bucket = 'snapshots'
@@ -25,9 +25,9 @@ function future(v: unknown) {
   if (!v || typeof v !== 'object') return false
   if (('schema' in v && Number(v.schema) > 4) || ('contentVersion' in v && Number(v.contentVersion) > 1))
     return true
-  return ['run', 'last', 'lesson'].some((slot) => {
-    const run = Reflect.get(v, slot)
-    return run && typeof run === 'object' && Number(run.planVersion) > 1
+  const w = Reflect.get(v, 'week')
+  return [Reflect.get(v, 'run'), Reflect.get(v, 'last'), Reflect.get(v, 'lesson'), w?.run].some((run) => {
+    return run && typeof run === 'object' && Number(run.planVersion) > 2
   })
 }
 export function parseProfile(data: unknown) {
@@ -70,6 +70,7 @@ export class Store {
     if (!this.db) throw Error('Хранилище недоступно')
     const next = parseProfile({
       ...state,
+      build: currentBuild,
       createdAt: state.createdAt || Date.now(),
       updatedAt: Date.now(),
       revision: state.revision + 1
@@ -110,6 +111,7 @@ export class Store {
     })
     this.previous = next
     this.recovered = false
+    state.build = next.build
     state.revision = next.revision
     state.createdAt = next.createdAt
     state.updatedAt = next.updatedAt

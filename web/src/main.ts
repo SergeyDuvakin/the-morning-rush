@@ -30,11 +30,12 @@ const game: Game = new Game(
   checkpoint,
   () => s.p.prefs.calm,
   () => s.p.week.equipped,
-  () => writing
+  () => storingBoundary
 )
 const choice: Choice = { route: 'R01', hero: 'serega', product: 'token' }
 let page: Screen = 'loading'
 const nav: { aboutFrom: Screen; focus: string } = { aboutFrom: 'catalog', focus: '' }
+let storingBoundary = false
 let writing = false,
   queued = false,
   hard = false,
@@ -57,8 +58,11 @@ function render(next: Screen, focusId = '') {
     menu.querySelector('button')
   el?.focus({ preventScroll: true })
 }
+let vertical = innerWidth < innerHeight
 function resize() {
-  if (game.active) pause()
+  const next = innerWidth < innerHeight
+  if (game.active && next !== vertical) pause()
+  vertical = next
   portrait = layout(root, turn || s.p.prefs.rotated)
   if (ready && !game.active && !after) render(page)
 }
@@ -91,9 +95,12 @@ async function drain() {
       queued = false
       const boundary = hard
       hard = false
+      storingBoundary = boundary
       await s.store.save(s.p, boundary)
+      storingBoundary = false
     } while (queued)
   } catch (e) {
+    storingBoundary = false
     s.failure = e instanceof Error && e.name === 'Error' ? e.message : 'Проверка сохранения не пройдена'
     if (game.active) {
       game.stop()
