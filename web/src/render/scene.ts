@@ -97,6 +97,7 @@ function rail(b: Brush, r: Run, time: number) {
     104,
     '#a1264b'
   )
+  let yieldAtStop = false
   if (car && r.mode !== 'quick' && r.mode !== 'tutorial') {
     const stop = lineStop(r)
     if (stop) {
@@ -108,13 +109,14 @@ function rail(b: Brush, r: Run, time: number) {
         rect(x, 51, 4, 4, i < stop.index ? '#72ffd0' : i === stop.index ? gold : lamp)
       }
       sign(
-        stop.final ? 'ВЫХОД' : 'ЕЩЁ ' + (size - stop.index) + ' ОСТ.',
+        stop.final ? 'К № 2 →' : 'ЕЩЁ ' + (size - stop.index) + ' ОСТ.',
         132,
         47,
         55,
-        stop.final ? '#136553' : night
+        night,
+        stop.final ? gold : lamp
       )
-      if (!stop.final && stop.remaining <= 2) sign('ПРОПУСТИ', 305, 60, 57, '#923651')
+      yieldAtStop = !stop.final && stop.remaining <= 2
     }
   }
   const pulse = r.elapsed >= opening(r) - 180
@@ -145,7 +147,9 @@ function rail(b: Brush, r: Run, time: number) {
     )
     rect(330, 50, 2, 46, night)
   }
-  sign(open ? (car ? 'ВЫХОД' : 'ВХОД') : '№ 2', 311, 33, 40, open ? '#106148' : '#1c2546', open ? lamp : gold)
+  if (yieldAtStop) sign('ПРОПУСТИ', 300, 33, 62, '#923651')
+  else
+    sign(open ? (car ? 'ВЫХОД' : 'ВХОД') : '№ 2', 311, 33, 40, open ? '#106148' : '#1c2546', open ? lamp : gold)
 }
 function escalator({ rect, sign }: Brush, t: number) {
   rect(0, 0, 448, 207, '#23243d')

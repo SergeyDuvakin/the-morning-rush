@@ -65,7 +65,7 @@ export async function inspect() {
   render('street1', 335, 'green')
   render('street1', 99, 'cars')
   render('street2', 96, 'scooter')
-  render('street2', 98, 'scooter-next')
+  render('car', 647, 'intermediate')
   render('bus', 237, 'openbus')
   render('mcd', 340, 'openmcd')
   render('mck', 325, 'openmck')

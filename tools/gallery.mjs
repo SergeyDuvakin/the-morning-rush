@@ -28,6 +28,7 @@ const scenes = [
   ['Самокат', 'scenes/chromium/scooter'],
   ['Посадка в автобус', 'scenes/chromium/openbus'],
   ['Вход в метро', 'scenes/chromium/board'],
+  ['Промежуточная остановка', 'scenes/chromium/intermediate'],
   ['Поручень', 'scenes/chromium/grip'],
   ['Место освободилось', 'scenes/chromium/free'],
   ['Сиденье', 'scenes/chromium/sit'],
