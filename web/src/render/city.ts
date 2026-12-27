@@ -1,5 +1,5 @@
 import { asForecast, laneY } from '../sim/timetable'
-import type { Brush } from './art'
+import { frame, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { riskZone } from '../sim/pressure'
 import { hasFind, findSpot, busMotion, liftHere, railMotion } from '../sim/city'
@@ -73,6 +73,18 @@ export function roadside(b: Brush, r: Run, time: number) {
     if (r.extra.coffee) sign('КУПЛЕНО', 152, 76, 64)
   }
 }
+// Промежуточный вагон МЦК составлен из окон, дверей и тележек той же «Ласточки».
+function ringCar({ c }: Brush, origin: number) {
+  const sprite = frame('tr', 'lastochka_ext')
+  const x = Math.round(origin)
+  c.drawImage(sprite.img, sprite.x, sprite.y, 89, sprite.h, x, 41, 89, sprite.h)
+  c.drawImage(sprite.img, sprite.x + 31, sprite.y, 26, sprite.h, x + 89, 41, 26, sprite.h)
+  c.save()
+  c.translate(x + 178, 41)
+  c.scale(-1, 1)
+  c.drawImage(sprite.img, sprite.x, sprite.y, 63, sprite.h, 0, 0, 63, sprite.h)
+  c.restore()
+}
 export function otherScene(b: Brush, r: Run, t: number) {
   const { draw, rect, sign } = b,
     z = r.zone,
@@ -81,7 +93,13 @@ export function otherScene(b: Brush, r: Run, t: number) {
     const { open: here, shift: offset } = railMotion(r)
     const car = z === 'mck' ? 'lastochka_ext' : 'mcd_ext'
     rect(0, 39, 448, 64, '#3f526e')
-    for (let x = 280; x > -260; x -= 179) draw('tr', x === 280 ? car : 'mcd2_ext', x + offset, 41)
+    const front = (z === 'mck' ? 264 : 274) + offset
+    draw('tr', car, front, 41)
+    for (let i = 1; i <= 3; i++) {
+      const x = front - i * 179
+      if (z === 'mck') ringCar(b, x)
+      else draw('tr', 'mcd2_ext', x, 41)
+    }
     rect(0, 99, 448, 5, navy)
     rect(0, 106, 448, 2, gold)
     if (here) {
