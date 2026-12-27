@@ -11,6 +11,9 @@ export const extras = () => ({
   coffee: false,
   taxi: false,
   taken: false,
+  counter: true,
+  issuing: 0,
+  issued: false,
   secret: false,
   pass: false,
   lift: false,
@@ -37,6 +40,9 @@ const extraSchema = z.object({
   coffee: z.boolean(),
   taxi: z.boolean(),
   taken: z.boolean(),
+  counter: z.boolean().default(false),
+  issuing: nat.default(0),
+  issued: z.boolean().default(false),
   secret: z.boolean(),
   pass: z.boolean(),
   lift: z.boolean(),
@@ -81,7 +87,7 @@ export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed
 export const runSchema = z
   .object({
     extra: extraSchema.default(extras),
-    planVersion: z.union([z.literal(1), z.literal(2)]),
+    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     schedule: timetableSchema.optional(),
     route: z.enum(routeIds),
     hero: z.enum(heroIds),
@@ -152,13 +158,21 @@ export const runSchema = z
     (r) =>
       r.plan[r.index] === r.zone &&
       r.left <= r.total &&
+      (r.planVersion !== 3 || r.extra.counter) &&
+      (!r.extra.issuing ||
+        (r.zone === 'gate' &&
+          !r.extra.issued &&
+          !r.paid &&
+          r.extra.issuing > r.elapsed &&
+          r.extra.issuing <= r.elapsed + 108)) &&
+      (!r.extra.issued || r.initial.tokens > 0 || r.spent.coins >= 5) &&
       (r.planVersion === 1
         ? !r.schedule
         : (r.mode === 'ranked' || r.mode === 'practice') &&
           !!r.schedule &&
           r.total === r.schedule.seconds * 60 &&
           JSON.stringify(r.schedule) ===
-            JSON.stringify(timetableSchema.parse(planDay(r.route, r.dayId, r.seed)))) &&
+            JSON.stringify(timetableSchema.parse(planDay(r.route, r.dayId, r.seed, r.planVersion)))) &&
       r.plan.join('/') ===
         (r.mode === 'quick'
           ? 'car'
@@ -193,10 +207,16 @@ export const atDoor = (p: Point) => Math.abs(p.x - 331) <= 14 && p.y >= 100 && p
 export const byDoor = (r: Run) =>
   atDoor(r.player) ||
   (r.selectedDoor && Math.abs(r.player.x - 331) <= 17 && r.player.y >= 100 && r.player.y <= 119)
-export const doorOpen = (r: Run) => r.elapsed >= opening(r) && r.elapsed < opening(r) + 480
+// Сначала выходят пассажиры. На загруженных платформах остаётся от 5 до 8 с.
+export function boardingTicks(r: Run) {
+  if (r.zone !== 'platform' || r.planVersion !== 3 || r.route === 'R01') return 480
+  return 480 - 60 * Math.min(3, Math.floor(Number(r.route.slice(-1)) / 2))
+}
+export const doorOpen = (r: Run) => r.elapsed >= opening(r) && r.elapsed < opening(r) + boardingTicks(r)
 export const door = { x: 331, y: 106 }
 export const pole = { x: 158, y: 117 },
   seat = { x: 215, y: 113 },
   corner = { x: 92, y: 107 }
+export const desk = { x: 141, y: 117 }
 export const gate = { x: 241, y: 133 }
 export const startWallet = (): Wallet => ({ coins: 20, tokens: 2, rides: 0, unlim: '', debt: 0 })

@@ -1,0 +1,84 @@
+import type { Brush } from './art'
+
+export function tracks({ rect }: Brush, day: boolean) {
+  rect(0, 39, 448, 64, day ? '#efa582' : '#202439')
+  for (let i = 0; i < 24; i++) {
+    const x = i * 20,
+      h = (i * 17) % 22
+    if (day) {
+      rect(x, 44 + h, 21, 45, '#ad7381')
+      rect(x + 1, 45 + h, 4, 36, '#83607c')
+      for (let k = 0; k < 4; k++) rect(x + 7, 49 + h + k * 6, 10, 3, '#fecb8f')
+    }
+    rect(x, 72 + h / 2, 24, 24, day ? '#585575' : '#322b47')
+    rect(x + 5, 73 + h / 2, 3, 14, day ? '#765e79' : '#41374d')
+  }
+  for (let x = 0; x < 448; x += 80) {
+    rect(x, 39, 4, 57, '#26233c')
+    rect(x + 1, 39, 1, 57, '#83778d')
+    for (let i = 0; i < 12; i++) rect(x + i, 59 - i, 3, 2, '#26233c')
+    rect(x + 8, 45, 34, 2, '#fff0c9')
+    if (!day) for (let j = 0; j < 12; j++) rect(x + 8 - j, 47 + j * 4, 34 + j * 2, 4, '#ffe9970d')
+  }
+  rect(0, 86, 448, 16, '#181c34')
+  for (let x = 0; x < 448; x += 12) rect(x, 87, 5, 12, '#473f56')
+  for (const y of [88, 95]) rect(0, y, 448, 2, '#898099')
+}
+
+export function park({ rect }: Brush, garden: boolean) {
+  rect(0, 0, 448, 207, '#97d1d2')
+  rect(0, 45, 448, 52, '#bbe7cc')
+  for (let x = 0; x < 448; x += 17) {
+    const y = 43 + ((x * 7) % 21)
+    rect(x, y, 20, 45, '#75a993')
+    rect(x + 3, y - 3, 13, 6, '#80b397')
+  }
+  rect(0, 85, 448, 130, '#77ab5f')
+  for (let j = 0; j < 9; j++) {
+    const x = j * 57 - 7,
+      y = 26 + ((j * 11) % 21)
+    rect(x + 16, 94, 58, 4, '#4e8a4c')
+    rect(x + 18, y + 28, 7, 69 - y, '#573d42')
+    rect(x + 18, y + 31, 2, 63 - y, '#ad6f4a')
+    for (let i = 0; i < 10; i++) rect(x + 16 - i, y + 48 - i, 4, 3, '#6d4535')
+    for (const [u, v, w, h] of [
+      [0, 14, 24, 19],
+      [15, 18, 28, 21],
+      [9, 4, 26, 26],
+      [4, 25, 24, 16],
+      [20, 10, 19, 17]
+    ] as const) {
+      rect(x + u, y + v + 5, w, h - 6, '#22584b')
+      rect(x + u + 2, y + v + 2, w - 5, h - 2, '#337853')
+      rect(x + u + 4, y + v, w - 9, h - 7, '#619946')
+      rect(x + u + 4, y + v + 1, 6, 5, '#a6c85c')
+    }
+    for (let i = 0; i < 9; i++)
+      rect(
+        x + 4 + ((i * 17) % 38),
+        y + 12 + ((i * 7) % 25),
+        3,
+        2,
+        i % 3 ? '#3b734a' : garden ? '#eb7855' : '#abd160'
+      )
+  }
+  for (let y = 0; y < 63; y++) {
+    rect(0, 110 + y, 448, 1, y < 3 || y > 58 ? '#e4c283' : '#cdac77')
+    rect((y * 121) % 448, 110 + y, 3 + (y % 6), 1, '#b8956a')
+  }
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 29) % 448,
+      y = i % 2 ? 175 + ((i * 3) % 32) : 99 + ((i * 7) % 11)
+    rect(x, y, 2, 5, '#457f42')
+    rect(x - 2, y + 2, 2, 2, '#98c74d')
+    if (i % 3 === 0) rect(x - 1, y, 4, 2, i % 4 ? '#ffe190' : '#fac0b0')
+  }
+  for (const x of [37, 320]) {
+    rect(x, 87, 51, 10, '#774440')
+    rect(x + 1, 88, 49, 2, '#e99c57')
+    rect(x + 1, 92, 49, 2, '#c37845')
+    rect(x - 1, 98, 53, 4, '#784242')
+    for (const k of [3, 45]) rect(x + k, 102, 3, 6, '#36323b')
+    rect(x + 2, 108, 57, 3, '#215b4559')
+  }
+}

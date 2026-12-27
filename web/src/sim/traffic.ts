@@ -56,16 +56,36 @@ export function traffic(r: Run) {
   }
   return result
 }
-export function walkerStreet(r: Run, p: Run['people'][number]) {
-  const direction = p.lane
-  if (!direction) return
-  const near = direction === 1 ? p.home.x >= 155 && p.home.x < 179 : p.home.x <= 280 && p.home.x > 256
-  if (near && (!green(r) || phase(r) > 465)) {
-    p.home.x = direction === 1 ? Math.min(p.home.x, 168) : Math.max(p.home.x, 269)
-    p.x = direction === 1 ? Math.min(p.x, 170) : Math.max(p.x, 266)
+// Ожидающие остаются за кромкой тротуара, включая смещения от контактов и толчков.
+export function waitingAtLight(r: Run, p: Run['people'][number]) {
+  if (green(r) && phase(r) <= 465) return false
+  return p.lane === 1 ? p.home.x >= 165 && p.home.x < 166 : p.lane === -1 && p.home.x <= 271 && p.home.x > 270
+}
+export function sidewalk(r: Run, p: Run['people'][number]) {
+  if (!green(r) || !p.lane) {
+    if (p.home.x < 218) {
+      p.home.x = Math.min(165, p.home.x)
+      p.x = Math.min(166, p.x)
+    } else {
+      p.home.x = Math.max(271, p.home.x)
+      p.x = Math.max(270, p.x)
+    }
+  } else {
+    if (p.home.x <= 165) p.x = Math.min(166, p.x)
+    if (p.home.x >= 271) p.x = Math.max(270, p.x)
+    if (atCrossing(p.x)) p.y = Math.max(117, Math.min(154, p.y))
   }
-  if (p.home.x > 164 && p.home.x < 271) {
-    p.home.y = direction === 1 ? 144 : 125
-    if (green(r)) p.home.x += direction * 0.52
+}
+export function walkerStreet(r: Run, p: Run['people'][number]) {
+  const d = p.lane
+  if (!d) return
+  if (waitingAtLight(r, p)) {
+    p.home.x = d === 1 ? 165 : 271
+    p.home.y = d === 1 ? 144 : 125
+    return
+  }
+  if (p.home.x > 164 && p.home.x < 272) {
+    p.home.y = d === 1 ? 144 : 125
+    if (green(r)) p.home.x += d * 0.52
   } else p.home.y = p.id % 2 ? 116 : 159
 }

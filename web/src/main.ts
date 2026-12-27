@@ -33,6 +33,11 @@ const game: Game = new Game(
   () => storingBoundary
 )
 const choice: Choice = { route: 'R01', hero: 'serega', product: 'token' }
+let waitingUpdate = false
+function updateMessage() {
+  const slot = menu.querySelector<HTMLElement>('.version')
+  if (slot && waitingUpdate) slot.textContent = 'Обновление готово. Закрой вкладки игры и открой снова.'
+}
 let page: Screen = 'loading'
 const nav: { aboutFrom: Screen; focus: string } = { aboutFrom: 'catalog', focus: '' }
 let storingBoundary = false
@@ -52,6 +57,7 @@ function render(next: Screen, focusId = '') {
   root.classList.toggle('left', s.p.prefs.left)
   root.classList.toggle('temporary', s.store.temporary)
   menu.innerHTML = screen(s, portrait ? 'rotate' : next, choice)
+  updateMessage()
   const el =
     menu.querySelector<HTMLElement>('[data-id="' + focusId + '"]') ??
     menu.querySelector<HTMLElement>('.main') ??
@@ -293,4 +299,16 @@ requestAnimationFrame(frame)
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   navigator.serviceWorker
     .register('./sw.js', { scope: './' })
+    .then((reg) => {
+      const check = () => {
+        if (navigator.serviceWorker.controller && reg.waiting) {
+          waitingUpdate = true
+          updateMessage()
+        }
+      }
+      const watch = () => reg.installing?.addEventListener('statechange', check)
+      watch()
+      check()
+      reg.addEventListener('updatefound', watch)
+    })
     .catch(() => console.warn('Автономный режим недоступен'))

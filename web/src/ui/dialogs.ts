@@ -1,3 +1,4 @@
+import { paceResult } from '../sim/pace'
 import { taskReason } from '../domain/task'
 import { btn, box, stars } from './cards'
 import type { Profile, Receipt } from '../domain/profile'
@@ -52,7 +53,7 @@ export function wallet(p: Profile) {
   const w = p.wallet
   return box(
     'Кошелёк · ' + w.coins + ' монет',
-    '<p>Жетоны · ' +
+    '<p>Оплаченные жетоны · ' +
       w.tokens +
       ' &nbsp; Поездки · ' +
       w.rides +
@@ -133,7 +134,7 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
   const reason = r.status === 'depot' ? 'Проспал до депо' : 'Опоздал · ' + labels[r.zone]
   const tips: Partial<Record<Run['zone'], string>> = {
     street1: 'Дождись зелёного, переходи по зебре.',
-    gate: 'У центральной стойки нажми кнопку проезда.',
+    gate: 'Забери жетон в кассе, затем опусти его в турникет. С проездным можно сразу к турникету.',
     escalator: 'Иди по верхней дорожке.',
     platform: 'Дожидайся открытия перед дверью № 2.',
     car: 'Заранее подойди к двери и нажми «Выйти».',
@@ -157,7 +158,9 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
             ? 'До второй звезды не хватило ' + result.margin + ' с.'
             : result.stars < 3
               ? 'Для третьей займи угол или сиденье.'
-              : 'Три звезды!')
+              : paceResult(r)?.met
+                ? 'Три звезды! Темп выдержан ✓'
+                : 'Три звезды!')
         : r.status === 'depot'
           ? 'Нажми «Проснуться» до депо.'
           : (tips[r.zone] ?? 'Подойди к жёлтой метке и нажми действие.')) +
@@ -176,12 +179,20 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
 }
 export function details(r: Run, p: Profile, receipt: Receipt) {
   const t = r.tally
+  const pace = paceResult(r)
   return box(
     'Итоги поездки',
     '<p>' +
       tasks[r.task] +
       ' · ' +
       (receipt.task ? 'Выполнено ✓' : taskReason(r)) +
+      (pace
+        ? '</p><p>В пути со штрафами · ' +
+          timeText(pace.time) +
+          ' / ' +
+          timeText(pace.limit) +
+          (pace.met ? ' · Темп выдержан ✓' : ' · Улучши на ' + (pace.time - pace.limit) + ' с')
+        : '') +
       '</p><p>Просьбы · ' +
       t.asked +
       ' &nbsp; Толчки · ' +

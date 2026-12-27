@@ -2,31 +2,58 @@ import { serviceHint, lineStop } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
 import { askedHint } from './pressure'
 import { station } from '../content/catalog'
-import { type Run, door, doors, byDoor, opening, doorOpen, corner, pole, seat, gate, distance } from './model'
+import {
+  type Run,
+  door,
+  doors,
+  byDoor,
+  opening,
+  doorOpen,
+  boardingTicks,
+  corner,
+  pole,
+  seat,
+  desk,
+  gate,
+  distance
+} from './model'
 import { green, lightTime } from './traffic'
 export { green, lightTime }
 export function fare(r: Run) {
   const w = r.initial
+  if (r.extra.issuing) return w.tokens > 0 ? 'Жетон' : 'Купить · 5'
+  if (r.extra.issued && !r.paid) return 'Жетон'
   if (r.paid || r.imperfect || (w.unlim !== '' && w.unlim === r.passDate)) return 'Пройти'
   if (w.rides > 0) return 'Проездной'
   if (w.tokens > 0) return 'Жетон'
   if (w.coins - r.spent.coins >= 5) return 'Купить · 5'
   return 'В долг −15 с'
 }
+export function needsDesk(r: Run) {
+  return r.zone === 'gate' && r.extra.counter && !r.extra.issued && ['Жетон', 'Купить · 5'].includes(fare(r))
+}
+function deskAction(r: Run) {
+  return r.extra.issuing ? 'Выдача…' : r.initial.tokens ? 'Взять жетон' : 'Купить · 5'
+}
+export function seatDeadline(r: Run) {
+  const limit = r.planVersion !== 3 || r.route === 'R01' ? 900 : r.schedule?.service[r.index]?.rush ? 570 : 720
+  return limit
+}
 export function ready(r: Run) {
-  return r.elapsed >= 360 && r.elapsed < 900 && !r.seatGiven
+  return r.elapsed >= 360 && r.elapsed < seatDeadline(r) && !r.seatGiven
 }
 export function context(r: Run) {
   const p = r.player
   if (r.asleep) return 'Проснуться'
   const extra = otherAction(r)
   if (extra) return extra
+  if (needsDesk(r)) return distance(p, desk) <= 21 ? deskAction(r) : 'Пропустите'
   if (r.zone === 'gate' && !r.paid && distance(p, gate) <= 23) return fare(r)
   if (r.zone === 'platform' && byDoor(r) && (!isLesson(r) || r.asked)) return 'Войти'
   if (r.zone === 'car') {
     if (byDoor(r) && r.mode !== 'tutorial') return 'Выйти'
     if (r.mode !== 'quick') {
-      if (r.comfort === 3 && r.hold >= 30) return 'Уступить'
+      if (r.comfort === 3) return r.hold >= 30 ? 'Уступить' : 'Сажусь…'
       if (distance(p, seat) < 19 && ready(r)) return 'Сесть'
       if (distance(p, pole) < 19) return 'Держаться'
       if (distance(p, corner) < 18) return 'В угол'
@@ -45,7 +72,7 @@ export function goal(r: Run) {
     case 'street1':
       return p.x < 252 ? { x: 259, y: 137 } : { x: 365, y: 119 }
     case 'gate':
-      return r.paid ? { x: 365, y: 130 } : gate
+      return r.paid ? { x: 365, y: 130 } : needsDesk(r) ? desk : gate
     case 'escalator':
       return { x: 368, y: p.y < 130 ? 115 : 150 }
     case 'platform':
@@ -64,7 +91,7 @@ export function goal(r: Run) {
 export function actionPoint(r: Run) {
   switch (r.zone) {
     case 'gate':
-      return r.paid ? null : gate
+      return r.paid ? null : goal(r)
     case 'shop':
     case 'garden':
     case 'park':
@@ -87,6 +114,7 @@ export function highlight(r: Run, action: string) {
   if (!target || distance(r.player, target) > 23) return 'away'
   if (action === 'Пропустите' && !(r.zone === 'platform' && r.mode === 'tutorial' && !r.asked)) return 'away'
   if (
+    r.extra.issuing > 0 ||
     ((r.zone === 'platform' || r.zone === 'car') && target === door && !doorOpen(r)) ||
     (r.zone === 'bus' && !busHere(r)) ||
     (action === 'В лифт' && !liftHere(r)) ||
@@ -99,6 +127,14 @@ export function instruction(r: Run) {
   const p = r.player,
     t = r.elapsed
   if (r.asleep) return 'Проснись! Скоро депо'
+  if (needsDesk(r)) {
+    if (r.extra.issuing) return 'Кассир выдаёт жетон · ' + Math.ceil((r.extra.issuing - r.elapsed) / 60) + ' с'
+    if (distance(p, desk) <= 21) return 'У кассы нажми «' + deskAction(r) + '»'
+    return (
+      (p.x > desk.x ? '← К кассе' : 'К кассе →') +
+      (r.initial.tokens ? ' · жетон оплачен' : ' · жетон за 5 монет')
+    )
+  }
   if (r.notice && r.noticeUntil > r.tick && !(r.zone === 'car' && t >= doors(r) - 60)) return r.notice
   const warning = askedHint(r)
   if (warning) return warning
@@ -134,7 +170,12 @@ export function instruction(r: Run) {
         return (
           'До открытия дверей ' + Math.ceil((t < doors(r) ? doors(r) - t : opening(r) + 720 - t) / 60) + ' с'
         )
-      return byDoor(r) ? 'Нажми «Войти»' : 'К жёлтой двери · ' + Math.ceil((opening(r) + 480 - t) / 60) + ' с'
+      return (
+        (byDoor(r) ? 'Войти' : 'К двери № 2') +
+        ' · ' +
+        Math.ceil((opening(r) + boardingTicks(r) - t) / 60) +
+        ' с'
+      )
     case 'car':
       if (isLesson(r)) return distance(p, pole) < 19 ? 'Нажми «Держаться»' : 'К поручню под жёлтой меткой'
       if (r.mode === 'quick')
@@ -142,7 +183,7 @@ export function instruction(r: Run) {
           ? doorOpen(r)
             ? 'Сейчас! Нажми «Выйти»'
             : 'Приготовься выйти'
-          : 'Протиснись к жёлтой двери'
+          : 'Протиснись к двери № 2'
       if (r.missed) return 'Проехали! Возвращаемся обратно'
       if (r.comfort && r.hold >= 30 && r.hold < 200 && t < doors(r) - 300)
         return r.comfort === 3
@@ -156,11 +197,11 @@ export function instruction(r: Run) {
       if (t >= 360 - (r.hero === 'kostya' ? 180 : 90) && t < 360) return 'Сейчас освободится место'
       if (byDoor(r)) return 'У двери · до выхода ' + Math.ceil((doors(r) - t) / 60) + ' с'
       if (r.comfort === 3) return 'Уступишь место? Бонус останется'
-      if (ready(r)) return 'Свободно! Сядь или иди к двери'
+      if (ready(r)) return 'Зелёное сиденье свободно'
       const stop = lineStop(r)
       if (stop && !stop.final && t >= 270) return 'Дальше «' + stop.current + '» · ' + stop.remaining + ' с'
       return t < 270
-        ? 'Хватай поручень или иди к двери'
+        ? 'Поручень слева · выход у двери № 2'
         : 'Скоро «' + station(r.plan, r.index) + '» · к двери →'
     case 'exit':
       return 'Выход № 2 · в город →'

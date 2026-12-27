@@ -59,7 +59,7 @@ try {
     await p.waitForFunction(
       () => {
         const r = window.__GAME__.snapshot()
-        return r.zone === 'gate' && r.player.x > 123
+        return r.zone === 'gate' && r.player.x > 98
       },
       {},
       { timeout: 9000 }
@@ -75,6 +75,7 @@ try {
       await cd.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [button] })
     }
     for (const [zone, label, x, y] of [
+      ['gate', 'Взять жетон', 141, 117],
       ['gate', 'Жетон', 241, 133],
       ['platform', 'Войти', 331, 106]
     ]) {
@@ -92,7 +93,7 @@ try {
       assert.equal(stopped.player.y, y)
       assert.equal(stopped.player.vx, 0)
       assert.equal(await use.textContent(), label)
-      await shot(zone)
+      await shot(x === 141 ? 'desk' : zone)
       if (zone === 'platform') await p.waitForFunction(() => window.__GAME__.snapshot().elapsed >= 363)
       await press()
     }

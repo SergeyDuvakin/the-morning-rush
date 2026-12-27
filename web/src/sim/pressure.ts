@@ -27,10 +27,10 @@ export function dailyNews(route: Run['route'], day: number, seed: number) {
 }
 export function riskZone(r: Run) {
   if (r.route === 'R01' || r.zone !== 'street2') return null
-  const lane = r.seed % 2 === 0 ? 153 : 118
+  const lane = r.seed % 2 === 0 ? 153 : 127
   const cycle = 270 - Number(r.route.slice(-1)) * 10
   const phase = (r.elapsed + (r.seed % 97)) % cycle
-  const x = 400 - 3 * (phase - 30)
+  const x = 476 - 3.2 * (phase - 30)
   return { x, y: lane, warning: phase < 30 }
 }
 export function expressCrowd(r: Run) {
@@ -50,7 +50,7 @@ export function expressCrowd(r: Run) {
       }
     }
     if (a.id >= 5 && a.id < (r.schedule?.service[r.index]?.rush ? 15 : 12)) {
-      if (before > 1080 && local >= 440) {
+      if (before > 360 && local >= 440) {
         a.home.x = 281 + ((a.id * 31) % 89)
         a.home.y = local >= 570 ? 105 : 145
       } else if (elapsed > 720 && local < 200 && before > 850) {

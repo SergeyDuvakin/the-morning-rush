@@ -1,3 +1,4 @@
+import { seatDeadline } from '../sim/goals'
 import { tasks } from '../content/catalog'
 import type { Run } from '../sim/model'
 
@@ -39,7 +40,8 @@ export function taskHint(r: Run) {
   if (satisfied) return 'Задание выполнено ✓'
   const upcoming = r.plan.slice(r.index)
   const anotherCar = r.plan.indexOf('car', r.index + 1) !== -1
-  const canSit = anotherCar || (r.zone === 'car' && !r.seatGiven && (r.elapsed < 900 || r.comfort === 3))
+  const canSit =
+    anotherCar || (r.zone === 'car' && !r.seatGiven && (r.elapsed < seatDeadline(r) || r.comfort === 3))
   const possible = [
     true,
     canSit,

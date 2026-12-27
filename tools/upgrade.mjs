@@ -6,7 +6,9 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 if (fs.existsSync('.playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.playwright')
 const { chromium } = await import('playwright')
-const old = '9237a4117b03f43c601638d219cb27b91065920b'
+const old = process.argv.includes('--alpha1')
+  ? '9237a4117b03f43c601638d219cb27b91065920b'
+  : '8c8587bd73823ea691d24176658036c32fc6e709'
 const origin = 'http://127.0.0.1:5194',
   base = '/the-morning-rush/',
   url = origin + base
@@ -129,12 +131,13 @@ try {
   await originalTab.waitForFunction(() => !!navigator.serviceWorker.controller)
   const second = await open()
   const first = await start(second, true)
-  assert.equal(first.run.planVersion, 1)
+  assert.equal(first.run.planVersion, process.argv.includes('--alpha1') ? 1 : 2)
   const upgraded = await update(second, next, originalTab)
   await ctx.setOffline(true)
   await upgraded.reload()
   const restored = await start(upgraded, false)
-  assert.equal(restored.run.planVersion, 1)
+  assert.equal(restored.run.planVersion, first.run.planVersion)
+  assert.deepEqual(restored.run.schedule, first.run.schedule)
   assert.equal(restored.build, next.version)
   assert.equal(restored.run.seed, first.run.seed)
   assert.equal(restored.run.total, first.run.total)
@@ -149,7 +152,7 @@ try {
   await tap(upgraded, 'erase')
   await upgraded.locator('[data-id=start]').waitFor()
   const current = await start(upgraded, true)
-  assert.equal(current.run.planVersion, 2)
+  assert.equal(current.run.planVersion, 3)
   const rollback = await update(upgraded, original)
   await rollback.locator('[data-id=original]').waitFor()
   assert.match(await rollback.locator('body').innerText(), /новая версия/)

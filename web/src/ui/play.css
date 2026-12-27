@@ -124,12 +124,11 @@ canvas {
 .ctrl button {
   padding: 0 3px;
   height: 48px;
-  width: 112px;
+  width: 124px;
 }
 .ctrl button.main {
   font-size: var(--body);
-  width: 128px;
-  height: 54px;
+  height: 52px;
 }
 .left .stick {
   left: auto;
@@ -159,7 +158,7 @@ canvas {
 }
 .compact .ctrl button {
   height: 44px;
-  width: 104px;
+  width: 112px;
 }
 .compact .ctrl button.main {
   width: 112px;

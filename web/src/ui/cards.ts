@@ -1,3 +1,5 @@
+import { paceLimit } from '../sim/pace'
+import { planDay } from '../sim/timetable'
 import { taskHint } from '../domain/task'
 import { dailyNews } from '../sim/pressure'
 import { weekendPending } from '../domain/week'
@@ -17,7 +19,7 @@ import {
   type HeroId,
   type RouteId
 } from '../content/catalog'
-import { type Profile, remaining } from '../domain/profile'
+import { type Profile, remaining, currentBuild } from '../domain/profile'
 import { marker, locationText, stageAt, resumeHint, stopIcon } from './itinerary'
 import { duration } from '../sim/plan'
 import { portrait } from '../render/art'
@@ -40,7 +42,9 @@ export function title(p: Profile) {
     r = p.run
   const main = weekendPending(p) ? 'Выходной' : r ? 'Продолжить' : p.prefs.tutorial ? 'Мой маршрут' : 'Играть'
   return (
-    '<section class="home"><div class="poster"><img src="./art/cover.png" alt="Давка до работы"><div class="ticker"><span class="dot"></span><b>' +
+    '<section class="home"><div class="poster"><small class="version">' +
+    currentBuild.replace('5.0.0-alpha.', '5.0 α') +
+    '</small><img src="./art/cover.png" alt="Давка до работы"><div class="ticker"><span class="dot"></span><b>' +
     (weekendPending(p) ? (p.week.completed % 2 ? 'Воскресенье' : 'Суббота') : week[p.days % 5]) +
     '</b><span>' +
     (weekendPending(p) ? 'Выходной' : 'В офис к 09:00') +
@@ -97,6 +101,9 @@ export function card(p: Profile, seed: number) {
   const line = '<div class="rail" style="--gap-end:' + 50 / route.nodes.length + '%">' + path + '</div>'
   const subtitle = r ? 'Этап ' + stage + '/3 · ' + locationText(r) : week[p.days % 5] + ' · До 09:00'
   const news = dailyNews(id, p.days + 1, seed)
+  const plan = r ? r.schedule : planDay(id, p.days + 1, seed)
+  const pace =
+    plan && (!r || r.planVersion === 3) && p.days > 0 ? ' · Темп ' + timeText(paceLimit(id, plan)) : ''
   const target = r ? resumeHint(r) : news ? news + '.' : route.description
   return (
     '<section class="route">' +
@@ -119,7 +126,9 @@ export function card(p: Profile, seed: number) {
     target +
     ' <b>' +
     (r ? taskHint(r) : tasks[taskFor(id, p.days + 1, p.wallet.coins)]) +
-    '</b></span></div></div>' +
+    '</b>' +
+    pace +
+    '</span></div></div>' +
     '<footer>' +
     btn(
       'heroes',

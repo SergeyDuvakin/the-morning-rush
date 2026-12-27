@@ -1,3 +1,5 @@
+import { tracks, park } from './depth'
+import { streetY } from './street'
 import { asForecast, laneY } from '../sim/timetable'
 import { frame, type Brush } from './art'
 import { type Run } from '../sim/model'
@@ -15,20 +17,21 @@ export function roadside(b: Brush, r: Run, time: number) {
     rect(0, 106, 448, 2, '#ffde83')
     draw('tr', open ? 'bus_ext_open' : 'bus_ext', 199 + shift, 57)
     sign('№ 42  •  МЕТРО', 213, 39, 84)
+    sign(open ? 'ВХОД' : 'ЖДИ', 299, 39, 40, navy, open ? mint : gold)
+    if (open) rect(295, 105, 24, 2, mint)
     draw('tr', 'taxi', 118, 101)
-    sign('ТАКСИ  •  8', 122, 85, 57, '#deb042', navy)
-    sign('ПЕШКОМ →', 348, 115, 69)
+    sign('ТАКСИ  •  8', 122, 48, 57, '#deb042', navy)
+    sign('ПЕШКОМ →', 352, 48, 69)
     return
   }
   if (r.route === 'R01') return
   if (r.zone === 'street1') {
-    draw('pr', asForecast(r) === 'Гололёд' ? 'ice' : 'puddle', 276, 145)
-    if (r.route === 'R04' || r.route === 'R08') sign('АВТОБУС', 314, 52, 66, '#107758')
+    draw('pr', asForecast(r) === 'Гололёд' ? 'ice' : 'puddle', 276, 132)
     const event = r.schedule?.event
     if (event === 'roadwork') {
-      draw('pr', 'cone', 298, 143)
-      draw('pr', 'pit_boards', 306, 148)
-      draw('pr', 'cone', 323, 140)
+      draw('pr', 'cone', 298, 132)
+      draw('pr', 'pit_boards', 306, 138)
+      draw('pr', 'cone', 323, 130)
     } else if (event === 'market') {
       rect(268, 85, 40, 20, navy)
       for (let i = 0; i < 5; i++) rect(268 + i * 8, 84, 8, 7, i % 2 ? gold : blush)
@@ -49,7 +52,8 @@ export function roadside(b: Brush, r: Run, time: number) {
       }
     }
     if (hasFind(r)) {
-      const { x, y } = findSpot
+      const x = findSpot.x,
+        y = streetY(findSpot.y)
       rect(x - 8, y + 4, 17, 3, '#201e4280')
       rect(x - 6, y - 6, 13, 12, navy)
       rect(x - 5, y - 5, 11, 10, '#e89b35')
@@ -60,17 +64,15 @@ export function roadside(b: Brush, r: Run, time: number) {
         rect(x + 2, y - 9, 7, 1, '#fff')
       }
     }
-    if (r.route === 'R07') sign('МЦД', 314, 52, 66, '#a12750')
     if (asForecast(r) === 'Дождь')
       for (let i = 0; i < 60; i++)
         rect((i * 149 + Math.floor(time / 4)) % 448, (i * 31 + time * 2) % 207, 1, 6, '#bddff883')
   } else {
     const bike = riskZone(r)
-    if (bike?.warning) sign('! ←', 312, bike.y - 22, 27, '#a82d43')
-    else if (bike) draw('ch', 'scoot_ride_' + (Math.floor(time / 8) % 2), bike.x - 24, bike.y - 50, true)
-    sign('КОФЕ  •  3', 150, 76, 68, '#105845')
-    draw('pr', 'coffee_0', 181, 98)
-    if (r.extra.coffee) sign('КУПЛЕНО', 152, 76, 64)
+    if (bike?.warning) {
+      sign('! ←', 384, streetY(bike.y) - 20, 29, '#a82d43')
+      for (let i = 0; i < 5; i++) rect(368 - 18 * i, streetY(bike.y), 9, 2, '#ee5b4b')
+    }
   }
 }
 // Промежуточный вагон МЦК составлен из окон, дверей и тележек той же «Ласточки».
@@ -92,7 +94,7 @@ export function otherScene(b: Brush, r: Run, t: number) {
   if (z === 'mck' || z === 'mcd') {
     const { open: here, shift: offset } = railMotion(r)
     const car = z === 'mck' ? 'lastochka_ext' : 'mcd_ext'
-    rect(0, 39, 448, 64, '#3f526e')
+    tracks(b, true)
     const front = (z === 'mck' ? 264 : 274) + offset
     draw('tr', car, front, 41)
     for (let i = 1; i <= 3; i++) {
@@ -105,8 +107,9 @@ export function otherScene(b: Brush, r: Run, t: number) {
     if (here) {
       rect(325, 55, 30, 44, navy)
       rect(328, 58, 24, 41, '#ffe7bc')
-      rect(328, 96, 24, 3, gold)
+      rect(328, 96, 24, 3, mint)
     }
+    if (e.validated) sign(here ? 'ВХОД' : 'ПОЕЗД', 315, 33, 50, navy, here ? mint : gold)
     sign(z === 'mck' ? 'МЦК   •   КОЛЬЦЕВАЯ' : 'МЦД   •   СОННАЯ', 148, 31, 151, '#982855')
     rect(148, 95, 5, 35, navy)
     rect(142, 93, 17, 18, '#222c49')
@@ -132,8 +135,16 @@ export function otherScene(b: Brush, r: Run, t: number) {
     for (let x = 0; x < 448; x += 47) {
       rect(x, 16, 43, 69, '#6491a6')
       rect(x + 3, 23, 2, 50, '#ffffff3c')
-      rect(x + 1, 60 + (x % 11), 40, 25, '#35566c')
+      for (let j = 0; j < 4; j++) {
+        const y = 51 + ((x * 3 + j * 17) % 22)
+        rect(x + 1 + 10 * j, y, 11, 85 - y, '#35566c')
+        for (let k = 0; k < 3; k++) rect(x + 4 + 10 * j, y + 4 + k * 6, 4, 2, '#fce5a278')
+      }
+      for (let i = 0; i < 39; i++) rect(x + 40 - i, 40 + i, 4, 1, '#c3eeff31')
+      rect(x, 79, 43, 2, '#aad4e3')
+      rect(x, 82, 43, 3, '#192436')
     }
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 29; i++) rect(j * 66 - i, 94 + i * 2, 43, 2, '#aee7e718')
     rect(268, 37, 67, 62, navy)
     rect(271, 52, 61, 44, liftHere(r) ? '#f6c68b' : '#9fafc2')
     if (!liftHere(r)) rect(301, 52, 2, 44, navy)
@@ -155,26 +166,25 @@ export function otherScene(b: Brush, r: Run, t: number) {
       }
     }
     sign('ХЛЕБ   И   СОЛЬ', 165, 40, 114, '#a22f4b')
-    draw('pr', 'stroller_0', 203, 148)
-    draw('pr', 'bread', 199, 141)
+    if (!e.taken) shoppingBag(b, 210, 159)
   } else if (z === 'park' || z === 'garden') {
-    rect(0, 0, 448, 103, '#92c4d2')
-    rect(0, 80, 448, 127, '#5e996d')
-    rect(0, 114, 448, 55, '#c7aa7b')
-    for (let i = 0; i < 9; i++) {
-      const y = 25 + ((i * 11) % 24),
-        x = i * 54
-      rect(x + 15, y + 25, 7, 37, '#704136')
-      rect(x, y + 6, 37, 34, '#22584b')
-      rect(x + 6, y, 27, 24, '#478c52')
-      rect(x + 10, y, 12, 10, '#8dc666')
-    }
+    park(b, z === 'garden')
     if (z === 'park') {
       draw('ch', 'nastya_idle_' + (Math.floor(t / 24) % 3), 151, 75)
       sign('ПАРК   МАЯ', 177, 59, 86)
     } else {
-      draw('pr', 'seedlings_0', 220, 105)
+      if (!e.taken) draw('pr', 'seedlings_0', 216, 99, false, 2)
       sign('ДАЧА   •   42 КМ', 174, 57, 102)
     }
   }
+}
+export function shoppingBag({ draw, rect }: Brush, x: number, y: number) {
+  rect(x - 8, y - 15, 16, 15, navy)
+  rect(x - 7, y - 14, 14, 12, '#ba5b3e')
+  rect(x - 6, y - 13, 10, 11, '#e99e54')
+  rect(x - 5, y - 20, 8, 6, navy)
+  rect(x - 3, y - 18, 4, 4, '#ffdea2')
+  draw('pr', 'bread', x - 3, y - 18, false, 1.3)
+  rect(x - 7, y - 14, 14, 2, '#ffe2a8')
+  rect(x - 3, y - 10, 5, 5, '#fff2bb')
 }

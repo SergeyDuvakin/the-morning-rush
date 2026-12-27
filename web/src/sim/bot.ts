@@ -1,13 +1,14 @@
 import { trainHere, busHere, liftHere } from './city'
 import { type Run, type Input, doorOpen, distance, atDoor, seat, pole, idle } from './model'
-import { goal, context, green } from './goals'
+import { goal, context, green, ready } from './goals'
 export function command(r: Run, level = 1): Input {
   // Стандартный игрок пробует выполнить видимую задачу и заработать третью звезду.
   const standard = level === 1 && (r.mode === 'ranked' || r.mode === 'practice')
   if (standard && r.comfort && r.hold < 30) return idle
   if (standard && r.comfort === 3 && context(r) === 'Уступить') return { ...idle, action: 'Уступить' }
   const wantGrip = standard && r.zone === 'car' && r.task === 2 && !r.tally.gripped && r.elapsed < 265
-  const wantSeat = standard && r.zone === 'car' && r.tally.bestComfort < 3 && !r.seatGiven && r.elapsed < 840
+  const wantSeat =
+    standard && r.zone === 'car' && r.tally.bestComfort < 3 && !r.seatGiven && (r.elapsed < 360 || ready(r))
   const secret = standard && r.zone === 'transfer' && r.player.x >= 234 && r.task === 8 && !r.extra.secret
   const g = wantGrip ? pole : wantSeat ? seat : secret ? { x: 244, y: 162 } : goal(r),
     p = r.player,

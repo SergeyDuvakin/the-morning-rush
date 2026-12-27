@@ -144,10 +144,10 @@ export function otherHint(r: Run) {
       return e.taken
         ? 'Направо, к выходу →'
         : r.zone === 'shop'
-          ? 'Возьми продукты у тележки'
+          ? 'Забери пакет с хлебом'
           : r.zone === 'park'
             ? 'Сделай фото с Настей'
-            : 'Подбери рассаду на платформе'
+            : 'Забери рассаду у дорожки'
   }
   return ''
 }
@@ -288,7 +288,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
     case 'park':
       if (a === 'Рассада' || a === 'В корзину' || a === 'Снимок') {
         e.taken = true
-        note('Готово! К выходу →')
+        note(r.zone === 'shop' ? 'Хлеб в пакете · к выходу →' : 'Готово! К выходу →')
       }
       return e.taken && p.x >= 350
   }

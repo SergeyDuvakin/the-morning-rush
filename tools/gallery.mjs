@@ -12,6 +12,7 @@ const scenes = [
   ['Улица', 'journey/street1'],
   ['Светофор', 'touch/right-traffic'],
   ['Зебра', 'touch/right-cross'],
+  ['Касса', 'touch/right-desk'],
   ['Оплата', 'touch/right-gate'],
   ['Ожидание у двери', 'touch/right-platform'],
   ['Автобус', 'matrix/chromium-play-bus'],
@@ -23,13 +24,25 @@ const scenes = [
   ['Пересадка', 'matrix/chromium-play-transfer'],
   ['МЦК', 'matrix/chromium-play-mck'],
   ['Бизнес-центр', 'matrix/chromium-play-office'],
+  ['Светофор · зелёный', 'scenes/chromium/green'],
+  ['Самокат', 'scenes/chromium/scooter'],
+  ['Посадка в автобус', 'scenes/chromium/openbus'],
+  ['Вход в метро', 'scenes/chromium/board'],
+  ['Поручень', 'scenes/chromium/grip'],
+  ['Место освободилось', 'scenes/chromium/free'],
+  ['Сиденье', 'scenes/chromium/sit'],
+  ['Уступил', 'scenes/chromium/gave'],
+  ['Хлеб и соль', 'scenes/chromium/shop'],
+  ['Покупки', 'scenes/chromium/bag'],
+  ['Парк', 'scenes/chromium/park'],
+  ['Дача', 'scenes/chromium/garden'],
   ['Финиш', 'journey/result'],
   ['Выходной', 'matrix/chromium-weekend'],
   ['Левая рука', 'matrix/chromium-large-play'],
   ['Настройки', 'visual/webkit-568-320-settings']
 ]
 const html =
-  '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Давка до работы · Кадры альфы</title><style>*{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#fff6db;background:#101522;max-width:1120px;padding:2vw;margin:auto}h1{line-height:1.04;font-size:clamp(30px,5vw,54px);margin:18px 0}b{color:#ffca45}p{color:#b4c8dd}nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}button,a{color:white;background:#2d415d;font:600 14px/1.25 system-ui;padding:8px 13px;border:none;border-radius:4px;cursor:pointer;min-height:44px}button.on,a{background:#ffca45;color:#17243a}img{margin:auto;display:block;max-width:100%;height:auto;image-rendering:pixelated}figure{padding:1vw;background:#17243a;margin:0}footer{display:flex;align-items:center;justify-content:space-between;margin:16px 0}a{display:inline-flex;align-items:center;text-decoration:none}</style><b>КАДРЫ ИГРЫ · ' +
+  '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Давка до работы · Кадры альфы</title><style>*{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#fff6db;background:#101522;max-width:1120px;padding:2vw;margin:auto}h1{line-height:1.04;font-size:clamp(30px,5vw,54px);margin:18px 0}b{color:#ffca45}p{color:#b4c8dd}nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}button,a{color:white;background:#2d415d;font:600 14px/1.25 system-ui;padding:8px 13px;border:none;border-radius:4px;cursor:pointer;min-height:44px}button.on,a{background:#ffca45;color:#17243a}img{margin:auto;display:block;width:100%;max-width:100%;image-rendering:pixelated;height:auto;image-rendering:pixelated}figure{padding:1vw;background:#17243a;margin:0}footer{display:flex;align-items:center;justify-content:space-between;margin:16px 0}a{display:inline-flex;align-items:center;text-decoration:none}</style><b>КАДРЫ ИГРЫ · ' +
   release.version +
   '</b><h1>Давка до работы</h1><p>Снимки локальной сборки и сквозной проверки. Листайте стрелками или выберите экран.</p><figure><img id="frame" alt="Главная"></figure><footer><button id="prev">← Назад</button><b id="counter"></b><button id="next">Вперёд →</button></footer><nav>' +
   scenes

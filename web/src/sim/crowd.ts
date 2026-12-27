@@ -1,6 +1,7 @@
+import { needsDesk } from './goals'
 import { settle } from './approach'
 import { laneY, asForecast } from './timetable'
-import { walkerStreet } from './traffic'
+import { walkerStreet, sidewalk, waitingAtLight } from './traffic'
 import { type Run, type Passenger, type Input, random, round, clamp, distance, doors } from './model'
 import { expressCrowd } from './pressure'
 import { heroes } from '../content/catalog'
@@ -75,6 +76,7 @@ export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 
     if (train && y < 131 && x < 236) y += 33
     if (i !== 0 && (platform || train) && x > 303 && x < 354 && y < 128) y += 28
     if (x < 112 && y > 111 && y < 154) x += 55
+    if (r.zone === 'street1' && x > 165 && x < 271) x = x < 218 ? 165 : 271
     r.people.push({
       x,
       y,
@@ -108,6 +110,10 @@ function movePeople(r: Run) {
       }
     }
     if (r.zone === 'street1') walkerStreet(r, p)
+    if (r.zone === 'car' && r.comfort === 3 && Math.abs(p.x - 215) < 17 && p.y < 145) {
+      p.home.x = p.x < 215 ? 188 : 242
+      p.home.y = 151
+    }
     if (r.zone === 'gate' && p.id < 4) {
       // Головной пассажир проходит и освобождает очередь.
       const walk = Math.max(0, r.elapsed - p.id * 32)
@@ -122,7 +128,8 @@ function movePeople(r: Run) {
       }
       if (r.mode === 'tutorial' && p.id > 0 && r.player.x > 130) p.home.y = p.id === 1 ? 101 : 163
     }
-    const tx = p.home.x + Math.sin((r.elapsed + p.id * 90) / 55) * 2
+    const stopped = r.zone === 'street1' && waitingAtLight(r, p)
+    const tx = p.home.x + (stopped ? 0 : Math.sin((r.elapsed + p.id * 90) / 55) * 2)
     p.x += clamp((tx - p.x) * 0.09, -0.52, 0.52)
     p.y += clamp((p.home.y + p.offset - p.y) * 0.1, -0.9, 0.9)
     bounds(p)
@@ -166,7 +173,7 @@ function steer(r: Run, i: Input) {
   const z = r.zone
   let y = 0
   if (z === 'street1') y = p.x > 282 ? 123 : 135
-  else if (z === 'gate' && p.x < 273) y = 133
+  else if (z === 'gate' && p.x < 273) y = needsDesk(r) ? 117 : 133
   else if (z === 'street2' && p.x > 237) y = 115
   else if ((z === 'platform' || z === 'car') && p.x > 251 && p.x < 347) y = 107
   else if (z === 'office' && !r.extra.stairs) y = !r.extra.pass ? 133 : p.y > 147 ? 158 : 112
@@ -216,14 +223,14 @@ export function crowd(r: Run, i: Input) {
   bounds(p)
   pairs(r)
   pairs(r)
-  if (r.zone === 'street1') {
-    // После контактов толпа не выдавливает ожидающих на проезжую часть.
-    for (const a of r.people) {
-      if (!a.lane) continue
-      if (a.home.x <= 169) a.x = Math.min(171, a.x)
-      if (a.home.x >= 268) a.x = Math.max(266, a.x)
-      if (a.x > 176 && a.x < 264) a.y = clamp(a.y, 117, 154)
+  for (const a of r.people) {
+    if (r.zone === 'street1') sidewalk(r, a)
+    if (r.zone === 'car' && ((a.x > 166 && a.x < 258) || a.x < 82 || a.x > 368)) a.y = Math.max(a.y, 134)
+    if (['car', 'platform', 'mcd', 'mck', 'bus'].includes(r.zone) && r.mode !== 'tutorial') {
+      const door = r.zone === 'bus' ? 306 : r.zone === 'mcd' || r.zone === 'mck' ? 340 : 331
+      if (a.y < 123 && Math.abs(a.x - door) < 11) a.x = door + (a.x < door ? -11 : 11)
     }
+    if (r.zone === 'gate' && a.x > 108 && a.x < 162) a.y = Math.max(a.y, 137)
   }
   r.crush = n > 3 ? r.crush + 1 : n <= 2 ? Math.max(0, Math.min(48, r.crush) - 1) : r.crush
   const rate = r.comfort ? 6 : r.crush >= 30 ? -6 * (h === 'varya' ? 0.5 : h === 'kostya' ? 1.2 : 1) : 3
@@ -260,6 +267,7 @@ export function push(r: Run) {
     p.yielding = 54
     p.offset = p.y < 137 ? 15 : -15
     bounds(p)
+    if (r.zone === 'street1') sidewalk(r, p)
     cost = Math.max(cost, p.kind === 0 ? 20 : 12)
   }
   if (!cost) return false

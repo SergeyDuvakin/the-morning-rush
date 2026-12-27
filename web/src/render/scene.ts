@@ -1,24 +1,30 @@
-import { cars } from './traffic'
+import { needsDesk } from '../sim/goals'
+import { tracks } from './depth'
+import { seating } from './bench'
+import { outside } from './street'
 import { lineStop } from '../sim/timetable'
 import { railTrip, serviceMotion } from '../sim/city'
 import { station } from '../content/catalog'
 import { otherScene, roadside } from './city'
 import type { Brush } from './art'
-import { type Run, doorOpen, opening, doors } from '../sim/model'
-import { green, lightTime } from '../sim/goals'
+import { type Run, doorOpen, opening, boardingTicks, doors } from '../sim/model'
 const night = '#14172c',
   gold = '#ffcc4a',
   lamp = '#fff6ce'
 function tiles({ rect }: Brush, wall = true) {
   rect(0, 0, 448, 207, '#675e73')
   for (let row = 0; row < 8; row++) {
-    const y = 95 + 14 * row
+    const y = 95 + 10 * row + Math.floor(row * row * 0.83),
+      h = 11 + Math.ceil(row * 1.66)
     rect(0, y, 448, 1, '#494353')
-    for (let x = -18 * (row % 2); x < 448; x += 36) {
-      rect(x, y, 1, 14, '#50465e')
-      rect(x + 1, y + 1, 35, 1, '#776d83')
+    rect(0, y + 1, 448, 1, '#897f96')
+    for (let i = -9; i <= 9; i++) {
+      const dx = i + (row % 2) * 0.5
+      for (let k = 1; k < h; k += 2) rect(224 + dx * (28 + (y + k - 95) * 0.27), y + k, 1, 2, '#554c67')
     }
   }
+  rect(0, 95, 448, 9, '#17132b48')
+  for (let i = 0; i < 6; i++) rect(0, 177 + 5 * i, 448, 5, '#1c173322')
   if (!wall) return
   rect(0, 0, 448, 97, '#ae978f')
   for (let row = 0; row < 10; row++)
@@ -31,78 +37,7 @@ function tiles({ rect }: Brush, wall = true) {
   for (let x = 14; x < 448; x += 85) {
     rect(x, 29, 44, 7, night)
     rect(x + 2, 30, 40, 4, lamp)
-    rect(x + 1, 33, 42, 12, '#ffec8a30')
-  }
-}
-function outside(b: Brush, r: Run, time: number) {
-  const { rect, draw, sign } = b,
-    first = r.zone === 'street1'
-  rect(0, 0, 448, 207, '#ffbf90')
-  for (let i = 0; i < 20; i++) {
-    const y = 17 + ((i * 7) % 30)
-    rect(23 * i, y, 22, 82, '#a17f94')
-    for (let j = 0; j < 4; j++) rect(23 * i + 2 + j * 5, y + 5, 3, 7, '#f1b591')
-  }
-  for (let x = 0; x < 448; x += 115) {
-    const base = x % 2 ? '#725e76' : '#896376'
-    rect(x, 38, 109, 66, night)
-    rect(x + 2, 40, 105, 63, base)
-    rect(x, 40, 109, 3, '#fecb97')
-    for (let j = 0; j < 5; j++) {
-      const u = x + 6 + 20 * j
-      rect(u, 47, 15, 16, night)
-      rect(u + 1, 48, 13, 12, j % 3 === 0 ? '#f7cb81' : '#536080')
-      rect(u + 7, 48, 1, 12, night)
-      rect(u - 1, 62, 17, 2, '#d49982')
-    }
-    rect(x + 5, 72, 98, 28, '#393552')
-    rect(x + 7, 73, 94, 26, '#d99560')
-    for (let j = 1; j < 6; j++) rect(x + 6 + 16 * j, 73, 3, 27, '#40334b')
-    rect(x + 5, 67, 98, 9, '#a12349')
-    for (let j = 0; j < 7; j++) rect(x + 6 + j * 14, 67, 7, 9, '#f4cb9a')
-  }
-  rect(0, 103, 448, 104, '#ba9e8a')
-  for (let y = 107; y < 207; y += 12) {
-    rect(0, y, 448, 1, '#987f79')
-    for (let x = (y % 8) * 5; x < 448; x += 40) rect(x, y, 1, 12, '#a9887d')
-  }
-  rect(0, 104, 448, 7, '#502f4b66')
-  rect(0, 182, 448, 25, '#403c56')
-  rect(0, 179, 448, 3, night)
-  for (let i = 0; i < 448; i += 30) rect(i, 179, 15, 3, '#f0ceaa')
-  sign('ШАУРМА', 10, 66, 65, '#ad2e42')
-  sign('КОФЕ', first ? 118 : 122, 65, first ? 40 : 56, '#1b6355')
-  rect(317, 65, 60, 41, night)
-  rect(322, 67, 50, 37, '#383953')
-  for (let i = 0; i < 6; i++) rect(319 - i, 96 + i * 2, 56 + i * 2, 1, '#c7bac0')
-  sign(
-    first ? 'М  МЕТРО' : r.zone === 'bus' ? 'СТАНЦИЯ' : r.plan.includes('office') ? 'ВХОД В БЦ' : 'ОФИС  ↑',
-    314,
-    52,
-    66,
-    first ? '#b42350' : '#107758'
-  )
-  draw('pg', 'pigeon_peck_' + (Math.floor(time / 27) % 2), 129, 160)
-  draw('pg', 'pigeon_stand_1', 106, 156, true)
-  if (first) {
-    rect(184, 0, 69, 207, '#47435b')
-    for (let y = 0; y < 207; y += 21) rect(217, y, 2, 11, '#ebc696')
-    for (let x = 188; x < 250; x += 9) rect(x, 117, 6, 37, '#e7d8b8')
-    for (const x of [180, 251]) {
-      rect(x, 0, 4, 207, night)
-      rect(x + 1, 0, 2, 207, '#cdb291')
-    }
-    cars(b, r)
-    rect(169, 79, 3, 45, night)
-    rect(161, 60, 19, 37, night)
-    for (let i = 0; i < 2; i++) {
-      rect(165, 64 + i * 16, 11, 12, '#363853')
-      if (+green(r) === i) rect(166, 65 + i * 16, 9, 10, i ? '#6affac' : '#ff5166')
-    }
-    sign((green(r) ? 'ИДИ ' : 'СТОЙ ') + lightTime(r), 123, 80, 36, green(r) ? '#12614c' : '#a82d43')
-  } else {
-    if (r.zone !== 'bus') draw('tr', 'taxi', 231, 171)
-    draw('pr', 'puddle', 158, 127)
+    for (let j = 0; j < 20; j++) rect(x - j, 34 + j * 4, 44 + j * 2, 4, '#ffec8a19')
   }
 }
 function rail(b: Brush, r: Run, time: number) {
@@ -115,7 +50,7 @@ function rail(b: Brush, r: Run, time: number) {
   const train =
     r.elapsed < first
       ? serviceMotion(r.elapsed, first + 600, first, 480, 502, 800)
-      : serviceMotion(((r.elapsed - first) % 720) + 120, 720, 120, 480, 502, 800)
+      : serviceMotion(((r.elapsed - first) % 720) + 120, 720, 120, boardingTicks(r), 502, 800)
   if (car) {
     for (let x = -55; x < 448; x += 100)
       draw(
@@ -135,12 +70,15 @@ function rail(b: Brush, r: Run, time: number) {
       rect(x, 38, 2, 68, '#372e3e')
       rect(x + 1, 38, 2, 68, '#fae3bb')
     }
-    rect(157, 49, 3, 69, night)
-    rect(158, 49, 1, 69, gold)
-    rect(154, 116, 8, 2, night)
-    if (!open)
-      for (let x = 0; x < 448; x += 100) rect(x + 45 + (Math.floor(time / 4) % 24), 66, 2, 7, '#ffffff33')
+    seating(b, r)
+    if (!open && !railTrip(r)) {
+      for (let x = 0; x < 448; x += 100) {
+        const slide = (Math.floor(time / 2) + x) % 37
+        rect(x + 2 + slide, 66, 2, 7, '#ffffff33')
+      }
+    }
   } else {
+    tracks(b, false)
     for (let x = 282; x > -350; x -= 166) draw('tr', 'metro_ext', x + train.shift, 38)
     rect(0, 97, 448, 6, night)
     rect(0, 104, 448, 3, gold)
@@ -181,10 +119,14 @@ function rail(b: Brush, r: Run, time: number) {
   }
   const pulse = r.elapsed >= opening(r) - 180
   if (!car && Math.abs(train.shift) > 0.5) {
+    sign('№ 2', 311, 33, 40, night, gold)
     sign(train.shift < 0 ? 'ПОЕЗД ПРИБЫВАЕТ' : 'ПОЕЗД ОТПРАВЛЯЕТСЯ', 24, 44, 132)
     return
   }
-  rect(313, 46, 36, 53, open ? '#70ffd0' : pulse ? gold : '#505471')
+  rect(313, 46, 36, 53, '#646682')
+  rect(312, 46, 38, 3, open ? '#70ffd0' : pulse ? gold : '#a9adb9')
+  rect(315, 98, 32, 2, open ? '#70ffd0' : pulse ? gold : '#ceabba')
+  if (open) for (let i = 0; i < 14; i++) rect(316 - i * 0.5, 100 + i, 30 + i, 1, '#ffe49040')
   rect(316, 49, 30, 49, '#212238')
   if (open) {
     rect(317, 55, 28, 41, '#ffc980')
@@ -203,12 +145,13 @@ function rail(b: Brush, r: Run, time: number) {
     )
     rect(330, 50, 2, 46, night)
   }
-  sign(open ? (car ? 'ВЫХОД' : 'ВХОД') : '▼  2', 311, 33, 40, open ? '#106148' : '#1c2546', open ? lamp : gold)
+  sign(open ? (car ? 'ВЫХОД' : 'ВХОД') : '№ 2', 311, 33, 40, open ? '#106148' : '#1c2546', open ? lamp : gold)
 }
 function escalator({ rect, sign }: Brush, t: number) {
   rect(0, 0, 448, 207, '#23243d')
   for (let x = 0; x < 448; x += 45) {
     rect(x, 0, 4, 97, '#534960')
+    for (let j = 0; j < 12; j++) rect(x + 5 - j, 49 + j * 4, 31 + j * 2, 4, '#edc3a312')
     rect(x + 6, 44, 29, 4, lamp)
     rect(x + 6, 48, 29, 30, '#ffd77b17')
   }
@@ -218,8 +161,8 @@ function escalator({ rect, sign }: Brush, t: number) {
     if (y !== 174) {
       rect(0, y + 7, 448, 31, '#82788a')
       for (let x = -12 + (Math.floor(t / 3) % 12); x < 448; x += 12) {
-        rect(x, y + 7, 2, 31, '#353249')
-        rect(x + 2, y + 7, 1, 31, '#f7c16f')
+        for (let i = 0; i < 31; i += 2) rect(x + Math.round(i * 0.16), y + 7 + i, 2, 2, '#353249')
+        for (let i = 0; i < 31; i += 2) rect(x + 2 + Math.round(i * 0.16), y + 7 + i, 1, 2, '#c89b73')
       }
     }
   }
@@ -238,9 +181,28 @@ export function scene(b: Brush, r: Run, t: number) {
   tiles(b)
   if (r.zone !== 'gate' && r.zone !== 'exit') return otherScene(b, r, t)
   if (r.zone === 'gate') {
-    sign('КАССА', 74, 52, 56)
-    rect(75, 67, 53, 28, '#47344b')
-    rect(78, 69, 47, 24, '#85798c')
+    rect(98, 49, 77, 52, '#372940')
+    rect(101, 52, 71, 46, '#9b4859')
+    rect(105, 60, 63, 29, '#341f36')
+    rect(108, 63, 57, 23, '#f1a96e')
+    b.c.save()
+    b.c.beginPath()
+    b.c.rect(108, 63, 57, 23)
+    b.c.clip()
+    draw('ch', 'ctrlF_idle_0', 103, 55)
+    b.c.restore()
+    rect(106, 63, 59, 25, '#5376a344')
+    for (const x of [113, 157]) rect(x, 63, 2, 23, '#fffada91')
+    rect(102, 86, 69, 15, '#70364b')
+    rect(98, 86, 77, 5, night)
+    rect(98, 86, 77, 2, '#ffdc9b')
+    rect(107, 94, 58, 4, '#99515d')
+    rect(130, 87, 17, 3, '#e8c08f')
+    sign('КАССА', 103, 45, 67, '#a02c43')
+    if (r.extra.issuing) {
+      rect(107, 59, 59, 4, night)
+      rect(108, 60, 57 * (1 - (r.extra.issuing - r.elapsed) / 108), 2, gold)
+    }
     sign('ВХОД В МЕТРО  →', 212, 52, 112, '#116452')
     for (let y = 92; y < 190; y += 29) {
       rect(251, y, 18, 12, night)
@@ -249,6 +211,13 @@ export function scene(b: Brush, r: Run, t: number) {
       draw('pr', y === 121 ? 'turnstile_0' : 'turnstile_no', 252, y - 8)
     }
     if (!r.paid) rect(259, 133, 2, 15, '#a9274e')
+    if (!r.paid) {
+      const counter = needsDesk(r)
+      const x = counter ? 141 : 242,
+        y = counter ? 60 : 67
+      rect(x - 11, y, 22, 2, gold)
+      rect(x - 7, y + 2, 14, 1, gold)
+    }
   } else {
     sign('К ПОЕЗДАМ  ←', 74, 53, 90)
     sign('2  В ГОРОД  →', 279, 50, 98, '#116452')

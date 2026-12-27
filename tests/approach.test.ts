@@ -18,6 +18,7 @@ function reach(r: Run, button: string) {
 it('Удержание от старта до конца первого дня с отдельным нажатием каждой кнопки', () => {
   const r = createRun('ranked', 2612, 1, 1)
   for (const [zone, button] of [
+    ['gate', 'Взять жетон'],
     ['gate', 'Жетон'],
     ['platform', 'Войти'],
     ['car', 'Выйти'],
@@ -25,6 +26,7 @@ it('Удержание от старта до конца первого дня �
   ] as const) {
     for (let t = 0; t < 1000 && r.zone !== zone; t++) step(r, right)
     expect(r.zone).toBe(zone)
+    while (r.extra.issuing) step(r, right)
     reach(r, button)
     if (zone === 'car' || zone === 'platform') {
       const at = r.schedule!.service[r.index]!.doorAt
@@ -56,7 +58,7 @@ it('Толпа из 48 человек не сдвигает с кружка, о�
 it('Явный поворот стика снимает остановку, опора держится до смены направления', () => {
   const r = createRun('ranked', 23, 2, 1)
   arrive(r, 1)
-  reach(r, 'Жетон')
+  reach(r, 'Взять жетон')
   for (let j = 0; j < 20; j++) step(r, { x: -1, y: 0 })
   expect(r.player.x).toBeLessThan(gate.x - 10)
   arrive(r, 4)

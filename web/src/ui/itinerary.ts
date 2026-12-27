@@ -1,3 +1,4 @@
+import { needsDesk } from '../sim/goals'
 import { laneY } from '../sim/timetable'
 import { labels, lineName, routes, stages, station } from '../content/catalog'
 import type { Run } from '../sim/model'
@@ -38,11 +39,15 @@ export function resumeHint(r: Run) {
     case 'street1':
       return r.crossed ? 'Продолжай вправо к транспорту.' : 'Перейди дорогу на зелёный.'
     case 'gate':
-      return r.paid ? 'Проход уже оплачен.' : 'Оплати проход в центре.'
+      return r.paid
+        ? 'Проход уже оплачен.'
+        : needsDesk(r)
+          ? 'Сначала получи жетон в кассе.'
+          : 'Оплати проход в центре.'
     case 'escalator':
       return 'Сверху можно идти, снизу стоять.'
     case 'platform':
-      return 'Войди через жёлтую дверь.'
+      return 'Войди через дверь № 2.'
     case 'exit':
       return 'Иди направо к выходу.'
     case 'street2':

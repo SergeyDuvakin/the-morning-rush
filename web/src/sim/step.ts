@@ -1,9 +1,23 @@
 import { brace } from './approach'
 import { keepClear } from './traffic'
 import { nextBeat } from './timetable'
-import { type Input, type Run, byDoor, distance, doorOpen, opening, doors, clamp } from './model'
+import {
+  type Input,
+  type Run,
+  byDoor,
+  distance,
+  doorOpen,
+  opening,
+  boardingTicks,
+  doors,
+  clamp,
+  desk,
+  pole,
+  seat,
+  corner
+} from './model'
 import { ask, crowd, push } from './crowd'
-import { goal, green, context, fare } from './goals'
+import { goal, green, context, fare, needsDesk } from './goals'
 import { hazard } from './pressure'
 import { cityStep } from './city'
 import { arrive } from './plan'
@@ -22,7 +36,7 @@ function penalty(r: Run, seconds: number) {
 function pay(r: Run) {
   switch (fare(r)) {
     case 'Жетон':
-      r.spent.tokens++
+      if (r.initial.tokens > 0) r.spent.tokens++
       break
     case 'Проездной':
       r.spent.rides++
@@ -143,7 +157,23 @@ export function step(r: Run, input: Input): Event[] {
     next = p.x >= 355 && p.y <= 143
   }
   if (zone === 'gate') {
-    if (!r.paid && action && action === fare(r)) {
+    if (needsDesk(r)) {
+      if (!r.extra.issuing && (action === 'Купить · 5' || action === 'Взять жетон')) {
+        r.extra.issuing = t + 108
+        emit('ticket')
+      }
+      if (r.extra.issuing) {
+        Object.assign(p, desk, { vx: 0, vy: 0 })
+        if (t + 1 >= r.extra.issuing) {
+          if (!r.initial.tokens) r.spent.coins += 5
+          r.extra.issued = true
+          r.extra.issuing = 0
+          r.focus = null
+          note(r, 'Жетон на руках · к турникету →', 76)
+          emit('ticket')
+        }
+      }
+    } else if (!r.paid && action && action === fare(r)) {
       pay(r)
       emit('ticket')
     }
@@ -162,7 +192,8 @@ export function step(r: Run, input: Input): Event[] {
     if (r.selectedDoor || (atDoorBefore && (action === 'Войти' || action === 'Выйти'))) {
       r.nearDoor = true
       if (action === 'Войти' || action === 'Выйти') {
-        const nextOpening = zone === 'platform' && t >= opening(r) + 480 ? opening(r) + 720 : opening(r)
+        const nextOpening =
+          zone === 'platform' && t >= opening(r) + boardingTicks(r) ? opening(r) + 720 : opening(r)
         if (t >= nextOpening - 6) r.buffer = nextOpening + 1
         else note(r, 'Дождись открытия', 42)
       }
@@ -175,6 +206,8 @@ export function step(r: Run, input: Input): Event[] {
   if (zone === 'car' && r.mode !== 'quick') {
     if (action === 'Проснуться') {
       r.asleep = false
+      p.y = 135
+      r.focus = null
       r.comfort = 0
       note(r, 'Чуть не проспал!', 45)
     }
@@ -183,6 +216,8 @@ export function step(r: Run, input: Input): Event[] {
       if (rank !== r.comfort) {
         r.hold = 0
         r.comfort = rank
+        Object.assign(p, rank === 3 ? seat : rank === 2 ? corner : pole)
+        p.dir = 1
         brace(r, input)
         p.vx = p.vy = 0
       }
@@ -191,11 +226,13 @@ export function step(r: Run, input: Input): Event[] {
       r.tally.bestComfort = Math.max(r.tally.bestComfort, r.comfort)
       if (r.comfort === 1) r.tally.gripped = true
       emit('hold')
-      note(r, 'Есть опора!', 52)
+      note(r, r.comfort === 3 ? 'Можно уступить · бонус останется' : 'Есть опора!', 52)
       if (r.mode === 'tutorial') next = true
     }
     if (action === 'Уступить' && !r.seatGiven) {
       r.seatGiven = true
+      p.y = 135
+      r.focus = null
       r.comfort = 0
       r.hold = 0
       r.tally.courtesy++

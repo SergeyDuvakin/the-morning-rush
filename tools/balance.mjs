@@ -11,15 +11,16 @@ const { createRun } = await load('sim/plan')
 const { step } = await load('sim/step')
 const { command } = await load('sim/bot')
 const { heroIds, routeIds, supported, routes } = await load('content/catalog')
+const { paceResult } = await load('sim/pace')
 const { outcome } = await load('domain/result')
 await server.close()
 const csv = [
-  'route,hero,level,seed,status,ticks,left,stars,push,help,zone,task,penalty,coins,comfort,stall,legs'
+  'route,hero,level,seed,status,ticks,left,stars,push,help,zone,task,penalty,coins,comfort,stall,legs,scandals,debt,tokens,rides,pace'
 ]
 const start = Number(process.argv[2] ?? 0),
   count = Number(process.argv[3] ?? 100)
 let failed = 0
-const folder = 'reports/series-' + start
+const folder = 'reports/series-' + start + (process.argv.includes('--no-assist') ? '-solo' : '')
 fs.mkdirSync(folder, { recursive: true })
 for (const route of routeIds.filter(supported))
   for (const hero of heroIds)
@@ -36,6 +37,7 @@ for (const route of routeIds.filter(supported))
         while (r.status === 'active' && r.tick <= r.total) {
           if (r.tick % interval === 0) i = command(r, level)
           else i = { x: i.x, y: i.y }
+          if (process.argv.includes('--no-assist')) delete i.assist
           const zone = r.zone
           const elapsed = r.elapsed
           step(r, i)
@@ -61,7 +63,12 @@ for (const route of routeIds.filter(supported))
             r.spent.coins,
             r.tally.bestComfort,
             stall,
-            legs.join('|')
+            legs.join('|'),
+            r.tally.scandals,
+            r.spent.debt,
+            r.spent.tokens,
+            r.spent.rides,
+            paceResult(r)?.met ?? false
           ].join(',')
         )
         if (r.status === 'office') times.push(r.tick / 60)

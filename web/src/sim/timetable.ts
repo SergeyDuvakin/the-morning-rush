@@ -64,7 +64,7 @@ const base: Record<Zone, [number, number, number]> = {
   garden: [3, 6, 0]
 }
 const events = ['market', 'couriers', 'roadwork', 'pigeons'] as const
-export function planDay(route: RouteId, day: number, seed: number): Timetable {
+export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 = 3): Timetable {
   const n = routeNumber(route),
     path = journeys[route],
     budget = routes[route]
@@ -97,7 +97,7 @@ export function planDay(route: RouteId, day: number, seed: number): Timetable {
     }
     let heavy = event === 'none' ? 0 : 1
     const service = path.map((zone, index) => {
-      const [minimum, reference, delay] = base[zone]
+      const [minimum, reference, delay] = version === 3 && zone === 'gate' ? ([5, 7, 0] as const) : base[zone]
       const rail = zone === 'car'
       const rush = !fallback && heavy < 3 && n > 1 && rail && choice(3) !== 0
       if (rush) heavy++

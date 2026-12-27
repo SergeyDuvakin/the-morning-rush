@@ -74,7 +74,7 @@ export function createRun(
     hero,
     route,
     plan,
-    planVersion: schedule ? 2 : 1,
+    planVersion: schedule ? 3 : 1,
     schedule,
     total,
     left: total,
@@ -150,6 +150,7 @@ export function restart(run: Run, attempt: number, practice = false) {
   r.schedule = run.schedule ? structuredClone(run.schedule) : undefined
   r.total = r.left = run.total
   r.planVersion = run.planVersion
+  r.extra.counter = run.extra.counter
   r.task = run.task
   r.imperfect = run.imperfect
   return r
