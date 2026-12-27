@@ -177,15 +177,41 @@ async function saves(browser, engine) {
     await by(a, 'reload').waitFor()
     assert.match(await a.locator('body').innerText(), /другой вкладке/)
     assert.equal(await a.evaluate(() => localStorage.getItem('davka_v1')), raw)
+    // После проверки конфликта WebKit может оставить первую вкладку на переднем плане.
+    await a.close()
+    await b.bringToFront()
+    await b.waitForFunction(() => !document.hidden)
     await tap(b, 'start')
     await tap(b, 'go')
-    await b.keyboard.down('ArrowRight')
-    await b.waitForTimeout(800)
-    await b.keyboard.up('ArrowRight')
-    await tap(b, 'pause')
+    // Ждём реальный шаг часов. При разрыве кадра > 250 мс игра сама уходит на паузу.
+    const active = by(b, 'pause'),
+      resume = by(b, 'resume')
+    let advanced = false
+    for (let i = 0; i < 3 && !advanced; i++) {
+      await active.or(resume).waitFor()
+      if (await resume.isVisible()) await tap(b, 'resume')
+      await active.waitFor()
+      await b.keyboard.down('ArrowRight')
+      try {
+        await b.waitForFunction(() => {
+          const text = document.querySelector('.clock b')?.textContent
+          return (text && text !== '1:05') || !!document.querySelector('[data-id=resume]')
+        })
+      } finally {
+        await b.keyboard.up('ArrowRight')
+      }
+      advanced = await b
+        .locator('.clock b')
+        .evaluateAll((nodes) => !!nodes[0]?.textContent && nodes[0].textContent !== '1:05')
+    }
+    assert(advanced, engine + ' did not progress after migration')
+    if (await active.isVisible()) await tap(b, 'pause')
+    await resume.waitFor()
     await tap(b, 'leave')
     await b.reload()
     await tap(b, 'start')
+    await by(b, 'go').waitFor()
+    assert.doesNotMatch(await b.locator('.ticket-head').innerText(), /1:05/)
     await tap(b, 'go')
     await by(b, 'pause').waitFor()
     assert.equal(await b.evaluate(() => localStorage.getItem('davka_v1')), raw)
