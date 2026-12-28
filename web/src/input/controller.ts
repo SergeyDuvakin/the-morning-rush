@@ -10,21 +10,51 @@ export class Controller {
   private x = 0
   private y = 0
   private buttons = new Map<number, { target: HTMLElement; action: string }>()
+  private repeatUntil = 0
   private command = ''
   private push = false
-  private assist = false
   constructor(
     private root: HTMLElement,
     private active: () => boolean,
     private action: () => string,
     private back: () => void
   ) {
+    // WebKit может распознать быстрые касания кнопки как жест масштабирования.
+    const preventZoom = (e: Event) => {
+      if (this.active() && e.cancelable && e.target instanceof Element && e.target.closest('.play'))
+        e.preventDefault()
+    }
+    root.addEventListener('dblclick', preventZoom)
+    root.addEventListener('gesturestart', preventZoom, { passive: false })
+    root.addEventListener(
+      'touchend',
+      (e) => {
+        if (e.target instanceof Element && e.target.closest('[data-control],canvas')) preventZoom(e)
+      },
+      { passive: false }
+    )
     root.addEventListener('pointerdown', (e) => {
       if (!this.active() || !(e.target instanceof Element)) return
-      const target = e.target.closest<HTMLElement>('[data-control]')
+      let target = e.target.closest<HTMLElement>('[data-control]')
+      // Поле старта жеста независимо от размера видимого диска и системной ориентации.
+      if (!target && !e.target.closest('button,a,input,select,[role=button]')) {
+        const play = e.target.closest('.play')
+        const stick = play?.querySelector<HTMLElement>('[data-control=stick]')
+        if (!play || !stick) return
+        const rect = play.getBoundingClientRect()
+        const rotated = this.root.classList.contains('rotated')
+        const x = rotated ? (e.clientY - rect.top) / rect.height : (e.clientX - rect.left) / rect.width
+        const y = rotated ? (rect.right - e.clientX) / rect.width : (e.clientY - rect.top) / rect.height
+        if (y < 0.44 || (stick.closest('.left') ? 1 - x : x) > 0.4) return
+        target = stick
+      }
       if (!target || e.button !== 0) return
       e.preventDefault()
       const id = target.dataset.control
+      if (id === 'use' && performance.now() < this.repeatUntil) {
+        this.repeatUntil = performance.now() + 245
+        return
+      }
       if (id === 'stick' && this.stick < 0) {
         this.stick = e.pointerId
         this.pad = target
@@ -56,7 +86,6 @@ export class Controller {
           e.clientY < r.bottom + 4
         ) {
           if (entry.action === 'push') this.push = true
-          else if (entry.action === 'assist') this.assist = true
           else if (entry.action === this.action()) this.command = entry.action
         }
       }
@@ -97,7 +126,6 @@ export class Controller {
       const id = e.target.dataset.control
       if (id === 'use') this.command = this.action()
       if (id === 'push') this.push = true
-      if (id === 'assist') this.assist = true
     })
   }
   private move(e: PointerEvent, target: HTMLElement) {
@@ -128,10 +156,12 @@ export class Controller {
     this.clearActions()
   }
   // Непрерывное движение проходит границу улица → станция. Действие всегда принадлежит своему экрану.
-  clearActions() {
+  clearActions(boarding = false) {
+    // Серия быстрых касаний «Войти» не должна превратиться в «Держаться» в следующем вагоне.
+    this.repeatUntil = boarding ? performance.now() + 330 : 0
     this.buttons.clear()
     this.command = ''
-    this.push = this.assist = false
+    this.push = false
   }
   read(): Input {
     const on = (key: string, letter: string) => Number(this.held.has(key) || this.held.has(letter))
@@ -141,9 +171,8 @@ export class Controller {
     }
     if (this.command) i.action = this.command
     if (this.push) i.push = true
-    if (this.assist) i.assist = true
     this.command = ''
-    this.push = this.assist = false
+    this.push = false
     return i
   }
 }

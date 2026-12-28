@@ -47,7 +47,7 @@ export function expressCrowd(r: Run) {
     if (a.id === 2 || a.id === 3) {
       if (elapsed > 370 && elapsed < 655 && r.comfort !== 3) {
         a.home.x = 215 + (a.id === 2 ? -13 : 13)
-        a.home.y = 123
+        a.home.y = 135
       } else if (elapsed >= 655) {
         a.home.x = a.id === 2 ? 128 : 257
         a.home.y = 154
@@ -78,7 +78,7 @@ export function hazard(r: Run) {
   )
     return false
   r.nerves = Math.max(0, r.nerves - 8)
-  r.player.x = clamp(r.player.x - 10, 54, 393)
+  r.player.x = clamp(r.player.x - 10, 54 - extension(r), 393)
   r.extra.daze = r.tick + 64
   return true
 }

@@ -26,7 +26,9 @@ export function seating(b: Brush, r: Run, active = false) {
     : leaving || (active && r.comfort === 3)
       ? 'vacant'
       : r.seatGiven && active
-        ? 'baba'
+        ? r.extra.offer?.accepted != null && r.tick - r.extra.offer.accepted < 26
+          ? 'vacant'
+          : 'baba'
         : 'seed'
   let layer = benchLayers.get(center)
   if (!layer) {
@@ -83,9 +85,38 @@ function seats(b: Brush, middle: string) {
   rect(pole.x + 7, 116, 8, 2, ink)
 }
 
-export function grip({ rect }: Brush, x: number, y: number) {
+export function grip({ rect }: Brush, x: number, y: number, hero: Run['hero']) {
+  y += hero === 'tima' ? 6 : hero === 'kostya' || hero === 'baba' ? 3 : 1
   rect(x + 5, y - 24, 9, 6, ink)
   rect(x + 6, y - 23, 7, 3, '#f9b388')
+  rect(
+    x + 5,
+    y - 23,
+    4,
+    4,
+    {
+      serega: '#714590',
+      baba: '#c9517c',
+      gena: '#d93038',
+      tima: '#4986bd',
+      kostya: '#58637d',
+      rustam: '#bf3764',
+      lena: '#eee3d7',
+      varya: '#f0b635'
+    }[hero]
+  )
   rect(x + 10, y - 25, 5, 4, ink)
   rect(x + 11, y - 24, 3, 3, '#ffe0a2')
+}
+export function seatedFeet({ rect }: Brush, x: number, y: number, hero: Run['hero']) {
+  const tint =
+    hero === 'lena' ? '#9a4240' : hero === 'gena' ? '#39458a' : hero === 'baba' ? '#593654' : '#353559'
+  const knee = hero === 'tima' ? y - 7 : y - 10
+  for (const u of [x - 4, x + 3]) {
+    rect(u, knee, 6, 9, ink)
+    rect(u + 1, knee + 1, 4, 5, tint)
+    rect(u + 1, knee + 1, 4, 1, '#bfc4db66')
+    rect(u, knee + 7, 7, 3, ink)
+    rect(u + 1, knee + 9, 6, 1, hero === 'lena' ? '#ea6b48' : '#e2d6c6')
+  }
 }

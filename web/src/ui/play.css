@@ -66,8 +66,7 @@ canvas {
 }
 .stick,
 .ctrl,
-.skip,
-.assist {
+.skip {
   position: absolute;
   bottom: var(--pad);
 }
@@ -92,13 +91,6 @@ canvas {
     #10213abc;
   border: 2px solid #fff9;
   box-shadow: inset 0 0 0 6px #131c3052;
-}
-.stick::before {
-  content: '';
-  position: absolute;
-  inset: -42%;
-  border-radius: 50%;
-  touch-action: none;
 }
 .stick:after {
   content: '';
@@ -147,18 +139,17 @@ canvas {
   right: auto;
   justify-items: start;
 }
-.skip,
-.assist {
+.skip {
   left: 50%;
   translate: -50% 0;
 }
-.skip:active,
-.assist:active {
+.skip:active {
   translate: -50% 2px;
 }
-.assist {
-  bottom: calc(var(--pad) + 49px);
-  background: #10664a;
+.play,
+.play * {
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 .compact .stick {
   width: 80px;

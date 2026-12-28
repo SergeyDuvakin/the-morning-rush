@@ -28,6 +28,13 @@ export const extras = () => ({
   hint: 0,
   crossingHold: 0,
   floorsEnergy: 100,
+  stride: 0,
+  walking: 0,
+  helped: false,
+  escort: false,
+  speaker: null,
+  offer: null,
+  view: null,
   found: 0,
   bird: 0,
   flock: 0,
@@ -59,6 +66,19 @@ const extraSchema = z.object({
   hint: nat,
   crossingHold: nat.default(0),
   floorsEnergy: nat.lte(100).default(100),
+  stride: z.number().min(0).max(20).default(0),
+  walking: nat.lte(6).default(0),
+  helped: z.boolean().default(false),
+  escort: z.boolean().default(false),
+  speaker: z
+    .object({ id: nat, until: nat, line: nat.lte(7) })
+    .nullable()
+    .default(null),
+  offer: z
+    .object({ origin: z.union([z.literal(-448), z.literal(0)]), since: nat, accepted: nat.nullable() })
+    .nullable()
+    .default(null),
+  view: z.number().min(-448).max(0).nullable().default(null),
   found: nat.lte(2).default(0),
   bird: nat.default(0),
   flock: nat.default(0),
@@ -76,6 +96,9 @@ const passenger = point.extend({
   mass: z.number().min(0.5).max(3),
   yielding: nat,
   told: nat,
+  impulse: velocity.optional(),
+  stride: z.number().min(0).max(16).optional(),
+  gait: nat.lte(12).optional(),
   offset: velocity
 })
 export type Passenger = z.infer<typeof passenger>
@@ -91,7 +114,7 @@ export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed
 export const runSchema = z
   .object({
     extra: extraSchema.default(extras),
-    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     schedule: timetableSchema.optional(),
     route: z.enum(routeIds),
     hero: z.enum(heroIds),
@@ -162,9 +185,9 @@ export const runSchema = z
     (r) =>
       r.plan[r.index] === r.zone &&
       r.left <= r.total &&
-      (r.player.x >= 0 || (r.planVersion === 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
+      (r.player.x >= 0 || (r.planVersion >= 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
       (!r.extra.busStart ||
-        (r.planVersion === 4 &&
+        (r.planVersion >= 4 &&
           r.zone === 'bus' &&
           r.extra.busStart <= r.elapsed &&
           r.elapsed - r.extra.busStart <= 480)) &&
@@ -196,7 +219,7 @@ export const runSchema = z
   )
 export type Run = z.infer<typeof runSchema>
 export type Mode = Run['mode']
-export type Input = { x: number; y: number; action?: string; push?: boolean; assist?: boolean }
+export type Input = { x: number; y: number; action?: string; push?: boolean }
 export const idle: Input = { x: 0, y: 0 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export const clamp = (n: number, l: number, h: number) => Math.max(l, Math.min(n, h))

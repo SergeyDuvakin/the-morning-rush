@@ -1,3 +1,4 @@
+import { journeys } from '../content/catalog'
 import type { RouteId } from '../content/catalog'
 import type { Timetable } from './timetable'
 import type { Run } from './model'
@@ -23,8 +24,11 @@ const activeSeconds: Record<RouteId, number> = {
   R07: 57,
   R08: 87
 }
-export function paceLimit(id: RouteId, schedule: Timetable, version = 4) {
+export function paceLimit(id: RouteId, schedule: Timetable, version = 5) {
   return (
+    (version >= 5
+      ? journeys[id].reduce((s, z) => s + (z === 'exit' || z === 'escalator' ? 3 : z === 'platform' ? 2 : 0), 0)
+      : 0) +
     (version >= 4 ? activeSeconds : previous)[id] +
     schedule.service.reduce((s, stage) => s + (stage.stops.length ? stage.doorAt / 60 : 0), 0)
   )

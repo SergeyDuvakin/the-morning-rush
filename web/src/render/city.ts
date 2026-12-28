@@ -5,7 +5,7 @@ import { asForecast, laneY } from '../sim/timetable'
 import { frame, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { riskZone } from '../sim/pressure'
-import { hasFind, findSpot, busMotion, liftHere, railMotion } from '../sim/city'
+import { busMotion, liftHere, railMotion } from '../sim/city'
 const navy = '#1b243d',
   mint = '#71ffbd',
   gold = '#ffd25d',
@@ -36,7 +36,8 @@ export function roadside(b: Brush, r: Run, time: number) {
   }
   if (r.route === 'R01') return
   if (r.zone === 'street1') {
-    draw('pr', asForecast(r) === 'Гололёд' ? 'ice' : 'puddle', 276, 132)
+    if (['Дождь', 'Гололёд'].includes(asForecast(r)))
+      draw('pr', asForecast(r) === 'Гололёд' ? 'ice' : 'puddle', 276, 132)
     const event = r.schedule?.event
     if (event === 'roadwork') {
       draw('pr', 'cone', 298, 132)
@@ -59,19 +60,6 @@ export function roadside(b: Brush, r: Run, time: number) {
               ? 'takeoff_' + Math.min(2, Math.floor(a / 4))
               : 'peck_' + (Math.floor(time / 23 + i) % 2)
         draw('pg', 'pigeon_' + pose, 277 + i * 12 + a * 1.6, 126 + (i % 2) * 10 - a * 1.45)
-      }
-    }
-    if (hasFind(r)) {
-      const x = findSpot.x,
-        y = streetY(findSpot.y)
-      rect(x - 8, y + 4, 17, 3, '#201e4280')
-      rect(x - 6, y - 6, 13, 12, navy)
-      rect(x - 5, y - 5, 11, 10, '#e89b35')
-      rect(x - 4, y - 5, 9, 8, gold)
-      rect(x - 1, y - 4, 2, 6, '#a04a23')
-      if (time % 90 < 34) {
-        rect(x + 5, y - 12, 1, 7, '#fff')
-        rect(x + 2, y - 9, 7, 1, '#fff')
       }
     }
   } else {

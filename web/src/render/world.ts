@@ -1,14 +1,15 @@
+import { encounter } from '../sim/encounters'
+import { particles } from './neighbourhood'
 import { camera, incline, outdoors, onBus, sway, exchanging, doorway } from '../sim/space'
 import { carOrigin } from '../sim/model'
-import { slopeX, slopeY } from './transit'
+import { visitor, speech } from './speech'
 import { rainfall } from './street'
 import { asForecast } from '../sim/timetable'
-import { waitingAtLight } from '../sim/traffic'
 import { riskZone } from '../sim/pressure'
 import { busHere, trainHere } from '../sim/city'
 import { streetY } from './street'
 import { shoppingBag } from './city'
-import { grip } from './bench'
+import { grip, seatedFeet } from './bench'
 import type { Run } from '../sim/model'
 import { doorOpen, seat } from '../sim/model'
 import { goal, ready, context, highlight } from '../sim/goals'
@@ -49,22 +50,25 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     t = calm ? 0 : r.tick,
     p = r.player
   c.save()
-  const shake = !calm && r.cool > 21 ? (r.cool % 2) * 2 - 1 : 0
   const view = camera(r),
     slope = incline(r)
   const drift = calm ? 0 : Math.round(sway(r) * 1.7)
-  c.translate(shake - view + drift, 0)
+  c.translate(-view + drift, 0)
   scene(b, r, t)
+  if (slope) {
+    c.restore()
+    return
+  }
   const target = goal(r),
     bob = calm ? 0 : Math.round(Math.sin(t / 11) * 2)
   const rail = r.zone === 'car' || r.zone === 'platform'
   const mark = rail && target.x === 331 + carOrigin(r)
   const signal = highlight(r, context(r))
   const street = outdoors(r)
-  const px = slope ? slopeX(p.x, p.y) : p.x
-  const tx = slope ? slopeX(target.x, target.y) : target.x
+  const px = p.x
+  const tx = target.x
   const targetX = Math.max(view + 18, Math.min(view + 429, tx))
-  const project = (y: number) => (street ? streetY(y) : slope ? slopeY(y) : Math.round(y))
+  const project = (y: number) => (street ? streetY(y) : Math.round(y))
   const py = project(p.y)
   const ty = project(target.y)
   const available = signal === 'ready'
@@ -86,25 +90,20 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     glow(b, targetX, ty, 14, shade)
     if (signal === 'away' && r.zone !== 'gate') marker(b, targetX, ty - 32 - bob, '#fff393')
   }
-  if (r.zone === 'car' && ready(r) && r.mode !== 'quick' && r.comfort !== 3)
+  if (r.zone === 'car' && !r.comfort && ready(r) && r.mode !== 'quick')
     marker(b, seat.x + carOrigin(r), 62 + bob, '#78ffb5')
   const bike = riskZone(r)
   const actors = r.people.filter((a) => a.x > view - 22 && a.x < view + 470)
-  actors.sort((a, b) => a.y - b.y || a.id - b.id)
+  actors.sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.id - b.id)
   for (let k = 0; k <= actors.length + 1; k++) {
     const a = actors[k]
     const rider = k === actors.length
     if (rider && (!bike || bike.warning)) continue
     const id = a ? a.id : rider ? 99 : 100
-    const x = a ? (slope ? slopeX(a.x, a.y) : a.x) : rider ? bike!.x : px
+    const x = a ? a.x : rider ? bike!.x : px
     const y = a ? project(a.y) : rider ? streetY(bike!.y) : py
     const boarding = a && exchanging(r, a) && a.y < 116
     if (boarding && a.y <= 85) continue
-    const landing = slope && a && (a.y < 100 || a.y > 173)
-    if (landing) {
-      c.save()
-      c.globalAlpha = Math.max(0, Math.min(1, (a.y - 85) / 15, (188 - a.y) / 15))
-    }
     if (boarding) {
       c.save()
       c.beginPath()
@@ -126,43 +125,38 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
       continue
     }
     if (a) {
-      const walking =
-        !!(
-          exchanging(r, a) ||
-          (slope && a.x < 224) ||
-          (a.lane && !(r.zone === 'escalator' && a.y >= 130)) ||
-          a.yielding ||
-          a.told
-        ) && !(r.zone === 'street1' && waitingAtLight(r, a))
+      const walking = (a.gait ?? 0) >= 3
       const name =
         kinds[a.kind] +
         '_' +
         (a.told
           ? 'surprised'
           : walking
-            ? 'walk_' + (Math.floor((t + a.id * 5) / 8) % 4)
+            ? 'walk_' + Math.floor((a.stride ?? 0) / 4)
             : 'idle_' + (Math.floor((t + a.id * 7) / 37) % 3))
       draw('ch', name, x - 16, y - 44, a.lane < 0 || (!a.lane && a.id % 2 === 0))
-      if (boarding || landing) c.restore()
+      if (boarding) c.restore()
       if (a.told || a.yielding > 45) marker(b, x, y - 46, '#68f3bc')
     } else {
       if (!r.comfort && signal === 'away') glow(b, x, y, 9, '#fff6db')
-      const moving = Math.hypot(p.vx, p.vy) > 3
-      const pose = r.asleep
-        ? 'sleepy'
-        : r.comfort === 3
-          ? 'sit_0'
-          : r.cool > 15
-            ? 'push_' + (r.cool > 21 ? 0 : 1)
-            : r.crush >= 30
-              ? 'squeeze_' + (Math.floor(t / 8) % 2)
-              : moving
-                ? 'run_' + (Math.floor(t / 5) % 4)
-                : 'idle_' + (Math.floor(t / 28) % 3)
+      const moving = r.extra.walking > 0 && !r.comfort
+      const pose =
+        r.asleep && r.comfort !== 3
+          ? 'sleepy'
+          : r.comfort === 3
+            ? 'sit_0'
+            : r.cool > 15
+              ? 'push_' + (r.cool > 21 ? 0 : 1)
+              : r.crush >= 30 && !moving
+                ? 'squeeze_' + (Math.floor(t / 8) % 2)
+                : moving
+                  ? (Math.hypot(p.vx, p.vy) > 57 ? 'run_' : 'walk_') + Math.floor(r.extra.stride / 5)
+                  : 'idle_' + (Math.floor(t / 28) % 3)
       const base = r.comfort === 3 ? y - 6 : y
       draw('heroes', spriteName(r.hero) + '_' + pose, x - 16, base - 44, p.dir < 0)
-      gear(b, equipped, x, base, p.dir)
-      if (r.comfort === 1) grip(b, x, y)
+      if (r.comfort === 3) seatedFeet(b, x, base, r.hero)
+      gear(b, equipped, x, base + (r.comfort === 3 ? 5 : 0) + (r.hero === 'tima' ? 4 : 0), p.dir)
+      if (r.comfort === 1) grip(b, x, y, r.hero)
       if (r.zone === 'shop' && r.extra.taken) shoppingBag(b, x + 10 * p.dir, y - 4)
       if (r.zone === 'garden' && r.extra.taken) draw('pr', 'seedlings_0', x + 9 * p.dir - 5, y - 21, false, 1.7)
     }
@@ -171,6 +165,23 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   if (r.zone === 'platform' && r.mode === 'tutorial' && !r.started)
     for (let k = 0; k < 8; k++)
       rect(113 + k * 20, 132 - k * 2, 5, 3, k === Math.floor(t / 7) % 8 ? '#fff' : '#ffe276')
+  visitor(b, r)
+  const voice = r.extra.speaker
+  if (voice) {
+    const who = actors.find((a) => a.id === voice.id)
+    if (who) speech(b, r, who.x, project(who.y) - 46, voice.line)
+  }
+  const story = encounter(r)
+  if (story && !voice && !r.extra.escort && !r.extra.offer && !r.comfort && !r.selectedDoor) {
+    const { actor, request, kind } = story
+    const age = r.elapsed % 720
+    if (
+      (kind === 1 && age > 564) ||
+      (age >= 160 && age <= 330) ||
+      Math.hypot(p.x - actor.x, p.y - actor.y) < 30
+    )
+      speech(b, r, actor.x, actor.y - 47, kind === 1 && age > 564 ? 'МОЯ СТАНЦИЯ!' : request.ask)
+  }
   if (r.anger > 10 || r.nerves < 50) {
     rect(px - 14, py + 6, 28, 5, '#182034')
     rect(px - 13, py + 7, (26 * (r.nerves < 50 ? r.nerves : r.anger)) / 100, 3, '#ff5362')
@@ -178,6 +189,7 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   if (!calm && r.cool > 20)
     for (let j = 0; j < 4; j++) rect(px + p.dir * (26 - r.cool + 14 + j), py - 30 + j * 5, 3, 3, '#ffff94')
   c.restore()
+  if (street) particles(b, r, t)
   if (street && asForecast(r) === 'Дождь') rainfall(b, t)
 }
 export function renderer(canvas: HTMLCanvasElement) {

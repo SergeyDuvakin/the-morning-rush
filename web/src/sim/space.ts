@@ -2,14 +2,24 @@ import { clamp, doors, type Run, type Passenger, type Point } from './model'
 
 // Вся геометрия в координатах мира. Камера никогда не меняет столкновения или запись повтора.
 export function extension(r: Run) {
-  if (r.planVersion !== 4) return 0
+  if (r.planVersion < 4) return 0
   if (r.zone === 'street1') return r.route === 'R01' ? 336 : 448
   if (r.zone === 'street2') return r.route === 'R01' ? 216 : 312
   return r.zone === 'car' ? 448 : 0
 }
 export function camera(r: Run) {
   const size = extension(r)
-  return size ? Math.round(clamp(r.player.x - (r.zone === 'car' ? 188 : 150), -size, 0)) : 0
+  return size ? Math.round(clamp(r.extra.view ?? r.player.x - (r.zone === 'car' ? 188 : 150), -size, 0)) : 0
+}
+// Плавное слежение в тиках симуляции. Внутри окна камера остаётся совершенно неподвижной.
+export function follow(r: Run) {
+  const size = extension(r)
+  if (!size) return
+  const x = r.extra.view ?? camera(r)
+  const anchor = r.zone === 'car' ? 188 : 150
+  const d = r.player.x - anchor - x
+  const error = d - clamp(d, -42, 42)
+  r.extra.view = clamp(x + clamp(error * 0.15, -2.5, 2.5), -size, 0)
 }
 export const outdoors = (r: Run) =>
   r.zone === 'street1' || r.zone === 'street2' || (r.zone === 'bus' && !r.extra.busStart)
@@ -44,7 +54,7 @@ export function inStation(r: Run) {
 // Для каждой двери один слот толпы освобождается, затем его занимает другой пассажир.
 export function doorway(r: Run, a: Passenger) {
   if (r.zone !== 'car' || !r.schedule) return 0
-  const side = a.id === 5 || a.id === 6 ? 0 : r.planVersion === 4 && (a.id === 7 || a.id === 8) ? -448 : null
+  const side = a.id === 5 || a.id === 6 ? 0 : r.planVersion >= 4 && (a.id === 7 || a.id === 8) ? -448 : null
   if (side === null || r.elapsed - (r.elapsed % 720) + 720 >= doors(r)) return 0
   return side + (a.id % 2 ? 131 : 331)
 }

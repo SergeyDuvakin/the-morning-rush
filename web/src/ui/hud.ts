@@ -10,7 +10,7 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     '<section class="play"><canvas width="448" height="207" aria-label="Игровое поле"></canvas><div class="hud"><div class="clock"><small></small><b></b><span></span></div><b class="task"></b>' +
     btn('pause', 'Ⅱ', 'pause', 'aria-label="Пауза"') +
     '</div>' +
-    '<div class="stick" data-control="stick" aria-label="Движение"><i></i></div><div class="ctrl"><button data-control="push">Толкнуть</button><button data-control="use" class="main"></button></div><button hidden class="assist" data-control="assist">Помощь</button>' +
+    '<div class="stick" data-control="stick" aria-label="Движение"><i></i></div><div class="ctrl"><button data-control="push">Толкнуть</button><button data-control="use" class="main"></button></div>' +
     (run.mode === 'tutorial' ? btn('skip', 'Пропустить', 'skip') : '') +
     '</section>'
   const get = (s: string) => root.querySelector<HTMLElement>(s)!
@@ -25,8 +25,7 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     left = get('.clock b'),
     stage = get('.clock span'),
     goal = get('.task'),
-    button = get('[data-control=use]'),
-    help = get('.assist')
+    button = get('[data-control=use]')
   const set = (node: HTMLElement, v: string) => {
     if (node.textContent !== v) node.textContent = v
   }
@@ -61,7 +60,6 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     set(button, action)
     const signal = highlight(r, action)
     if (button.dataset.signal !== signal) button.dataset.signal = signal
-    help.hidden = r.stall < 1080
     const waiting = performance.now() - started
     if (!dismissed && !calm && !r.started && waiting < 1650) {
       bedroom(canvas, waiting * 0.06)

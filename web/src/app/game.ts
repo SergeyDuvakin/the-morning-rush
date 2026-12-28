@@ -72,7 +72,7 @@ export class Game {
         return
       }
       if (prev !== r.zone) {
-        this.input.clearActions()
+        this.input.clearActions(r.zone === 'car')
         boundary = true
         break
       }

@@ -1,5 +1,5 @@
 import { paceLimit } from '../sim/pace'
-import { planDay } from '../sim/timetable'
+import { planDay, season } from '../sim/timetable'
 import { taskHint } from '../domain/task'
 import { dailyNews } from '../sim/pressure'
 import { weekendPending } from '../domain/week'
@@ -99,7 +99,9 @@ export function card(p: Profile, seed: number) {
     })
     .join('')
   const line = '<div class="rail" style="--gap-end:' + 50 / route.nodes.length + '%">' + path + '</div>'
-  const subtitle = r ? 'Этап ' + stage + '/3 · ' + locationText(r) : week[p.days % 5] + ' · До 09:00'
+  const subtitle = r
+    ? 'Этап ' + stage + '/3 · ' + locationText(r)
+    : week[p.days % 5] + ' · ' + season(p.days + 1) + ' · До 09:00'
   const news = dailyNews(id, p.days + 1, seed)
   const plan = r ? r.schedule : planDay(id, p.days + 1, seed)
   const pace =

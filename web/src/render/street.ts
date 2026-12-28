@@ -1,3 +1,4 @@
+import { outdoorsLight } from './neighbourhood'
 import { extension, lowerDetour, barrier, camera } from '../sim/space'
 import { brush, type Brush } from './art'
 import { type Run } from '../sim/model'
@@ -295,9 +296,10 @@ export function outside(b: Brush, r: Run, time: number) {
       backdrops.set(blockKey, row)
     }
     b.c.drawImage(row, -448, 0)
-    if (extension(r)) works(b, r)
   }
   b.c.drawImage(bg, 0, 0)
+  outdoorsLight(b, r, time)
+  if (camera(r) < 0 && extension(r)) works(b, r)
   if (r.zone !== 'bus') entrance(b, r)
   if (first) {
     const go = green(r),
@@ -319,7 +321,7 @@ export function outside(b: Brush, r: Run, time: number) {
   } else if (r.zone === 'street2') {
     sign(r.extra.coffee ? 'КОФЕ  ✓' : r.route === 'R01' ? 'КОФЕ' : 'КОФЕ  ·  3', 150, 51, 64, '#105845')
     if (!r.extra.coffee && r.route !== 'R01') draw('pr', 'coffee_0', 181, 90)
-    draw('pr', 'puddle', 158, 119)
+    if (rain) draw('pr', 'puddle', 158, 119)
   }
   const flight = r.extra.flock ? r.tick - r.extra.flock + 1 : 0
   for (let i = 0; i < 2; i++) {

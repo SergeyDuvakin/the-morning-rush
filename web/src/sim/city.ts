@@ -1,3 +1,4 @@
+import { interaction, encounterStep, encounter } from './encounters'
 import { onBus, busAge, BUS_RIDE, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
 import { type Run, distance, clamp, pole, localPoint } from './model'
@@ -13,8 +14,6 @@ const van = mark(160),
   secret = mark(244, 162),
   kiosk = mark(184, 115),
   end = mark(365, 134)
-export const findSpot = mark(340, 162)
-export const hasFind = (r: Run) => r.zone === 'street1' && !!r.schedule && r.route !== 'R01' && !r.extra.found
 const weekend = { shop: mark(210, 160), park: mark(182), garden: mark(222) }
 const near = (r: Run, p: { x: number; y: number }, radius = 23) => distance(r.player, p) <= radius
 export const money = (r: Run) => r.initial.coins - r.spent.coins
@@ -66,9 +65,6 @@ export function cityGoal(r: Run) {
 export function otherAction(r: Run) {
   const e = r.extra
   switch (r.zone) {
-    case 'street1':
-      if (hasFind(r) && near(r, findSpot, 16)) return 'Подобрать'
-      break
     case 'bus':
       if (onBus(r)) return r.comfort ? 'Держусь' : near(r, pole, 19) ? 'Держаться' : ''
       if (near(r, van) && money(r) >= 8) return e.taxi ? 'Да · 8 монет' : 'Такси · 8'
@@ -81,7 +77,7 @@ export function otherAction(r: Run) {
       break
     case 'car':
       if (railTrip(r) && near(r, localPoint(r, mark(265, 111))) && !e.charged) return 'Зарядить'
-      break
+      return interaction(r)
     case 'transfer':
       if (!e.secret && near(r, secret)) return 'Находка'
       break
@@ -145,6 +141,7 @@ export function otherHint(r: Run) {
     case 'street2':
       return near(r, kiosk) && otherAction(r) ? 'Кофе · 3 монеты, ускорение 6 с' : ''
     case 'car':
+      if (e.escort) return encounter(r)?.request.hint ?? ''
       return railTrip(r) && !e.charged && r.elapsed < 290
         ? 'Зарядка у окна · к станции «' + station(r.plan, r.index) + '»'
         : ''
@@ -177,10 +174,6 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
   if (e.waiting > 0 && --e.waiting === 0) return true
   switch (r.zone) {
     case 'street1': {
-      if (a === 'Подобрать' && hasFind(r)) {
-        e.found = 1
-        note('Находка! +5 очков при победе')
-      }
       const event = r.schedule?.event
       if (event === 'pigeons' && !e.bird && near(r, mark(304, 142), 52)) {
         e.bird = r.tick + 1
@@ -199,7 +192,13 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         }
         note('Обойди ремонт сверху')
       }
-      if (r.route !== 'R01' && r.dayId >= 3 && near(r, mark(285, 147), 14) && !e.hint) {
+      if (
+        r.route !== 'R01' &&
+        r.dayId >= 3 &&
+        ['Дождь', 'Гололёд'].includes(asForecast(r)) &&
+        near(r, mark(285, 147), 14) &&
+        !e.hint
+      ) {
         e.hint = 1
         e.daze = r.tick + 66
         note(asForecast(r) === 'Гололёд' ? 'Осторожно, скользко!' : 'Угодил в лужу!')
@@ -232,7 +231,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         break
       }
       if (p.x >= 385 && p.y > 148) {
-        if (!e.waiting) e.waiting = r.planVersion === 4 ? 810 : 360
+        if (!e.waiting) e.waiting = r.planVersion >= 4 ? 810 : 360
         note('Пешком · ещё ' + Math.ceil(e.waiting / 60) + ' с')
       }
       break
@@ -261,6 +260,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
       }
       break
     case 'car':
+      encounterStep(r, a, note)
       if (railTrip(r)) {
         if (a === 'Зарядить') {
           e.charged = true

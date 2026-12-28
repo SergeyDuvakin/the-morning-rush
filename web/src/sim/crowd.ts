@@ -1,3 +1,4 @@
+import { rideSteps, clearLane } from './steps'
 import {
   incline,
   extension,
@@ -14,130 +15,20 @@ import { needsDesk } from './goals'
 import { settle } from './approach'
 import { laneY, asForecast } from './timetable'
 import { walkerStreet, sidewalk, waitingAtLight } from './traffic'
-import { type Run, type Passenger, type Input, random, round, clamp, distance, doors } from './model'
+import { type Run, type Passenger, type Input, round, clamp, distance, doors } from './model'
 import { expressCrowd } from './pressure'
 import { heroes } from '../content/catalog'
-const amount = {
-  street1: 6,
-  gate: 12,
-  escalator: 8,
-  platform: 17,
-  car: 24,
-  exit: 10,
-  street2: 7,
-  bus: 8,
-  mcd: 16,
-  mck: 13,
-  transfer: 16,
-  office: 11,
-  shop: 8,
-  garden: 6,
-  park: 5
-}
-export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 'quick' ? 18 : amount[r.zone]) {
-  if (count < 30 && (r.mode === 'ranked' || r.mode === 'practice')) {
-    const factor = r.dayId >= 4 && r.dayId % 5 === 1 ? 1.15 : r.dayId % 5 === 0 ? 0.9 : 1
-    count = Math.min(48, Math.round((count + (r.route === 'R01' ? 0 : Number(r.route.slice(-1)))) * factor))
-  }
-  const size = extension(r)
-  const slope = incline(r)
-  if (slope && count < 30) count = r.zone === 'exit' ? 6 : 5
-  if (size && count < 40) count = Math.min(48, count + (r.zone === 'car' ? 6 : 4))
-  r.people = []
-  const train = r.zone === 'car',
-    platform = r.zone === 'platform',
-    street = r.zone.startsWith('street')
-  for (let i = 0; i < count; i++) {
-    let x = 74 + random(r) * 302,
-      y = 103 + random(r) * 67
-    let kind = Math.floor(random(r) * 12)
-    // Соседние участники потока отличаются силуэтами. Специальные группы задаются ниже.
-    if (r.planVersion === 4) {
-      for (let j = 0; j < 11 && r.people.slice(-6).some((a) => a.kind === kind); j++) kind = (kind + 5) % 12
-    }
-    let lane = i % 2 ? 1 : -1
-    if (train || platform || r.zone === 'gate') lane = 0
-    if (street) y = i % 2 ? 116 : 159
-    if (r.zone === 'street1' && x >= 166 && x <= 270) x = lane > 0 ? 136 + (i % 3) * 12 : 287 + (i % 5) * 14
-    if (r.zone === 'street1' && i < 3) {
-      if (r.schedule?.event === 'couriers') kind = 8
-      if (r.schedule?.event === 'market') {
-        kind = i === 0 ? 1 : 0
-        x = 282 + i * 15
-        y = i === 0 ? 121 : 111
-        lane = 0
-      }
-    }
-    if (r.zone === 'transfer' && i < 6) {
-      y = 102 + i * 4
-      lane = -1
-    }
-    if (r.zone === 'gate' && i < 4) {
-      x = 238 - i * 20
-      y = 135
-    }
-    if (platform && i === 0) {
-      x = 312
-      y = 111
-    }
-    if (r.mode === 'tutorial' && i > 0) {
-      x = 155 + i * 28
-      y = 141
-    }
-    if (platform && i > 0 && i < 4 && r.mode !== 'tutorial') {
-      x = 320 + i * 6
-      y = 103
-    }
-    if (r.zone === 'escalator') {
-      y = i % 3 ? 150 : 115
-      x = (i * 303) / Math.max(1, count - 1) + 75
-      lane = 1
-    }
-    if (train && y < 131 && x < 236) y += 33
-    if (i !== 0 && (platform || train) && x > 303 && x < 354 && y < 128) y += 28
-    if (x < 112 && y > 111 && y < 154) x += 55
-    if (street && size && i >= count - 4) {
-      x = 40 - size + ((i + 4 - count) * size) / 4
-      y = i % 2 ? 116 : 159
-      lane = i % 2 ? 1 : -1
-    }
-    if (train && size) {
-      const other = i === 7 || i === 8 || i >= count - Math.floor(count * 0.36)
-      x = 63 + ((i * 113) % 311) - (other ? 448 : 0)
-      y = 134 + (i % 3) * 16
-      if (i === 5 || i === 6 || i === 7 || i === 8) x = (i % 2 ? 112 : 352) - (other ? 448 : 0)
-    }
-    if (slope) {
-      x = (i % 2 ? 188 : 254) + ((i % 3) - 1) * 11
-      y = 106 + (Math.floor(i / 2) * 60) / Math.max(1, Math.ceil(count / 2) - 1) + (i % 2) * 4
-      lane = 0
-    }
-    if (r.zone === 'street1' && x > 165 && x < 271) x = x < 218 ? 165 : 271
-    r.people.push({
-      x,
-      y,
-      home: { x, y },
-      offset: 0,
-      kind,
-      lane,
-      id: i,
-      mass: kind === 10 ? 1.6 : kind === 11 ? 0.8 : 1,
-      told: 0,
-      yielding: 0
-    })
-  }
-}
+export { populate } from './population'
 function bounds(r: Run, p: { x: number; y: number }) {
-  const walk = p !== r.player && (r.zone.startsWith('street') || (r.zone === 'bus' && !onBus(r)))
+  const walk = p !== r.player && 'lane' in p && !!p.lane
   p.x = round(clamp(p.x, walk ? -22 - extension(r) : 54 - extension(r), walk ? 471 : 393))
   p.y = round(clamp(p.y, 100, 173))
 }
 function movePeople(r: Run) {
-  const size = extension(r),
-    slope = incline(r)
+  const size = extension(r)
   const street = r.zone.startsWith('street') || (r.zone === 'bus' && !onBus(r))
-  const left = street ? -19 - size : 52,
-    right = street ? 467 : 395
+  const left = -21 - size,
+    right = 469
   for (const p of r.people) {
     if (p.told > 0 && !--p.told) {
       p.yielding = 72
@@ -145,25 +36,21 @@ function movePeople(r: Run) {
     }
     if (p.yielding > 0 && !--p.yielding) p.offset = 0
     if (exchange(r, p)) continue
-    if (slope) {
-      p.home.y += slope * (p.home.x < 224 ? 0.28 : 0.19)
-      if (p.home.y > 195 || p.home.y < 78) p.home.y = p.y = slope > 0 ? 78 : 195
-      if (p.home.y < 100 || p.home.y > 173) {
-        p.y = p.home.y
-        continue
-      }
-    }
     if (p.lane) {
       if (r.zone === 'street1') walkerStreet(r, p)
       else {
         const pace = r.zone === 'escalator' ? (p.home.y < 130 ? 32 : 17) : p.kind === 8 ? 42 : 23
         p.home.x += (p.lane * pace) / 60
       }
-      if (p.home.x >= right || p.home.x <= left) {
+      p.home.x = clamp(p.home.x, left, right)
+      if ((p.lane > 0 && p.x >= right - 1) || (p.lane < 0 && p.x <= left + 1)) {
         p.x = p.home.x = p.lane > 0 ? left + 1 : right - 1
       }
       if (size && street && Math.abs(p.home.x - barrier(r)) < 69) p.home.y = passY(r)
       else if (r.zone === 'street2') p.home.y = p.lane > 0 ? 116 : 159
+    }
+    if (r.zone === 'car' && Math.abs(p.x) < 64) {
+      p.home.y = clamp(p.home.y, 136, 157)
     }
     if (r.zone === 'car' && r.comfort === 3 && Math.abs(p.x - r.player.x) < 17 && p.y < 145) {
       p.home.x = r.player.x + (p.x < r.player.x ? -27 : 27)
@@ -184,8 +71,12 @@ function movePeople(r: Run) {
       if (r.mode === 'tutorial' && p.id > 0 && r.player.x > 130) p.home.y = p.id === 1 ? 101 : 163
     }
     const stopped = r.zone === 'street1' && waitingAtLight(r, p)
-    const tx = p.home.x + (stopped || street || slope ? 0 : Math.sin((r.elapsed + p.id * 90) / 55) * 2)
-    const vx = street ? 0.96 : 0.52
+    const tx = p.home.x
+    const vx = stopped ? 0.5 : street ? 0.96 : p.lane ? 0.82 : 0.55
+    if (p.impulse) {
+      p.x += p.impulse
+      p.impulse = Math.abs(p.impulse) < 0.08 ? 0 : round(p.impulse * 0.88)
+    }
     p.x += clamp((tx - p.x) * (street ? 0.19 : 0.09), -vx, vx)
     p.y += clamp((p.home.y + p.offset - p.y) * 0.1, -0.9, 0.9)
     if (size && street) aroundWorks(r, p)
@@ -198,7 +89,7 @@ function resolve(r: Run, a: Passenger, b: Passenger | Run['player'], weight: num
     d2 = dx * dx + dy * dy
   if (d2 >= 169) return
   const d = Math.sqrt(d2)
-  const force = Math.min(r.zone === 'street1' ? 0.54 : 1.75, (13 - d) * 0.55)
+  const force = Math.min(r.zone === 'street1' ? 0.54 : 1.2, (13 - d) * 0.42)
   const nx = d ? dx / d : a.id % 2 ? 1 : -1,
     ny = d ? dy / d / 1.625 : 0
   const part = weight / (weight + a.mass)
@@ -250,11 +141,40 @@ function steer(r: Run, i: Input) {
   if (!y) return i
   return { x: i.x, y: clamp((y - p.y) / 22, -0.83, 0.83) }
 }
+const priorX = new Float64Array(48),
+  priorY = new Float64Array(48)
+function smooth(r: Run, a: Passenger, i: number) {
+  const x = priorX[i]!,
+    y = priorY[i]!
+  const dx = a.x - x,
+    dy = a.y - y
+  if (Math.abs(dx) > 800 || (Math.abs(dx) > 400 && (x < -17 - extension(r) || x > 465))) return
+  const speed2 = dx * dx + dy * dy
+  const cap = a.impulse ? 2.3 : 1.25
+  if (speed2 > cap * cap) {
+    const scale = cap / Math.sqrt(speed2)
+    a.x = round(x + dx * scale)
+    a.y = round(y + dy * scale)
+  }
+  const dxReal = a.x - x,
+    dyReal = a.y - y
+  const walks = dxReal * dxReal + dyReal * dyReal > 0.025 && !(r.zone === 'escalator' && a.y >= 130)
+  if (walks) a.stride = round(((a.stride ?? (a.id * 5) % 16) + Math.hypot(dxReal, dyReal)) % 16) % 16
+  a.gait = clamp((a.gait ?? 0) + (walks ? 3 : -1), 0, 12)
+}
 export function crowd(r: Run, i: Input) {
   const p = r.player,
     h = r.hero
   expressCrowd(r)
-  movePeople(r)
+  const inclineDir = incline(r)
+  if (!inclineDir) {
+    for (let i = 0; i < r.people.length; i++) {
+      const a = r.people[i]!
+      priorX[i] = a.x
+      priorY[i] = a.y
+    }
+    movePeople(r)
+  }
   let n = 0
   for (const a of r.people)
     if (!a.yielding && Math.abs(p.x - a.x) < 18 && (p.x - a.x) ** 2 + (p.y - a.y) ** 2 < 324) n++
@@ -282,35 +202,43 @@ export function crowd(r: Run, i: Input) {
   p.vx = round(p.vx + (m * intent.x - p.vx) * response)
   p.vy = round(p.vy + (m * intent.y * 0.7 - p.vy) * response)
   if (!r.comfort && !r.asleep) {
-    const slope = incline(r)
-    p.x += p.vx / 60
-    p.y += p.vy / (slope ? 160 : 60)
-    if (slope && p.x >= 224) p.y += slope * 0.19
-    else if (!slope && r.zone === 'escalator' && p.y >= 130) p.x += 17 / 60
+    if (inclineDir) rideSteps(r, inclineDir)
+    else {
+      p.x += p.vx / 60
+      p.y += p.vy / 60
+    }
+    if (!inclineDir && r.zone === 'escalator' && p.y >= 130) p.x += 17 / 60
     if (!anchored && h !== 'gena') p.x += sway(r) * (onBus(r) ? 0.35 : 0.86)
   }
   bounds(r, p)
-  pairs(r)
-  if (n > 0 || r.zone === 'platform' || r.zone === 'gate') pairs(r)
-  if (incline(r)) p.x = clamp(p.x, 172, 276)
-  if (r.zone === 'car' && Math.abs(p.x) < 68) {
-    const ramp = clamp((68 - Math.abs(p.x)) / 43, 0, 1)
-    p.y = clamp(p.y, 100 + 27 * ramp, 173 - 11 * ramp)
-  }
-  for (const a of r.people) {
-    if (exchanging(r, a) || a.y < 100 || a.y > 173) continue
-    if (r.zone === 'street1') sidewalk(r, a)
-    if (incline(r)) a.x = clamp(a.x, 172, 276)
-    if (r.zone === 'car') {
-      const u = a.x < 0 ? a.x + 448 : a.x
-      if ((u > 166 && u < 258) || u < 82 || u > 368) a.y = Math.max(a.y, 134)
-      if (Math.abs(u - 131) < 14 || Math.abs(u - 331) < 14) a.y = Math.max(a.y, 126)
+  if (!inclineDir) {
+    pairs(r)
+    if (n > 0 || r.zone === 'platform' || r.zone === 'gate') pairs(r)
+
+    if (r.zone === 'car' && Math.abs(p.x) < 68) {
+      const ramp = clamp((68 - Math.abs(p.x)) / 43, 0, 1)
+      p.y = clamp(p.y, 100 + 27 * ramp, 173 - 11 * ramp)
     }
-    if (['car', 'platform', 'mcd', 'mck', 'bus'].includes(r.zone) && r.mode !== 'tutorial') {
-      const door = r.zone === 'bus' ? 306 : r.zone === 'mcd' || r.zone === 'mck' ? 340 : 331
-      if (!onBus(r) && a.y < 123 && Math.abs(a.x - door) < 11) a.x = door + (a.x < door ? -11 : 11)
+    for (let i = 0; i < r.people.length; i++) {
+      const a = r.people[i]!
+      if (exchanging(r, a)) {
+        smooth(r, a, i)
+        continue
+      }
+      if (r.zone === 'car') {
+        const u = a.x < 0 ? a.x + 448 : a.x
+        if ((u > 166 && u < 258) || u < 82 || u > 368) a.y = Math.max(a.y, 134)
+        if (Math.abs(u - 131) < 14 || Math.abs(u - 331) < 14) a.y = Math.max(a.y, 126)
+      }
+      if (['car', 'platform', 'mcd', 'mck', 'bus'].includes(r.zone) && r.mode !== 'tutorial') {
+        const door = r.zone === 'bus' ? 306 : r.zone === 'mcd' || r.zone === 'mck' ? 340 : 331
+        if (!onBus(r) && a.y < 123 && Math.abs(a.x - door) < 23)
+          a.y = Math.max(a.y, 123 - Math.max(0, Math.abs(a.x - door) - 11) * 2)
+      }
+      if (r.zone === 'gate' && a.x > 108 && a.x < 162) a.y = Math.max(a.y, 137)
+      smooth(r, a, i)
+      if (r.zone === 'street1') sidewalk(r, a)
     }
-    if (r.zone === 'gate' && a.x > 108 && a.x < 162) a.y = Math.max(a.y, 137)
   }
   r.crush = n > 3 ? r.crush + 1 : n <= 2 ? Math.max(0, Math.min(48, r.crush) - 1) : r.crush
   const rate = r.comfort ? 6 : r.crush >= 30 ? -6 * (h === 'varya' ? 0.5 : h === 'kostya' ? 1.2 : 1) : 3
@@ -323,6 +251,13 @@ export function crowd(r: Run, i: Input) {
 }
 export function ask(r: Run) {
   if (r.askCool) return false
+  if (incline(r)) {
+    if (!clearLane(r, false)) return false
+    r.askCool = 70
+    r.tally.asked++
+    r.asked = true
+    return true
+  }
   const p = r.people
     .filter((a) => !exchanging(r, a) && distance(a, r.player) <= 32 && !a.yielding)
     .sort((a, b) => distance(a, r.player) - distance(b, r.player) || a.id - b.id)[0]
@@ -339,18 +274,22 @@ export function push(r: Run) {
     dir = r.player.dir
   r.cool = 27
   let cost = 0
-  for (const p of r.people) {
-    if (exchanging(r, p)) continue
-    const dx = (p.x - r.player.x) * dir
-    if (dx < 0 || dx > (h === 'rustam' ? 32 : h === 'gena' ? 20 : 24) || Math.abs(p.y - r.player.y) > 9)
-      continue
-    p.x += (dir * (h === 'gena' ? 24 : h === 'tima' || h === 'kostya' ? 11 : 16)) / p.mass
-    p.yielding = 54
-    p.offset = p.y < 137 ? 15 : -15
-    bounds(r, p)
-    if (r.zone === 'street1') sidewalk(r, p)
-    cost = Math.max(cost, p.kind === 0 ? 20 : 12)
-  }
+  if (incline(r)) {
+    if (clearLane(r, true)) cost = 12
+  } else
+    for (const p of r.people) {
+      if (exchanging(r, p)) continue
+      const dx = (p.x - r.player.x) * dir
+      if (dx < 0 || dx > (h === 'rustam' ? 32 : h === 'gena' ? 20 : 24) || Math.abs(p.y - r.player.y) > 9)
+        continue
+      p.impulse = (dir * (h === 'gena' ? 2.7 : h === 'tima' || h === 'kostya' ? 1.5 : 2.1)) / p.mass
+      if (!cost) r.extra.speaker = { id: p.id, until: r.tick + 86, line: (p.id + r.tally.pushHits) % 5 }
+      p.yielding = 54
+      p.offset = p.y < 137 ? 15 : -15
+      bounds(r, p)
+      if (r.zone === 'street1') sidewalk(r, p)
+      cost = Math.max(cost, p.kind === 0 ? 20 : 12)
+    }
   if (!cost) return false
   r.tally.pushHits++
   r.lastPush = r.tick

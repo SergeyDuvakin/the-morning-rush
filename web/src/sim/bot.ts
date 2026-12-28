@@ -36,12 +36,21 @@ export function command(r: Run, level = 1): Input {
   } else if (action === 'Выйти' || action === 'Войти') {
     if (r.zone === 'mcd' || r.zone === 'mck' ? trainHere(r) : doorOpen(r)) i.action = action
   } else if (
-    !['В угол', 'Держаться', 'Сесть', 'Уступить', 'Такси · 8'].includes(action) ||
+    ![
+      'Подсказать',
+      'Показать',
+      'Разбудить',
+      'Проводить',
+      'В угол',
+      'Держаться',
+      'Сесть',
+      'Уступить',
+      'Такси · 8'
+    ].includes(action) ||
     r.mode === 'tutorial'
   )
     i.action = action
   if ((i.action === 'В автобус' && !busHere(r)) || (i.action === 'В лифт' && !liftHere(r))) delete i.action
-  if (r.stall >= 1080) i.assist = true
   if (level === 0 && i.action) return { ...idle, action: i.action }
   return i
 }

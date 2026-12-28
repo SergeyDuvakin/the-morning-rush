@@ -1,3 +1,4 @@
+import { tunnel } from './tunnel'
 import { brush, type Brush } from './art'
 import { type Run, clamp, opening, boardingTicks, doorOpen } from '../sim/model'
 import { busAge, inStation, incline } from '../sim/space'
@@ -84,19 +85,54 @@ export function railDoors(b: Brush, r: Run) {
     )
 }
 export function gangway({ rect, sign }: Brush) {
-  rect(-19, 34, 38, 92, ink)
-  for (let i = -16; i < 19; i += 6) {
-    rect(i, 39, 4, 82, '#56556b')
-    rect(i, 39, 1, 82, '#9694a3')
-    rect(i, 120, 4, 53, '#403c56')
+  rect(-26, 35, 52, 94, ink)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const x = s * (2 + 4 * i)
+      rect(x - 2, 41 - i, 4, 82 + i, i % 2 ? '#3b4056' : '#505368')
+      rect(x - 2, 47 - i, 1, 69 + i, '#848595')
+      rect(x + 1, 51 - i, 1, 67, ink)
+      rect(x - 2, 41 - i, 4, 6, i % 2 ? '#737991' : '#aaa1a0')
+      rect(x - 2, 107 + i, 4, 13, '#24243e')
+    }
+    const x = s * 24
+    rect(x - 3, 36, 7, 90, ink)
+    rect(x - 2, 38, 5, 85, '#858599')
+    rect(x - 1, 39, 2, 83, '#e1d3bb')
+    for (let i = 0; i < 4; i++) rect(x - 1, 45 + 22 * i, 2, 2, ink)
+    rect(x - 2, 71, 5, 22, '#cd843b')
+    rect(x - 1, 71, 2, 22, gold)
   }
-  rect(-21, 121, 42, 5, ink)
-  rect(-22, 124, 44, 2, gold)
-  rect(-20, 165, 40, 4, ink)
-  rect(-21, 164, 42, 2, gold)
-  sign('←  →', -17, 78, 34, ink, cream)
+  rect(-17, 41, 34, 6, ink)
+  rect(-15, 43, 30, 3, cream)
+  for (let i = 0; i < 12; i++) rect(-15 - i, 46 + i * 3, 30 + 2 * i, 3, '#ffdea914')
+  rect(-21, 62, 42, 38, ink)
+  rect(-19, 64, 38, 32, '#698298')
+  rect(-17, 67, 34, 24, '#1b243d')
+  rect(-17, 67, 34, 4, '#405375')
+  for (let j = 0; j < 10; j++) rect(-10 + j, 81 - j, 3, 1, '#c7e2ea55')
+  rect(-19, 94, 38, 3, gold)
+  rect(-18, 94, 36, 1, cream)
+  rect(-24, 100, 48, 4, ink)
+  rect(-24, 101, 48, 1, '#84869a')
+  sign('←  →', -17, 50, 34, '#163b48', mint)
+  for (let i = 0; i < 48; i++) {
+    const w = Math.round(24 + i * 0.22)
+    rect(-w - 3, 118 + i, w * 2 + 6, 1, ink)
+    rect(
+      -w,
+      118 + i,
+      w * 2,
+      1,
+      i % 10 === 0 ? '#aaa7a8' : i % 10 === 9 ? '#333148' : i < 14 ? '#56536c' : '#787187'
+    )
+    for (let k = -2; k <= 2; k++) rect((k * w) / 3, 118 + i, 1, 1, '#25214166')
+    for (const s of [-1, 1]) rect(s * w - 1, 118 + i, 3, 1, i % 8 < 4 ? gold : ink)
+  }
+  rect(-36, 166, 72, 5, ink)
+  rect(-37, 171, 74, 3, '#211d3677')
+  for (let j = -33; j <= 31; j += 8) rect(j, 166, 4, 2, gold)
 }
-
 export function busInterior(b: Brush, r: Run, t: number) {
   const { rect, sign } = b
   const age = busAge(r)
@@ -134,9 +170,8 @@ export function busInterior(b: Brush, r: Run, t: number) {
   sign(age >= 360 ? 'ВЫХОД' : 'ДВЕРЬ', 307, 32, 48, ink, age >= 360 ? mint : cream)
 }
 
-export const slopeY = (y: number) => Math.round(88 + (y - 100) * 1.23)
-export const slopeX = (x: number, y: number) => Math.round(224 + (x - 224) * (0.76 + (y - 100) * 0.0065))
-export function stairway({ rect, sign }: Brush, r: Run, t: number) {
+export function stairway(b: Brush, r: Run, t: number) {
+  const { rect, sign } = b
   const d = incline(r)
   rect(0, 0, 448, 207, ink)
   if (!d) {
@@ -172,54 +207,7 @@ export function stairway({ rect, sign }: Brush, r: Run, t: number) {
     sign('ЛЕНТА →', 288, 53, 64, '#953d54')
     return
   }
-  for (let y = 31; y < 207; y++) {
-    const w = 43 + (y - 31) * 0.72
-    for (const side of [-1, 1]) {
-      const x = 224 + side * w
-      rect(side === 1 ? x : 0, y, 224 - w, 1, '#524860')
-      rect(x - 7, y, 14, 1, '#2c2841')
-      rect(x - 5, y, 10, 1, '#a75060')
-      rect(x - 4, y, 2, 1, '#f99380')
-      rect(x + side * 13, y, 3, 1, '#b6a2a3')
-      rect(x + side * 27, y, 5, 1, '#ffdd93')
-      rect(x + side * 31, y, 23, 1, '#ffd8ac15')
-    }
-    rect(224 - w + 7, y, 2 * w - 14, 1, '#656074')
-    const step = Math.log(1 + (y - 31) * 0.008) * 17
-    for (const side of [-1, 1]) {
-      const band = (step + (side === 1 ? 100 - (d * t) / 45 : 0)) % 1
-      const x = side === 1 ? 227 : 232 - w
-      rect(
-        x,
-        y,
-        w - 11,
-        1,
-        band < 0.13
-          ? '#c5b19e'
-          : band < 0.62
-            ? side === 1
-              ? '#777c91'
-              : '#908091'
-            : band < 0.81
-              ? '#413f5b'
-              : '#24243e'
-      )
-      if (side === 1 && band < 0.62)
-        for (let k = 1; k < 15; k++) rect(227 + ((w - 10) * k) / 15, y, 1, 1, '#4f536b')
-    }
-    rect(222, y, 4, 1, ink)
-    rect(223, y, 2, 1, gold)
-  }
-  for (let j = 0; j < 6; j++) {
-    const y = 41 + j * 16 + j * j * 2
-    for (const side of [-1, 1]) {
-      const x = 224 + side * (97 + (y - 31) * 0.72)
-      rect(x - 10, y, 20, 6, ink)
-      rect(x - 8, y + 1, 16, 3, cream)
-    }
-  }
-  sign('ПЕШКОМ ' + (d > 0 ? '↓' : '↑'), 81, 44, 69, '#176451')
-  sign('ЛЕНТА ' + (d > 0 ? '↓' : '↑'), 297, 44, 67, '#953d54')
+  tunnel(b, r, t)
 }
 export function stopLabel(r: Run) {
   const stop = lineStop(r)

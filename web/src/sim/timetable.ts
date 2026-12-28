@@ -12,6 +12,31 @@ type Run = {
 // Вся случайность дня выбирается до поездки. Смена картинки, частоты кадров и времени устройства её не меняет.
 export const weatherFor = (day: number) =>
   day < 3 ? 'Ясно' : day % 5 === 4 ? 'Дождь' : day % 7 === 0 ? 'Гололёд' : 'Ясно'
+const climate = [
+  'Ясно',
+  'Ветер',
+  'Туман',
+  'Дождь',
+  'Ясно',
+  'Ясно',
+  'Ветер',
+  'Ясно',
+  'Дождь',
+  'Ясно',
+  'Туман',
+  'Ветер',
+  'Ясно',
+  'Дождь',
+  'Ветер',
+  'Снег',
+  'Ясно',
+  'Снег',
+  'Гололёд',
+  'Снег'
+] as const
+const dayIndex = (day: number) => Math.max(0, day - 1) % climate.length
+export const season = (day: number) =>
+  (['Весна', 'Лето', 'Осень', 'Зима'] as const)[Math.floor(dayIndex(day) / 5)]!
 const stops = [
   'Будильная',
   'Подушечная',
@@ -26,7 +51,7 @@ const stopSchema = z.enum(stops)
 const seconds = z.int().min(0).max(600)
 export const timetableSchema = z.object({
   seconds: seconds,
-  forecast: z.enum(['Ясно', 'Дождь', 'Гололёд']),
+  forecast: z.enum(['Ясно', 'Дождь', 'Гололёд', 'Снег', 'Ветер', 'Туман']),
   news: z.enum(['peak', 'rush', 'alley', 'meeting', 'clear', 'works', 'quiet']),
   event: z.enum(['market', 'couriers', 'roadwork', 'pigeons', 'none']),
   fastLane: z.enum(['upper', 'lower']),
@@ -64,11 +89,11 @@ const base: Record<Zone, [number, number, number]> = {
   garden: [3, 6, 0]
 }
 const events = ['market', 'couriers', 'roadwork', 'pigeons'] as const
-export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 | 4 = 4): Timetable {
+export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 | 4 | 5 = 5): Timetable {
   const n = routeNumber(route),
     path = journeys[route],
     budget = routes[route]
-  const forecast = weatherFor(day)
+  const forecast = version >= 5 ? climate[dayIndex(day)]! : weatherFor(day)
   const news =
     day < 2
       ? 'clear'
@@ -98,20 +123,24 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
     let heavy = event === 'none' ? 0 : 1
     const service = path.map((zone, index) => {
       const [minimum, reference, delay] =
-        version >= 3 && zone === 'gate'
-          ? ([5, 7, 0] as const)
-          : version === 4 && zone === 'street1'
-            ? ([8, 14, 3] as const)
-            : version === 4 && zone === 'street2'
-              ? ([6, 10, 0] as const)
-              : version === 4 && zone === 'bus'
-                ? ([3, 12, 2] as const)
-                : base[zone]
+        version >= 5 && (zone === 'escalator' || zone === 'exit')
+          ? ([4, 7, 0] as const)
+          : version >= 5 && zone === 'platform'
+            ? ([3, 7, 1] as const)
+            : version >= 3 && zone === 'gate'
+              ? ([5, 7, 0] as const)
+              : version >= 4 && zone === 'street1'
+                ? ([8, 14, 3] as const)
+                : version >= 4 && zone === 'street2'
+                  ? ([6, 10, 0] as const)
+                  : version >= 4 && zone === 'bus'
+                    ? ([3, 12, 2] as const)
+                    : base[zone]
       const rail = zone === 'car'
       const rush = !fallback && heavy < 3 && n > 1 && rail && choice(3) !== 0
       if (rush) heavy++
       const count =
-        rail && version === 4 && n === 1 ? 1 : rail && n > 1 && !fallback ? 1 + choice(n < 5 ? 2 : 3) : 0
+        rail && version >= 4 && n === 1 ? 1 : rail && n > 1 && !fallback ? 1 + choice(n < 5 ? 2 : 3) : 0
       const first = choice(4)
       const line: Timetable['service'][number]['stops'] = []
       if (rail) {

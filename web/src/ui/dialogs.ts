@@ -203,8 +203,6 @@ export function details(r: Run, p: Profile, receipt: Receipt) {
       t.scandals +
       '</p><p>Лучшее место · ' +
       ['стоя', 'поручень', 'угол', 'сиденье'][t.bestComfort] +
-      ' &nbsp; Помощь · ' +
-      (t.assisted ? 'да' : 'нет') +
       (r.extra.found && receipt.won
         ? ' &nbsp; Находка · +5 очков' + (receipt.personal ? '' : ' и 1 монета')
         : '') +

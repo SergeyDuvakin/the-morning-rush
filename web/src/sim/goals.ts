@@ -1,3 +1,4 @@
+import { ahead } from './steps'
 import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, onBus } from './space'
 import { serviceHint, lineStop } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
@@ -141,6 +142,7 @@ export function instruction(r: Run) {
     )
   }
   if (r.notice && r.noticeUntil > r.tick && !(r.zone === 'car' && t >= doors(r) - 60)) return r.notice
+  if (incline(r) && ahead(r, 9)) return 'Тесно · попроси пропустить'
   if (incline(r)) return (incline(r) > 0 ? 'Вниз ↓' : 'Вверх ↑') + ' · слева иди, справа стой'
   if (detour(r)) return lowerDetour(r) ? 'Ремонт · обойди снизу ↓' : 'Ремонт · обойди сверху ↑'
   if (r.zone === 'street1' && p.x < 42 && extension(r)) return 'Вдоль улицы к переходу →'
@@ -155,7 +157,6 @@ export function instruction(r: Run) {
   if (r.stall >= 600 && context(r) === 'Пропустите') return 'Веди героя к жёлтой метке'
   switch (r.zone) {
     case 'street1':
-      if (context(r) === 'Подобрать') return 'Подбери монетку · +5 очков'
       return p.x >= 252
         ? r.plan[1] === 'bus'
           ? 'К автобусу →'

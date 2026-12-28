@@ -8,6 +8,10 @@ export function arrive(r: Run, index: number) {
   if (!next) throw Error('Неизвестная зона')
   r.index = index
   r.zone = next
+  r.extra.speaker = r.extra.offer = null
+  r.extra.stride = r.extra.walking = 0
+  r.extra.helped = r.extra.escort = false
+  r.extra.view = null
   r.focus = null
   r.elapsed = 0
   r.zoneStart = r.tick
@@ -80,7 +84,7 @@ export function createRun(
     hero,
     route,
     plan,
-    planVersion: schedule ? 4 : 1,
+    planVersion: schedule ? 5 : 1,
     schedule,
     total,
     left: total,

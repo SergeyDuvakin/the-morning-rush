@@ -94,7 +94,7 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
         rect(x + 1, 41, 50, 3, lamp)
       }
     }
-    seating(b, r, r.player.x < 0 === previous)
+    seating(b, r, (r.extra.offer ? r.extra.offer.origin < 0 : r.player.x < 0) === previous)
     if (!open && !railTrip(r)) {
       for (let x = 0; x < 448; x += 100) {
         const slide = (Math.floor(time / 2) + x) % 37

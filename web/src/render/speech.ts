@@ -1,0 +1,47 @@
+import type { Brush } from './art'
+import { clamp, type Run, seat } from '../sim/model'
+import { camera } from '../sim/space'
+const responses = [
+  'НЕ ТОЛКАЙТЕСЬ!',
+  'ЭЙ! МОИ НОГИ!',
+  'ВСЕ СПЕШАТ!',
+  'НУ И МАНЕРЫ!',
+  'ПОАККУРАТНЕЕ!',
+  'ОЙ! ПРОХОДИТЕ!',
+  'УСТУПИТЕ МЕСТО?',
+  'СПАСИБО!'
+]
+export function speech({ rect, sign }: Brush, r: Run, x: number, y: number, line: number | string) {
+  const text = typeof line === 'string' ? line : responses[line]!
+  const width = text.length * 6 + 8,
+    edge = camera(r)
+  if (x < edge + 4 || x > edge + 444) return
+  const left = Math.round(clamp(x - width / 2, edge + 5, edge + 443 - width))
+  const top = clamp(Math.round(y) - 21, 30, 130),
+    ink = '#18182e',
+    paper = typeof line === 'number' && line < 5 ? '#ffdab2' : '#fff7cf'
+  rect(left + 1, top + 3, width + 2, 13, '#160d2880')
+  sign(text, left, top, width, paper, ink)
+  const tail = clamp(x, left + 5, left + width - 6)
+  for (let i = 0; i < 5; i++) {
+    rect(tail - 5 + i, top + 13 + i, 11 - 2 * i, 1, ink)
+    if (i < 4) rect(tail - 3 + i, top + 12 + i, 7 - 2 * i, 1, paper)
+  }
+}
+export function visitor(b: Brush, r: Run) {
+  const o = r.extra.offer
+  if (!o || r.zone !== 'car') return
+  const age = r.tick - o.since
+  const accepted = o.accepted === null ? -1 : r.tick - o.accepted
+  const advance = clamp(age / 32, 0, 1)
+  const sit = clamp(accepted / 26, 0, 1)
+  const x = seat.x + o.origin + (58 - 34 * advance) * (1 - sit)
+  const y = 145 - 20 * advance - 14 * sit
+  if (sit < 1) {
+    b.rect(x - 8, y - 1, 18, 3, '#21152b88')
+    const moving = advance < 1 || accepted >= 0
+    b.draw('ch', moving ? 'baba_walk_' + (Math.floor(age / 6) % 4) : 'baba_idle_0', x - 16, y - 44, true)
+  }
+  if (accepted >= 0 && accepted < 104) speech(b, r, x, y - 46, 7)
+  else if (accepted < 0 && age >= 25 && (age < 205 || age % 450 < 112)) speech(b, r, x, y - 46, 6)
+}

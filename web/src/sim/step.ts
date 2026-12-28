@@ -1,4 +1,4 @@
-import { incline, onBus, inStation, busAge } from './space'
+import { follow, incline, onBus, inStation, busAge } from './space'
 import { brace } from './approach'
 import { keepClear } from './traffic'
 import { nextBeat } from './timetable'
@@ -79,23 +79,27 @@ export function step(r: Run, input: Input): Event[] {
   const p = r.player,
     zone = r.zone,
     t = r.elapsed
+  if (r.extra.speaker && r.extra.speaker.until <= r.tick) r.extra.speaker = null
   const target = goal(r)
   const before = context(r)
   const atDoorBefore = byDoor(r)
+  const fromX = p.x,
+    fromY = p.y
   crowd(r, input)
+  const belt = zone === 'escalator' && !incline(r) && p.y >= 130 ? 17 / 60 : 0
+  const stride = Math.hypot(p.x - fromX - belt, p.y - fromY)
+  if (
+    stride > 0.06 &&
+    !r.comfort &&
+    (Math.abs(p.vx) + Math.abs(p.vy) > 3 || Math.hypot(input.x, input.y) > 0.15)
+  ) {
+    r.extra.stride = (r.extra.stride + stride) % 20
+    r.extra.walking = 6
+  } else if (r.extra.walking) r.extra.walking--
   if (hazard(r)) {
     note(r, 'Чуть не сбил! −2 с')
     penalty(r, 2)
     emit('alarm')
-  }
-  if (input.assist && r.stall >= 1080) {
-    for (const a of r.people) {
-      a.offset = a.y >= p.y ? 26 : -26
-      a.yielding = 180
-    }
-    r.tally.assisted = true
-    r.stall = 0
-    note(r, 'Проход свободнее · вперёд!')
   }
   if (input.push && push(r)) {
     emit('push')
@@ -129,7 +133,6 @@ export function step(r: Run, input: Input): Event[] {
       'Пропуск',
       'Приложить',
       'Находка',
-      'Подобрать',
       'Лестница',
       'В корзину',
       'Снимок',
@@ -234,6 +237,7 @@ export function step(r: Run, input: Input): Event[] {
       if (rank !== r.comfort) {
         r.hold = 0
         r.comfort = rank
+        if (rank === 3) r.extra.offer = { origin: p.x < 0 ? -448 : 0, since: r.tick, accepted: null }
         Object.assign(p, localPoint(r, rank === 3 ? seat : rank === 2 ? corner : pole))
         p.dir = 1
         brace(r, input)
@@ -249,14 +253,16 @@ export function step(r: Run, input: Input): Event[] {
     }
     if (action === 'Уступить' && !r.seatGiven) {
       r.seatGiven = true
+      if (r.extra.offer) r.extra.offer.accepted = r.tick
       p.y = 135
       r.focus = null
       r.comfort = 0
       r.hold = 0
       r.tally.courtesy++
       emit('farewell')
-      note(r, 'Спасибо! +20', 48)
+      note(r, 'Уступил место · +20', 48)
     }
+    if (r.comfort !== 3 && !r.seatGiven) r.extra.offer = null
     if (t % 720 === 510 && t < doors(r)) emit('alarm')
     if (nextBeat(r) && t < doors(r) && !r.comfort && r.hero !== 'gena') {
       if (!r.selectedDoor) r.focus = null
@@ -296,6 +302,7 @@ export function step(r: Run, input: Input): Event[] {
   }
   r.tick++
   if (zone === r.zone) {
+    follow(r)
     r.elapsed++
     const marker = goal(r)
     if (Math.abs(target.x - marker.x) > 15 || Math.abs(target.y - marker.y) > 15) {

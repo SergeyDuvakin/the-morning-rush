@@ -20,7 +20,7 @@ const csv = [
 const start = Number(process.argv[2] ?? 0),
   count = Number(process.argv[3] ?? 100)
 let failed = 0
-const folder = 'reports/series-' + start + (process.argv.includes('--no-assist') ? '-solo' : '')
+const folder = 'reports/series-' + start
 fs.mkdirSync(folder, { recursive: true })
 for (const route of routeIds.filter(supported))
   for (const hero of heroIds)
@@ -37,7 +37,6 @@ for (const route of routeIds.filter(supported))
         while (r.status === 'active' && r.tick <= r.total) {
           if (r.tick % interval === 0) i = command(r, level)
           else i = { x: i.x, y: i.y }
-          if (process.argv.includes('--no-assist')) delete i.assist
           const zone = r.zone
           const elapsed = r.elapsed
           step(r, i)

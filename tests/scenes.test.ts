@@ -158,7 +158,7 @@ it('Личная цель включает каждый перегон и штр
   r.status = 'office'
   const limit = paceLimit(r.route, r.schedule!)
   expect(limit).toBe(
-    87 + r.schedule!.service.reduce((sum, s, i) => sum + (r.plan[i] === 'car' ? s.wait : 0), 0)
+    97 + r.schedule!.service.reduce((sum, s, i) => sum + (r.plan[i] === 'car' ? s.wait : 0), 0)
   )
   r.tick = limit * 60 - 120
   r.penalties = 120

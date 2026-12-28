@@ -27,7 +27,7 @@ for (const engine of [chromium, webkit]) {
     const dir = 'reports/scenes/' + engine.name()
     fs.mkdirSync(dir, { recursive: true })
     const names = Object.keys(frames)
-    assert.equal(names.length, 40)
+    assert.equal(names.length, 49)
     assert.equal(new Set(Object.values(frames)).size, names.length)
     for (const name of names)
       fs.writeFileSync(dir + '/' + name + '.png', Buffer.from(frames[name].split(',')[1], 'base64'))

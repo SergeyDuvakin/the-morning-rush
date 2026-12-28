@@ -45,15 +45,15 @@ try {
       p.screenshot({ path: 'reports/touch/' + mode + '-' + label + '.png', scale: 'css' })
     const x0 = (await snap()).player.x
     // Начинаем за пределами видимого диска, продолжаем ещё дальше.
-    if (portrait) point.y += box.height * 0.63
-    else if (mode !== 'left') point.x += box.width * 0.63
-    else point.x -= box.width * 0.63
+    if (portrait) point.y += 156
+    else if (mode !== 'left') point.x += 156
+    else point.x -= 156
     await touch('touchStart')
     await p.waitForTimeout(300)
     if (mode !== 'left') assert((await snap()).player.x > x0 + 5)
     else assert((await snap()).player.x < x0 - 5)
     if (portrait) point.y += 82
-    else point.x += mode === 'left' ? box.width * 0.63 + 52 : 105
+    else point.x += mode === 'left' ? 156 + 52 : 105
     await touch('touchMove')
     await p.waitForTimeout(500)
     await shot('traffic')
@@ -102,8 +102,13 @@ try {
       assert.equal(stopped.player.vx, 0)
       assert.equal(await use.textContent(), label)
       await shot(x === 141 ? 'desk' : zone)
-      if (zone === 'platform') await p.waitForFunction(() => window.__GAME__.snapshot().elapsed >= 363)
+      if (zone === 'platform') await p.waitForFunction(() => window.__GAME__.snapshot().elapsed >= 483)
       await press()
+      if (zone === 'platform') {
+        for (let burst = 0; burst < 4; burst++) await press()
+        assert.equal(await p.evaluate(() => window.visualViewport?.scale), 1)
+        assert.equal(await p.locator('.assist').count(), 0)
+      }
     }
     await p.waitForFunction(() => {
       const r = window.__GAME__.snapshot()

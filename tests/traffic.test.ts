@@ -70,7 +70,7 @@ it('Продолжение старого дня не меняет лимит и
   expect(again.schedule).toBeUndefined()
 })
 
-import { busMotion, railMotion, findSpot } from '../web/src/sim/city'
+import { busMotion, railMotion } from '../web/src/sim/city'
 import { context } from '../web/src/sim/goals'
 import { outcome } from '../web/src/domain/result'
 import { command } from '../web/src/sim/bot'
@@ -114,16 +114,18 @@ it('Вход в автобус за шесть тактов, уход отмен
     }
   }
 })
-it('Монетка остаётся собранной после загрузки, награда только при победе в зачёте', () => {
+it('На улице нет подбора. Уже заработанная в старом плане награда сохранена', () => {
   const r = createRun('ranked', 24, 6, 1, 'serega', undefined, '', 'R02')
   r.people = []
   r.crossed = true
-  Object.assign(r.player, findSpot)
+  Object.assign(r.player, { x: 340, y: 162 })
   step(r, { ...idle, action: 'Подобрать' })
   const save = runSchema.parse(r)
   expect(context(save)).not.toBe('Подобрать')
   step(save, { ...idle, action: 'Подобрать' })
-  expect(save.extra.found).toBe(1)
+  expect(save.extra.found).toBe(0)
+  save.planVersion = 4
+  save.extra.found = 1
   save.status = 'late'
   expect(outcome(save).coins).toBe(0)
   save.status = 'office'
