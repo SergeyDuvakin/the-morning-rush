@@ -1,4 +1,3 @@
-import { journeys } from '../content/catalog'
 import type { RouteId } from '../content/catalog'
 import type { Timetable } from './timetable'
 import type { Run } from './model'
@@ -24,14 +23,21 @@ const activeSeconds: Record<RouteId, number> = {
   R07: 57,
   R08: 87
 }
+// Калибровка по времени вне обязательных перегонов на двух сериях по 100 дней.
+// Пятый план учитывает медленный ряд и перестроение под нагрузкой на обоих уклонах.
+const commute: Record<RouteId, number> = {
+  R01: 48,
+  R02: 64,
+  R03: 73,
+  R04: 68,
+  R05: 71,
+  R06: 68,
+  R07: 76,
+  R08: 108
+}
 export function paceLimit(id: RouteId, schedule: Timetable, version = 5) {
-  return (
-    (version >= 5
-      ? journeys[id].reduce((s, z) => s + (z === 'exit' || z === 'escalator' ? 3 : z === 'platform' ? 2 : 0), 0)
-      : 0) +
-    (version >= 4 ? activeSeconds : previous)[id] +
-    schedule.service.reduce((s, stage) => s + (stage.stops.length ? stage.doorAt / 60 : 0), 0)
-  )
+  const limits = version >= 5 ? commute : version === 4 ? activeSeconds : previous
+  return limits[id] + schedule.service.reduce((s, stage) => s + (stage.stops.length ? stage.doorAt / 60 : 0), 0)
 }
 export function paceResult(r: Run) {
   if (!r.schedule || r.planVersion < 3 || r.status !== 'office') return null

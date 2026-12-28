@@ -157,8 +157,10 @@ it('Личная цель включает каждый перегон и штр
   const r = createRun('ranked', 89, 20, 1, 'serega', undefined, '', 'R08')
   r.status = 'office'
   const limit = paceLimit(r.route, r.schedule!)
+  expect(limit - paceLimit(r.route, r.schedule!, 4)).toBe(21)
+  expect(limit - paceLimit(r.route, r.schedule!, 3)).toBe(30)
   expect(limit).toBe(
-    97 + r.schedule!.service.reduce((sum, s, i) => sum + (r.plan[i] === 'car' ? s.wait : 0), 0)
+    108 + r.schedule!.service.reduce((sum, s, i) => sum + (r.plan[i] === 'car' ? s.wait : 0), 0)
   )
   r.tick = limit * 60 - 120
   r.penalties = 120
