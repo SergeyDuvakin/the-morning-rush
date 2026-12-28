@@ -30,6 +30,8 @@ export const extras = () => ({
   floorsEnergy: 100,
   found: 0,
   bird: 0,
+  flock: 0,
+  busStart: 0,
   boss: 0
 })
 const extraSchema = z.object({
@@ -59,9 +61,11 @@ const extraSchema = z.object({
   floorsEnergy: nat.lte(100).default(100),
   found: nat.lte(2).default(0),
   bird: nat.default(0),
+  flock: nat.default(0),
+  busStart: nat.default(0),
   boss: nat.lte(2)
 })
-const point = z.object({ x: z.number().min(0).max(448), y: z.number().min(0).max(207) })
+const point = z.object({ x: z.number().min(-490).max(480), y: z.number().min(0).max(207) })
 export type Point = z.infer<typeof point>
 const velocity = z.number().min(-256).max(256)
 const passenger = point.extend({
@@ -87,7 +91,7 @@ export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed
 export const runSchema = z
   .object({
     extra: extraSchema.default(extras),
-    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     schedule: timetableSchema.optional(),
     route: z.enum(routeIds),
     hero: z.enum(heroIds),
@@ -158,7 +162,13 @@ export const runSchema = z
     (r) =>
       r.plan[r.index] === r.zone &&
       r.left <= r.total &&
-      (r.planVersion !== 3 || r.extra.counter) &&
+      (r.player.x >= 0 || (r.planVersion === 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
+      (!r.extra.busStart ||
+        (r.planVersion === 4 &&
+          r.zone === 'bus' &&
+          r.extra.busStart <= r.elapsed &&
+          r.elapsed - r.extra.busStart <= 480)) &&
+      (r.planVersion < 3 || r.extra.counter) &&
       (!r.extra.issuing ||
         (r.zone === 'gate' &&
           !r.extra.issued &&
@@ -204,12 +214,15 @@ export const doors = (r: Run) =>
 export const opening = (r: Run) =>
   r.zone === 'platform' ? doors(r) + Math.max(0, Math.floor((r.elapsed - doors(r)) / 720)) * 720 : doors(r)
 export const atDoor = (p: Point) => Math.abs(p.x - 331) <= 14 && p.y >= 100 && p.y <= 116
+export const carOrigin = (r: Run) => (r.zone === 'car' && r.player.x < 0 ? -448 : 0)
+export const localPoint = (r: Run, target: Point) =>
+  carOrigin(r) ? { x: target.x - 448, y: target.y } : target
 export const byDoor = (r: Run) =>
-  atDoor(r.player) ||
-  (r.selectedDoor && Math.abs(r.player.x - 331) <= 17 && r.player.y >= 100 && r.player.y <= 119)
+  atDoor({ x: r.player.x - carOrigin(r), y: r.player.y }) ||
+  (r.selectedDoor && Math.abs(r.player.x - carOrigin(r) - 331) <= 17 && r.player.y >= 100 && r.player.y <= 119)
 // Сначала выходят пассажиры. На загруженных платформах остаётся от 5 до 8 с.
 export function boardingTicks(r: Run) {
-  if (r.zone !== 'platform' || r.planVersion !== 3 || r.route === 'R01') return 480
+  if (r.zone !== 'platform' || r.planVersion < 3 || r.route === 'R01') return 480
   return 480 - 60 * Math.min(3, Math.floor(Number(r.route.slice(-1)) / 2))
 }
 export const doorOpen = (r: Run) => r.elapsed >= opening(r) && r.elapsed < opening(r) + boardingTicks(r)

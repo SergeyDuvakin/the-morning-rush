@@ -1,5 +1,6 @@
+import { onBus, busAge, BUS_RIDE, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
-import { type Run, distance, clamp } from './model'
+import { type Run, distance, clamp, pole, localPoint } from './model'
 import { station } from '../content/catalog'
 const mark = (x: number, y = 117) => ({ x, y })
 const stop = mark(306),
@@ -48,7 +49,7 @@ export function cityGoal(r: Run) {
   const x = r.extra
   switch (r.zone) {
     case 'bus':
-      return stop
+      return onBus(r) ? pole : stop
     case 'transfer':
       return r.player.x < 234 ? mark(240, laneY(r)) : end
     case 'mcd':
@@ -69,6 +70,7 @@ export function otherAction(r: Run) {
       if (hasFind(r) && near(r, findSpot, 16)) return 'Подобрать'
       break
     case 'bus':
+      if (onBus(r)) return r.comfort ? 'Держусь' : near(r, pole, 19) ? 'Держаться' : ''
       if (near(r, van) && money(r) >= 8) return e.taxi ? 'Да · 8 монет' : 'Такси · 8'
       if (near(r, stop)) return 'В автобус'
       break
@@ -78,7 +80,7 @@ export function otherAction(r: Run) {
       if (near(r, train)) return e.validated ? 'Войти' : 'Рискнуть'
       break
     case 'car':
-      if (railTrip(r) && near(r, mark(265, 111)) && !e.charged) return 'Зарядить'
+      if (railTrip(r) && near(r, localPoint(r, mark(265, 111))) && !e.charged) return 'Зарядить'
       break
     case 'transfer':
       if (!e.secret && near(r, secret)) return 'Находка'
@@ -107,6 +109,14 @@ export function otherHint(r: Run) {
     t = r.elapsed
   switch (r.zone) {
     case 'bus':
+      if (onBus(r)) {
+        const t = busAge(r)
+        if (t >= BUS_RIDE - 60) return 'Метро · выходим'
+        if (!r.comfort && t >= 240 && t < 300) return '! Тормозим · держись'
+        return (
+          (r.comfort ? 'Держишься' : 'К поручню') + ' · метро через ' + Math.ceil((BUS_RIDE - t) / 60) + ' с'
+        )
+      }
       return e.taxi
         ? 'Едем на такси за 8 монет?'
         : busHere(r)
@@ -160,6 +170,10 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
   const e = r.extra,
     t = r.elapsed,
     p = r.player
+  if (outdoors(r)) {
+    if (extension(r)) aroundWorks(r, p)
+    if (!e.flock && Math.hypot(p.x - 122, (p.y - 156) * 0.79) <= 46) e.flock = r.tick + 1
+  }
   if (e.waiting > 0 && --e.waiting === 0) return true
   switch (r.zone) {
     case 'street1': {
@@ -168,7 +182,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         note('Находка! +5 очков при победе')
       }
       const event = r.schedule?.event
-      if (event === 'pigeons' && !e.bird && p.x >= 258) {
+      if (event === 'pigeons' && !e.bird && near(r, mark(304, 142), 52)) {
         e.bird = r.tick + 1
         note('Голуби, берегись!')
       }
@@ -193,6 +207,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
       break
     }
     case 'bus':
+      if (onBus(r)) return busAge(r) >= BUS_RIDE
       if (!near(r, van)) e.taxi = false
       if (a === 'Такси · 8') e.taxi = true
       if (a === 'Да · 8 монет' && money(r) >= 8) {
@@ -200,9 +215,24 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         return true
       }
       if (a === 'В автобус' && !busHere(r) && busMotion(r).wait > 6) note('Подожди автобус')
-      if (timedEntry(r, a === 'В автобус', busMotion(r), near(r, stop))) return true
+      if (timedEntry(r, a === 'В автобус', busMotion(r), near(r, stop))) {
+        if (r.planVersion < 4) return true
+        e.busStart = t + 1
+        e.taxi = false
+        r.focus = null
+        r.buffer = 0
+        r.noticeUntil = 0
+        Object.assign(p, { x: 113, y: 133, vx: 0, vy: 0 })
+        for (const a of r.people) {
+          a.x = 66 + ((a.id * 73) % 323)
+          a.y = 136 + (a.id % 3) * 15
+          a.home = { x: a.x, y: a.y }
+          a.lane = a.offset = a.told = a.yielding = 0
+        }
+        break
+      }
       if (p.x >= 385 && p.y > 148) {
-        if (!e.waiting) e.waiting = 360
+        if (!e.waiting) e.waiting = r.planVersion === 4 ? 810 : 360
         note('Пешком · ещё ' + Math.ceil(e.waiting / 60) + ' с')
       }
       break

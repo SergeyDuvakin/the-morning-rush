@@ -1,3 +1,4 @@
+import { extension, exchanging, barrier, passY } from './space'
 import { type Run, clamp, distance, doors } from './model'
 import { planDay } from './timetable'
 export function dailyNews(route: Run['route'], day: number, seed: number) {
@@ -28,10 +29,13 @@ export function dailyNews(route: Run['route'], day: number, seed: number) {
 export function riskZone(r: Run) {
   if (r.route === 'R01' || r.zone !== 'street2') return null
   const lane = r.seed % 2 === 0 ? 153 : 127
-  const cycle = 270 - Number(r.route.slice(-1)) * 10
+  const size = extension(r)
+  const cycle = 270 - Number(r.route.slice(-1)) * 10 + Math.round(size / 3.2)
   const phase = (r.elapsed + (r.seed % 97)) % cycle
   const x = 476 - 3.2 * (phase - 30)
-  return { x, y: lane, warning: phase < 30 }
+  const detour = Math.min(1, Math.max(0, (130 - Math.abs(x - barrier(r))) / 85))
+  const y = size ? lane + (passY(r) - lane) * detour : lane
+  return { x, y, warning: phase < 30 }
 }
 export function expressCrowd(r: Run) {
   if (r.zone !== 'car' || r.mode === 'quick' || r.mode === 'tutorial' || r.route === 'R01') return
@@ -39,7 +43,7 @@ export function expressCrowd(r: Run) {
     before = doors(r) - r.elapsed,
     elapsed = r.elapsed
   for (const a of r.people) {
-    if (a.yielding || a.told) continue
+    if (a.yielding || a.told || a.x < 0 || exchanging(r, a)) continue
     if (a.id === 2 || a.id === 3) {
       if (elapsed > 370 && elapsed < 655 && r.comfort !== 3) {
         a.home.x = 215 + (a.id === 2 ? -13 : 13)
@@ -51,13 +55,13 @@ export function expressCrowd(r: Run) {
     }
     if (a.id >= 5 && a.id < (r.schedule?.service[r.index]?.rush ? 15 : 12)) {
       if (before > 360 && local >= 440) {
-        a.home.x = 281 + ((a.id * 31) % 89)
-        a.home.y = local >= 570 ? 105 : 145
+        a.home.x = 251 + ((a.id * 31) % 122)
+        a.home.y = local >= 570 ? 135 + (a.id % 3) * 16 : 145
       } else if (elapsed > 720 && local < 200 && before > 850) {
         a.home.x = 120 + ((a.id * 47) % 180)
         a.home.y = 137 + (a.id % 3) * 13
       } else if (before <= 370) {
-        a.home.x = before > -80 ? 290 + (a.id - 5) * 10 : 354
+        a.home.x = before > -80 ? 271 + (a.id - 5) * 13 : 277 + (a.id % 5) * 24
         a.home.y = before <= -80 ? 163 : before > 145 ? 144 : Math.max(100, 144 - (145 - before) * 0.32)
       }
     }

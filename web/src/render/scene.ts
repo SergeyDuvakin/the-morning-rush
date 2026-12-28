@@ -1,3 +1,6 @@
+import { brush } from './art'
+import { busInterior, gangway, railDoors, stairway, stopLabel } from './transit'
+import { camera, extension, inStation, onBus, incline } from '../sim/space'
 import { needsDesk } from '../sim/goals'
 import { tracks } from './depth'
 import { seating } from './bench'
@@ -7,11 +10,23 @@ import { railTrip, serviceMotion } from '../sim/city'
 import { station } from '../content/catalog'
 import { otherScene, roadside } from './city'
 import type { Brush } from './art'
-import { type Run, doorOpen, opening, boardingTicks, doors } from '../sim/model'
+import { type Run, doorOpen, boardingTicks, doors } from '../sim/model'
 const night = '#14172c',
   gold = '#ffcc4a',
   lamp = '#fff6ce'
-function tiles({ rect }: Brush, wall = true) {
+const floors = new Map<boolean, HTMLCanvasElement>()
+function tiles(b: Brush, wall = true) {
+  let bg = floors.get(wall)
+  if (!bg) {
+    bg = document.createElement('canvas')
+    bg.width = 448
+    bg.height = 207
+    makeTiles(brush(bg.getContext('2d')!), wall)
+    floors.set(wall, bg)
+  }
+  b.c.drawImage(bg, 0, 0)
+}
+function makeTiles({ rect }: Brush, wall: boolean) {
   rect(0, 0, 448, 207, '#675e73')
   for (let row = 0; row < 8; row++) {
     const y = 95 + 10 * row + Math.floor(row * row * 0.83),
@@ -40,10 +55,10 @@ function tiles({ rect }: Brush, wall = true) {
     for (let j = 0; j < 20; j++) rect(x - j, 34 + j * 4, 44 + j * 2, 4, '#ffec8a19')
   }
 }
-function rail(b: Brush, r: Run, time: number) {
+function rail(b: Brush, r: Run, time: number, previous = false) {
   const { draw, rect, sign } = b,
     car = r.zone === 'car',
-    open = doorOpen(r)
+    open = doorOpen(r) || inStation(r)
   tiles(b, false)
   rect(0, 0, 448, 98, night)
   const first = doors(r)
@@ -70,7 +85,16 @@ function rail(b: Brush, r: Run, time: number) {
       rect(x, 38, 2, 68, '#372e3e')
       rect(x + 1, 38, 2, 68, '#fae3bb')
     }
-    seating(b, r)
+    // Скрываем повторяющиеся фрагменты рекламного растра по линии окон.
+    if (!railTrip(r)) {
+      rect(0, 39, 448, 20, '#ddc9ae')
+      rect(0, 57, 448, 2, '#947986')
+      for (let x = 14; x < 448; x += 90) {
+        rect(x, 40, 52, 5, night)
+        rect(x + 1, 41, 50, 3, lamp)
+      }
+    }
+    seating(b, r, r.player.x < 0 === previous)
     if (!open && !railTrip(r)) {
       for (let x = 0; x < 448; x += 100) {
         const slide = (Math.floor(time / 2) + x) % 37
@@ -79,7 +103,7 @@ function rail(b: Brush, r: Run, time: number) {
     }
   } else {
     tracks(b, false)
-    for (let x = 282; x > -350; x -= 166) draw('tr', 'metro_ext', x + train.shift, 38)
+    for (let x = 279; x > -350; x -= 166) draw('tr', 'metro_ext', x + train.shift, 38)
     rect(0, 97, 448, 6, night)
     rect(0, 104, 448, 3, gold)
     for (let x = 0; x < 448; x += 15) rect(x, 108, 8, 2, '#d9b047')
@@ -91,97 +115,73 @@ function rail(b: Brush, r: Run, time: number) {
     rect(x, 38, 49, 9, '#fff18023')
   }
   sign(
-    r.mode === 'quick' ? 'ВЫХОД  →' : car ? station(r.plan, r.index).toUpperCase() : 'ПРОСПАЛЬНАЯ',
-    171,
+    r.mode === 'quick'
+      ? 'ВЫХОД  →'
+      : car
+        ? stopLabel(r) || station(r.plan, r.index).toUpperCase()
+        : 'ПРОСПАЛЬНАЯ',
+    car ? 171 : 188,
     32,
     104,
     '#a1264b'
   )
-  let yieldAtStop = false
+
   if (car && r.mode !== 'quick' && r.mode !== 'tutorial') {
     const stop = lineStop(r)
     if (stop) {
       const size = stop.names.length
-      rect(94, 47, 38, 12, night)
-      rect(98, 52, 29, 2, '#597085')
+      rect(172, 47, 38, 12, night)
+      rect(176, 52, 29, 2, '#597085')
       for (let i = 0; i < size; i++) {
-        const x = 98 + (i * 26) / Math.max(size - 1, 1)
+        const x = 176 + (i * 26) / Math.max(size - 1, 1)
         rect(x, 51, 4, 4, i < stop.index ? '#72ffd0' : i === stop.index ? gold : lamp)
       }
       sign(
         stop.final ? 'К № 2 →' : 'ЕЩЁ ' + (size - stop.index) + ' ОСТ.',
-        132,
+        210,
         47,
-        55,
+        65,
         night,
         stop.final ? gold : lamp
       )
-      yieldAtStop = !stop.final && stop.remaining <= 2
     }
   }
-  const pulse = r.elapsed >= opening(r) - 180
+
   if (!car && Math.abs(train.shift) > 0.5) {
     sign('№ 2', 311, 33, 40, night, gold)
     sign(train.shift < 0 ? 'ПОЕЗД ПРИБЫВАЕТ' : 'ПОЕЗД ОТПРАВЛЯЕТСЯ', 24, 44, 132)
     return
   }
-  rect(313, 46, 36, 53, '#646682')
-  rect(312, 46, 38, 3, open ? '#70ffd0' : pulse ? gold : '#a9adb9')
-  rect(315, 98, 32, 2, open ? '#70ffd0' : pulse ? gold : '#ceabba')
-  if (open) for (let i = 0; i < 14; i++) rect(316 - i * 0.5, 100 + i, 30 + i, 1, '#ffe49040')
-  rect(316, 49, 30, 49, '#212238')
-  if (open) {
-    rect(317, 55, 28, 41, '#ffc980')
-    rect(318, 59, 26, 17, '#ffe8a6')
-    rect(318, 82, 26, 14, '#c69577')
-    for (let j = 0; j < 3; j++) rect(318, 88 + 4 * j, 26, 1, '#875969')
-  } else {
-    draw(
-      'tr',
-      'metro_door_' +
-        (opening(r) - r.elapsed <= 12 && opening(r) > r.elapsed
-          ? Math.min(2, Math.floor((12 - opening(r) + r.elapsed) / 4))
-          : 0),
-      318,
-      52
-    )
-    rect(330, 50, 2, 46, night)
-  }
-  if (yieldAtStop) sign('ПРОПУСТИ', 300, 33, 62, '#923651')
-  else
-    sign(open ? (car ? 'ВЫХОД' : 'ВХОД') : '№ 2', 311, 33, 40, open ? '#106148' : '#1c2546', open ? lamp : gold)
-}
-function escalator({ rect, sign }: Brush, t: number) {
-  rect(0, 0, 448, 207, '#23243d')
-  for (let x = 0; x < 448; x += 45) {
-    rect(x, 0, 4, 97, '#534960')
-    for (let j = 0; j < 12; j++) rect(x + 5 - j, 49 + j * 4, 31 + j * 2, 4, '#edc3a312')
-    rect(x + 6, 44, 29, 4, lamp)
-    rect(x + 6, 48, 29, 30, '#ffd77b17')
-  }
-  for (const y of [92, 130, 174]) {
-    rect(0, y, 448, 7, night)
-    rect(0, y + 1, 448, 3, '#db5971')
-    if (y !== 174) {
-      rect(0, y + 7, 448, 31, '#82788a')
-      for (let x = -12 + (Math.floor(t / 3) % 12); x < 448; x += 12) {
-        for (let i = 0; i < 31; i += 2) rect(x + Math.round(i * 0.16), y + 7 + i, 2, 2, '#353249')
-        for (let i = 0; i < 31; i += 2) rect(x + 2 + Math.round(i * 0.16), y + 7 + i, 1, 2, '#c89b73')
-      }
-    }
-  }
-  sign('ИДИ  →', 94, 65, 56)
-  sign('СТОЙ  →', 296, 65, 61)
+  railDoors(b, r)
 }
 export function scene(b: Brush, r: Run, t: number) {
   const { rect, sign, draw } = b
+  if (onBus(r)) {
+    tiles(b, false)
+    busInterior(b, r, t)
+    return
+  }
   if (r.zone.startsWith('street') || r.zone === 'bus') {
     outside(b, r, t)
     roadside(b, r, t)
     return
   }
-  if (r.zone === 'car' || r.zone === 'platform') return rail(b, r, t)
-  if (r.zone === 'escalator') return escalator(b, t)
+  if (r.zone === 'car' || r.zone === 'platform') {
+    const view = camera(r)
+    if (view > -448) rail(b, r, t)
+    if (view < 0) {
+      b.c.save()
+      b.c.translate(-448, 0)
+      b.c.beginPath()
+      b.c.rect(0, 0, 448, 207)
+      b.c.clip()
+      rail(b, r, t, true)
+      b.c.restore()
+    }
+    if (extension(r) && view >= -448 && view <= 0) gangway(b)
+    return
+  }
+  if (r.zone === 'escalator' || incline(r)) return stairway(b, r, t)
   tiles(b)
   if (r.zone !== 'gate' && r.zone !== 'exit') return otherScene(b, r, t)
   if (r.zone === 'gate') {

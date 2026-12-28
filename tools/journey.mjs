@@ -39,6 +39,7 @@ try {
   const move = { ...(await spot('.stick')), id: 0 },
     push = { ...(await spot('[data-control=push]')), id: 1 }
   const touch = (type, ...touchPoints) => cd.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const initialX = (await state()).player.x
   await touch('touchStart', move)
   move.x += 55
   await touch('touchMove', move)
@@ -48,7 +49,7 @@ try {
   await p.waitForTimeout(95)
   const moving = await state()
   console.log('Touch', moving.player.x, moving.cool)
-  assert(moving.player.x > 85 && moving.cool > 0, 'two pointers')
+  assert(moving.player.x > initialX + 3 && moving.cool > 0, 'two pointers')
   await touch('touchCancel')
   await p.waitForTimeout(250)
   assert(Math.abs((await state()).player.vx) < 1)

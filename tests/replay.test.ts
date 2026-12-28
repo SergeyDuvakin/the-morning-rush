@@ -2,7 +2,7 @@ import { it, expect } from 'vitest'
 import { createRun, arrive } from '../web/src/sim/plan'
 import { step } from '../web/src/sim/step'
 import { command } from '../web/src/sim/bot'
-import { idle, door, runSchema, type Run } from '../web/src/sim/model'
+import { idle, door, doors, runSchema, type Run } from '../web/src/sim/model'
 import { populate } from '../web/src/sim/crowd'
 import { fresh } from '../web/src/domain/profile'
 import { parseProfile } from '../web/src/storage/store'
@@ -56,7 +56,7 @@ it('T10 • missed stop, depot, deadline', () => {
   const car = () => {
     const r = createRun('ranked', 11, 1, 1)
     arrive(r, 4)
-    r.elapsed = 2159
+    r.elapsed = doors(r) + 1080 - 1
     return r
   }
   const r = car()

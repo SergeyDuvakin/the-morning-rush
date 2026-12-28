@@ -1,8 +1,10 @@
+import { incline, onBus, inStation, busAge } from './space'
 import { brace } from './approach'
 import { keepClear } from './traffic'
 import { nextBeat } from './timetable'
 import {
   type Input,
+  localPoint,
   type Run,
   byDoor,
   distance,
@@ -185,7 +187,8 @@ export function step(r: Run, input: Input): Event[] {
     } else if (p.x >= 248 && p.x < 276) p.y = clamp(p.y, 115, 151)
     next = p.x >= 355 && r.paid
   }
-  if (zone === 'escalator' || zone === 'exit') next = p.x >= 355
+  if (zone === 'escalator' || zone === 'exit')
+    next = incline(r) > 0 ? p.y >= 172 : incline(r) < 0 ? p.y <= 101 : p.x >= 355
   if (zone === 'platform' || zone === 'car') {
     if (t === opening(r) || t === opening(r) - 60) emit('door')
     r.selectedDoor = byDoor(r)
@@ -203,6 +206,21 @@ export function step(r: Run, input: Input): Event[] {
       }
     } else r.buffer = 0
   }
+  if (onBus(r)) {
+    if (r.extra.busStart === t + 1) emit('go')
+    if (action === 'Держаться' && !r.comfort) {
+      r.comfort = 1
+      Object.assign(p, pole, { vx: 0, vy: 0, dir: 1 })
+      brace(r, input)
+    }
+    if (r.comfort && ++r.hold === 30) {
+      emit('hold')
+      r.tally.gripped = true
+      r.tally.bestComfort = Math.max(1, r.tally.bestComfort)
+    }
+    if (busAge(r) === 240) emit('alarm')
+    if (busAge(r) === 360) emit('door')
+  }
   if (zone === 'car' && r.mode !== 'quick') {
     if (action === 'Проснуться') {
       r.asleep = false
@@ -216,7 +234,7 @@ export function step(r: Run, input: Input): Event[] {
       if (rank !== r.comfort) {
         r.hold = 0
         r.comfort = rank
-        Object.assign(p, rank === 3 ? seat : rank === 2 ? corner : pole)
+        Object.assign(p, localPoint(r, rank === 3 ? seat : rank === 2 ? corner : pole))
         p.dir = 1
         brace(r, input)
         p.vx = p.vy = 0
@@ -241,9 +259,7 @@ export function step(r: Run, input: Input): Event[] {
     }
     if (t % 720 === 510 && t < doors(r)) emit('alarm')
     if (nextBeat(r) && t < doors(r) && !r.comfort && r.hero !== 'gena') {
-      p.x = Math.max(54, p.x - 16)
-      r.focus = null
-      r.selectedDoor = byDoor(r)
+      if (!r.selectedDoor) r.focus = null
       r.nerves = Math.max(0, r.nerves - 8)
     }
     if (r.mode !== 'tutorial') {
@@ -258,7 +274,7 @@ export function step(r: Run, input: Input): Event[] {
     }
   }
   if (zone === 'street2' && (action === 'В офис' || action === 'Войти в БЦ')) next = true
-  if (zone === 'car' && t > 0 && t % 720 === 0 && t < doors(r) && r.mode !== 'tutorial') emit('door')
+  if (inStation(r) && t % 720 === 570) emit('door')
   if (!r.left && r.mode !== 'weekend') r.status = 'late'
   if (next && r.status === 'active') {
     advance(r)

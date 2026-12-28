@@ -64,7 +64,7 @@ export class Game {
       const events = step(r, i)
       for (const e of events) {
         this.sound.cue(e.cue)
-        if (['hold', 'ticket', 'farewell'].includes(e.cue)) checkpoint = true
+        if (['hold', 'ticket', 'farewell', 'go'].includes(e.cue)) checkpoint = true
       }
       if (r.status !== 'active') {
         this.stop()

@@ -16,18 +16,28 @@ export async function inspect() {
     const r = createRun(
       outing < 0 ? 'ranked' : 'weekend',
       25,
-      8,
+      key === 'rain' ? 9 : 8,
       1,
       'serega',
       undefined,
       '',
-      zone === 'mcd' ? 'R07' : 'R08',
+      zone === 'mcd' ? 'R07' : key === 'belt' ? 'R01' : 'R08',
       Math.max(0, outing)
     )
     arrive(r, r.plan.indexOf(zone))
     const near = key === 'board' || key === 'waiting'
     const until = near ? doors(r) + (key === 'board' ? 45 : -20) : t
     for (let i = 0; i < until; i++) step(r, idle)
+    if (['green', 'cars', 'turn', 'rain', 'scooter', 'van'].includes(key)) r.player.x = 155
+    if (key === 'passage') r.player.x = -5
+    if (key === 'neighbour') r.player.x = -272
+    if (key === 'work') r.player.x = -166
+    if (key === 'ride') {
+      Object.assign(r.player, { x: 306, y: 117 })
+      step(r, { ...idle, action: 'В автобус' })
+      for (let j = 0; j < 68; j++) step(r, { x: 1, y: 0 })
+      step(r, { ...idle, action: 'Держаться' })
+    }
     if (near) Object.assign(r.player, { x: 307, y: 121 })
     if (key === 'desk') Object.assign(r.player, desk)
     if (key === 'grip' || key === 'sit' || key === 'gave') {
@@ -77,5 +87,15 @@ export async function inspect() {
   render('car', 380, 'sit')
   render('car', 380, 'gave')
   render('shop', 0, 'bag')
+  render('bus', 237, 'ride')
+  render('street1', 98, 'turn')
+  render('street1', 105, 'rain')
+  render('street2', 85, 'work')
+  render('street2', 184, 'van')
+  render('escalator', 96, 'belt')
+  render('car', 308, 'passage')
+  render('car', 253, 'neighbour')
+  render('car', 611, 'leaving')
+  render('car', 684, 'entering')
   return frames
 }

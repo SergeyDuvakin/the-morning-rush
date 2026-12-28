@@ -1,4 +1,10 @@
-type Sheet = { url: string; map: Record<string, [number, number, number, number]>; img: HTMLImageElement }
+import { lettering } from './letters'
+type Sheet = {
+  mirror?: HTMLCanvasElement
+  url: string
+  map: Record<string, [number, number, number, number]>
+  img: HTMLImageElement
+}
 const sheets: Record<string, Sheet> = {}
 export async function loadArt() {
   const response = await fetch('./art/frames.json')
@@ -33,6 +39,20 @@ export function brush(c: CanvasRenderingContext2D) {
     const f = frame(sheet, key)
     x = Math.round(x)
     y = Math.round(y)
+    if (flip && sheet === 'ch' && scale === 1) {
+      const src = sheets[sheet]!
+      if (!src.mirror) {
+        const surface = (src.mirror = document.createElement('canvas'))
+        surface.width = f.img.width
+        surface.height = f.img.height
+        const ctx = surface.getContext('2d')!
+        ctx.translate(surface.width, 0)
+        ctx.scale(-1, 1)
+        ctx.drawImage(f.img, 0, 0)
+      }
+      c.drawImage(src.mirror, src.mirror.width - f.x - f.w, f.y, f.w, f.h, x, y, f.w, f.h)
+      return
+    }
     if (flip) {
       c.save()
       c.translate(x + f.w * scale, y)
@@ -45,10 +65,7 @@ export function brush(c: CanvasRenderingContext2D) {
   function sign(text: string, x: number, y: number, w: number, color = '#17243a', fg = '#fff6db') {
     rect(x - 1, y - 1, w + 2, 15, '#101522')
     rect(x, y, w, 12, color)
-    c.font = 'bold 9px Arial'
-    c.fillStyle = fg
-    c.textAlign = 'center'
-    c.fillText(text, x + w / 2, y + 9, w - 4)
+    lettering(c, text, x + 2, y + 2, w - 4, fg)
   }
   return { c, draw, sign, rect }
 }

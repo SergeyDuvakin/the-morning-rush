@@ -1,3 +1,4 @@
+import { incline } from '../sim/space'
 import { paceResult } from '../sim/pace'
 import { taskReason } from '../domain/task'
 import { btn, box, stars } from './cards'
@@ -135,10 +136,11 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
   const tips: Partial<Record<Run['zone'], string>> = {
     street1: 'Дождись зелёного, переходи по зебре.',
     gate: 'Забери жетон в кассе, затем опусти его в турникет. С проездным можно сразу к турникету.',
-    escalator: 'Иди по верхней дорожке.',
+    escalator: 'Иди пешком или стой на ленте.',
     platform: 'Дожидайся открытия перед дверью № 2.',
     car: 'Заранее подойди к двери и нажми «Выйти».',
-    exit: 'Иди вправо, к выходу № 2.',
+    exit: incline(r) ? 'Поднимайся вверх. Справа можно стоять на ленте.' : 'Иди вправо, к выходу № 2.',
+    bus: 'Автобус останавливается справа. Внутри подойди к поручню.',
     street2: 'Встань у вывески и нажми «В офис».'
   }
   return box(

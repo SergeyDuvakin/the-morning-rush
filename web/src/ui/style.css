@@ -1,5 +1,8 @@
 :root {
   color-scheme: dark;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   --ink: #17243a;
   --night: #101522;
   --paper: #fff6db;

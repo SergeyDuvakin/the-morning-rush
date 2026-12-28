@@ -1,7 +1,8 @@
+import { extension, lowerDetour, barrier, camera } from '../sim/space'
 import { brush, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { green, lightTime } from '../sim/traffic'
-import { cars, boulevard } from './traffic'
+import { boulevard } from './traffic'
 import { asForecast } from '../sim/timetable'
 
 const ink = '#201d38',
@@ -116,9 +117,9 @@ function backdrop(b: Brush, first: boolean, rain: boolean) {
     rect(195, 51, 46, 15, ink)
     rect(199, 48, 38, 2, '#ffd396')
     for (let i = 0; i < 3; i++) rect(201 + i * 13, 54, 7, 2, cream)
-    for (let y = 63; y < 172; y++) {
+    for (let y = 63; y < 162; y++) {
       const hw = 12 + (y - 63) * 0.31
-      rect(218 - hw, y, hw * 2 + 1, 1, y < 92 ? '#49455d' : y < 156 ? '#534e63' : '#333049')
+      rect(218 - hw, y, hw * 2 + 1, 1, y < 92 ? '#49455d' : y < 150 ? '#534e63' : '#43435a')
       for (const d of [-1, 1]) {
         const x = 218 + d * hw
         rect(x - 2, y, 4, 1, ink)
@@ -175,6 +176,101 @@ function entrance({ rect, sign }: Brush, r: Run) {
   rect(305, 61, 76, 2, cream)
 }
 
+// Первый квартал. Отдельные фасады и непрерывная мостовая с переходом на главную улицу.
+function block({ rect, sign }: Brush, first: boolean, rain: boolean) {
+  rect(0, 0, 448, 163, rain ? '#7b849e' : '#ffb083')
+  rect(0, 28, 448, 45, rain ? '#b3b0ae' : '#ffdc9d')
+  for (let i = 0; i < 19; i++) {
+    const x = i * 24,
+      y = 12 + ((i * 31) % 23)
+    rect(x, y, 23, 60, '#a57783')
+    rect(x + 2, y - 3, 6, 3, '#a57783')
+    for (let k = 0; k < 12; k++) rect(x + 3 + (k % 4) * 5, y + 4 + Math.floor(k / 4) * 6, 2, 3, '#ffd7af')
+  }
+  for (const [x, w, top, wall] of [
+    [-5, 103, 30, '#795b75'],
+    [98, 94, 41, '#43637b'],
+    [192, 135, 23, '#a9554e'],
+    [327, 121, 34, '#72566f']
+  ] as const) {
+    rect(x, top, w, 102 - top, ink)
+    rect(x + 3, top + 3, w - 7, 97 - top, wall)
+    rect(x, top, w, 2, cream)
+    rect(x + 4, top + 4, w - 9, 3, '#0e122a60')
+    for (let i = 0; i < w - 17; i += 18) {
+      const u = x + i + 7
+      rect(u, top + 9, 13, 56 - top, ink)
+      rect(u + 2, top + 11, 9, 52 - top, i % 4 ? '#5e657e' : '#ffcb8b')
+      rect(u + 6, top + 10, 1, 55 - top, ink)
+      rect(u - 1, 64, 15, 2, '#eda482')
+    }
+    rect(x + 6, 69, w - 12, 31, ink)
+    for (let j = 0; j < w - 25; j += 16) {
+      rect(x + j + 9, 74, 14, 23, '#f1a063')
+      rect(x + j + 10, 76, 3, 17, '#ffdea2')
+      rect(x + j + 9, 89 - (j % 3), 14, 8 + (j % 3), '#744057')
+    }
+    rect(x + 9, 71, 22, 28, '#242135')
+    rect(x + 11, 73, 18, 17, '#4e5368')
+    rect(x + 25, 88, 2, 4, cream)
+    rect(x + 3, 68, w - 6, 5, '#40213b')
+    rect(x + 3, 67, w - 6, 2, cream)
+    rect(x + 5, 73, w - 11, 6, '#2816344a')
+  }
+  sign(first ? 'ДОМ  17' : 'ПОЧТА', 13, 52, 63, '#395375')
+  sign(first ? 'ЦВЕТЫ' : 'КНИГИ', 111, 53, 70, '#14634e')
+  sign(first ? 'БУЛОЧНАЯ' : 'ОПТИКА', 209, 48, 90, '#9b2b48')
+  sign(first ? 'АТЕЛЬЕ' : 'РЕМОНТ', 351, 51, 68, '#304759')
+  rect(0, 100, 448, 63, '#d1a183')
+  for (let j = 0; j < 6; j++) {
+    const y = 100 + 7 * j + j * j
+    rect(0, y, 448, 1, '#986d6b')
+    rect(0, y + 1, 448, 1, '#ffd3a0')
+    for (let i = 0; i < 8 + 2 * j; i++)
+      for (let x = -16; x < 449; x += 34) rect(x + 15 * (j % 2) - i * 0.68, y + i, 1, 1, '#ad7f70')
+  }
+  rect(0, 100, 448, 11, '#54355039')
+  for (const x of [88, 310]) {
+    rect(x - 12, 103, 32, 3, '#40203955')
+    rect(x, 52, 4, 52, ink)
+    rect(x + 1, 53, 1, 49, '#957883')
+    rect(x - 6, 48, 16, 13, ink)
+    rect(x - 4, 50, 12, 8, cream)
+    rect(x - 2, 51, 8, 5, '#fffada')
+    rect(x - 3, 45, 10, 3, ink)
+    for (let j = 0; j < 16; j++) rect(x - 5 - j, 61 + 3 * j, 14 + 2 * j, 3, '#fff8a61b')
+  }
+  for (const x of [59, 160, 262, 407]) {
+    rect(x - 1, 102, 31, 3, '#341d3a77')
+    rect(x, 93, 26, 10, ink)
+    rect(x + 2, 95, 22, 6, '#a05442')
+    for (let j = 0; j < 5; j++) {
+      rect(x + j * 5, 86 + (j % 2) * 4, 6, 9, '#26504a')
+      rect(x + j * 5, 86 + (j % 2) * 4, 5, 4, '#779954')
+      rect(x + j * 5 + 1, 86 + (j % 2) * 4, 2, 2, j % 2 ? cream : '#ff7b78')
+    }
+  }
+  if (rain) rect(0, 0, 448, 163, '#35446752')
+}
+function works(b: Brush, r: Run) {
+  const x = barrier(r),
+    y = lowerDetour(r) ? 108 : 133
+  const { rect, draw } = b
+  rect(x - 25, y + 1, 51, 21, '#624657')
+  rect(x - 23, y + 4, 47, 15, ink)
+  for (let i = 0; i < 4; i++) {
+    rect(x - 19 + 11 * i, y + 1, 7, 21, '#936351')
+    rect(x - 19 + 11 * i, y + 1, 2, 20, '#ebb072')
+  }
+  for (const d of [-1, 1]) {
+    rect(x + d * 20, y - 12, 3, 21, ink)
+    draw('pr', 'cone', x + d * 25 - 5, y + 11)
+  }
+  rect(x - 23, y - 13, 48, 10, ink)
+  rect(x - 22, y - 12, 46, 7, cream)
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) rect(x - 22 + j * 11 + i, y - 12 + i, 5, 1, '#d04636')
+  rect(x - 3, y - 17, 6, 4, '#ff9b37')
+}
 export function outside(b: Brush, r: Run, time: number) {
   const first = r.zone === 'street1',
     rain = asForecast(r) === 'Дождь'
@@ -188,10 +284,22 @@ export function outside(b: Brush, r: Run, time: number) {
     backdrop(brush(bg.getContext('2d')!), first, rain)
     backdrops.set(key, bg)
   }
+  if (camera(r) < 0) {
+    const blockKey = 'block' + key
+    let row = backdrops.get(blockKey)
+    if (!row) {
+      row = document.createElement('canvas')
+      row.width = 448
+      row.height = 207
+      block(brush(row.getContext('2d')!), first, rain)
+      backdrops.set(blockKey, row)
+    }
+    b.c.drawImage(row, -448, 0)
+    if (extension(r)) works(b, r)
+  }
   b.c.drawImage(bg, 0, 0)
   if (r.zone !== 'bus') entrance(b, r)
   if (first) {
-    cars(b, r)
     const go = green(r),
       color = go ? '#58ff9b' : '#ff5169'
     rect(165, 76, 4, 44, ink)
@@ -213,7 +321,30 @@ export function outside(b: Brush, r: Run, time: number) {
     if (!r.extra.coffee && r.route !== 'R01') draw('pr', 'coffee_0', 181, 90)
     draw('pr', 'puddle', 158, 119)
   }
-  draw('pg', 'pigeon_peck_' + (Math.floor(time / 27) % 2), 129, 143)
-  draw('pg', 'pigeon_stand_1', 106, 139, true)
-  boulevard(b, time)
+  const flight = r.extra.flock ? r.tick - r.extra.flock + 1 : 0
+  for (let i = 0; i < 2; i++) {
+    const a = Math.max(0, flight - i * 4)
+    if (a > 108 || (!time && a)) continue
+    const pose =
+      a > 12
+        ? 'fly_' + (Math.floor(a / 5) % 2)
+        : a
+          ? 'takeoff_' + Math.min(2, Math.floor(a / 4))
+          : 'peck_' + (Math.floor(time / 27 + i) % 2)
+    draw('pg', 'pigeon_' + pose, 106 + i * 23 + (i ? 1 : -1) * a * 1.35, 139 + i * 4 - a * 1.55, !i)
+  }
+  boulevard(b, r, time)
+}
+
+export function rainfall({ rect }: Brush, t: number) {
+  // Потоки разной глубины с независимым сдвигом на каждом пролёте капли.
+  for (let i = 0; i < 149; i++) {
+    const near = i % 7 === 0
+    const length = near ? 5 + (i % 2) : 1 + (i % 3)
+    const phase = i * 83 + t * (near ? 3.7 : 1.55 + (i % 5) * 0.25)
+    const y = (phase % 214) - 6
+    const x = (i * 197 + i * i * 23 + Math.floor(phase / 214) * 137 + 4480 - Math.floor(y * 0.15)) % 449
+    rect(x, y, 1, length, near ? '#c4efff99' : '#d6edff60')
+    if (near) rect(x - 1, y + length, 1, 2, '#c4efff72')
+  }
 }

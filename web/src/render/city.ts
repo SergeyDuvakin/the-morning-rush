@@ -1,3 +1,4 @@
+import { camera } from '../sim/space'
 import { tracks, park } from './depth'
 import { streetY } from './street'
 import { asForecast, laneY } from '../sim/timetable'
@@ -13,13 +14,22 @@ export function roadside(b: Brush, r: Run, time: number) {
   const { rect, sign, draw } = b
   if (r.zone === 'bus') {
     const { open, shift } = busMotion(r)
-    rect(0, 94, 448, 12, '#414157')
+    rect(0, 89, 448, 17, '#414157')
+    for (let i = 0; i < 448; i += 29) rect(i, 97, 16, 1, '#e1c896')
     rect(0, 106, 448, 2, '#ffde83')
-    draw('tr', open ? 'bus_ext_open' : 'bus_ext', 199 + shift, 57)
+    // Такси в отдельном ближнем кармане. Подъезжающий автобус проходит за ним.
+    rect(100, 96, 99, 15, '#34334b')
+    rect(99, 109, 102, 3, '#ffd289')
+    rect(106, 107, 81, 1, '#ffcd56')
+    draw('tr', open ? 'bus_ext_open' : 'bus_ext', 199 + shift, 48)
     sign('№ 42  •  МЕТРО', 213, 39, 84)
     sign(open ? 'ВХОД' : 'ЖДИ', 299, 39, 40, navy, open ? mint : gold)
-    if (open) rect(295, 105, 24, 2, mint)
-    draw('tr', 'taxi', 118, 101)
+    if (open) {
+      rect(295, 95, 24, 11, navy)
+      for (let j = 0; j < 3; j++) rect(295, 96 + j * 3, 24, 2, '#a8b8b2')
+      rect(295, 105, 24, 2, mint)
+    }
+    draw('tr', 'taxi', 117, 81, false, 1.08)
     sign('ТАКСИ  •  8', 122, 48, 57, '#deb042', navy)
     sign('ПЕШКОМ →', 352, 48, 69)
     return
@@ -64,14 +74,11 @@ export function roadside(b: Brush, r: Run, time: number) {
         rect(x + 2, y - 9, 7, 1, '#fff')
       }
     }
-    if (asForecast(r) === 'Дождь')
-      for (let i = 0; i < 60; i++)
-        rect((i * 149 + Math.floor(time / 4)) % 448, (i * 31 + time * 2) % 207, 1, 6, '#bddff883')
   } else {
     const bike = riskZone(r)
     if (bike?.warning) {
-      sign('! ←', 384, streetY(bike.y) - 20, 29, '#a82d43')
-      for (let i = 0; i < 5; i++) rect(368 - 18 * i, streetY(bike.y), 9, 2, '#ee5b4b')
+      sign('! ←', camera(r) + 384, streetY(bike.y) - 20, 29, '#a82d43')
+      for (let i = 0; i < 5; i++) rect(camera(r) + 368 - 18 * i, streetY(bike.y), 9, 2, '#ee5b4b')
     }
   }
 }

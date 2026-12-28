@@ -3,6 +3,10 @@ const keys = ['KeyA', 'KeyS', 'KeyD', 'KeyW', 'ArrowUp', 'ArrowDown', 'ArrowLeft
 export class Controller {
   private held = new Set<string>()
   private stick = -1
+  private pad?: HTMLElement
+  private originX = 0
+  private originY = 0
+  private travel = 0
   private x = 0
   private y = 0
   private buttons = new Map<number, { target: HTMLElement; action: string }>()
@@ -23,6 +27,12 @@ export class Controller {
       const id = target.dataset.control
       if (id === 'stick' && this.stick < 0) {
         this.stick = e.pointerId
+        this.pad = target
+        // Фиксируем геометрию до отпускания. Случайный сдвиг панели браузера не меняет направление.
+        const r = target.getBoundingClientRect()
+        this.originX = r.left + r.width / 2
+        this.originY = r.top + r.height / 2
+        this.travel = Math.max(16, Math.min(r.width, r.height) * 0.34)
         target.setPointerCapture(e.pointerId)
         this.move(e, target)
       } else if (id && id !== 'stick') {
@@ -31,7 +41,7 @@ export class Controller {
       }
     })
     root.addEventListener('pointermove', (e) => {
-      if (this.active() && e.pointerId === this.stick && e.target instanceof HTMLElement) this.move(e, e.target)
+      if (this.active() && e.pointerId === this.stick && this.pad) this.move(e, this.pad)
     })
     const release = (e: PointerEvent) => {
       const entry = this.buttons.get(e.pointerId)
@@ -91,14 +101,16 @@ export class Controller {
     })
   }
   private move(e: PointerEvent, target: HTMLElement) {
-    const r = target.getBoundingClientRect()
-    const dx = e.clientX - r.left - r.width / 2,
-      dy = e.clientY - r.top - r.height / 2
+    const dx = e.clientX - this.originX,
+      dy = e.clientY - this.originY
     const rotated = this.root.classList.contains('rotated')
-    const travel = Math.max(16, Math.min(r.width, r.height) * 0.34)
+    const travel = this.travel
     const len = Math.max(travel, Math.hypot(dx, dy))
     this.x = round((rotated ? dy : dx) / len)
     this.y = round((rotated ? -dx : dy) / len)
+    // Небольшой уход пальца поперёк прямого хода не срывает движение по полосе.
+    if (Math.abs(this.y) < 0.18 * Math.abs(this.x)) this.y = 0
+    if (Math.abs(this.x) < 0.18 * Math.abs(this.y)) this.x = 0
     const knob = target.querySelector<HTMLElement>('i')!
     knob.style.transform = 'translate(' + this.x * travel + 'px,' + this.y * travel + 'px)'
   }

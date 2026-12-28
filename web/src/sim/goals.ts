@@ -1,9 +1,11 @@
+import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, onBus } from './space'
 import { serviceHint, lineStop } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
 import { askedHint } from './pressure'
 import { station } from '../content/catalog'
 import {
   type Run,
+  localPoint,
   door,
   doors,
   byDoor,
@@ -36,7 +38,7 @@ function deskAction(r: Run) {
   return r.extra.issuing ? 'Выдача…' : r.initial.tokens ? 'Взять жетон' : 'Купить · 5'
 }
 export function seatDeadline(r: Run) {
-  const limit = r.planVersion !== 3 || r.route === 'R01' ? 900 : r.schedule?.service[r.index]?.rush ? 570 : 720
+  const limit = r.planVersion < 3 || r.route === 'R01' ? 900 : r.schedule?.service[r.index]?.rush ? 570 : 720
   return limit
 }
 export function ready(r: Run) {
@@ -54,9 +56,9 @@ export function context(r: Run) {
     if (byDoor(r) && r.mode !== 'tutorial') return 'Выйти'
     if (r.mode !== 'quick') {
       if (r.comfort === 3) return r.hold >= 30 ? 'Уступить' : 'Сажусь…'
-      if (distance(p, seat) < 19 && ready(r)) return 'Сесть'
-      if (distance(p, pole) < 19) return 'Держаться'
-      if (distance(p, corner) < 18) return 'В угол'
+      if (distance(p, localPoint(r, seat)) < 19 && ready(r)) return 'Сесть'
+      if (distance(p, localPoint(r, pole)) < 19) return 'Держаться'
+      if (distance(p, localPoint(r, corner)) < 18) return 'В угол'
     }
   }
   if (r.zone === 'street2' && p.x >= 322 && p.y <= 130)
@@ -66,6 +68,8 @@ export function context(r: Run) {
 const isLesson = (r: Run) => r.mode === 'tutorial'
 export function goal(r: Run) {
   const p = r.player
+  if (incline(r)) return inclineGoal(r)
+  if (detour(r)) return { x: barrier(r) + 67, y: passY(r) }
   const extra = cityGoal(r)
   if (extra) return extra
   switch (r.zone) {
@@ -78,7 +82,7 @@ export function goal(r: Run) {
     case 'platform':
       return isLesson(r) && !r.asked ? { x: 295, y: 111 } : door
     case 'car':
-      return isLesson(r) ? pole : door
+      return isLesson(r) ? pole : localPoint(r, door)
     case 'exit':
       return { x: 360, y: 122 }
     case 'street2':
@@ -104,7 +108,7 @@ export function actionPoint(r: Run) {
     case 'platform':
     case 'car':
     case 'street2':
-      return goal(r)
+      return detour(r) ? null : goal(r)
     default:
       return null
   }
@@ -115,8 +119,9 @@ export function highlight(r: Run, action: string) {
   if (action === 'Пропустите' && !(r.zone === 'platform' && r.mode === 'tutorial' && !r.asked)) return 'away'
   if (
     r.extra.issuing > 0 ||
-    ((r.zone === 'platform' || r.zone === 'car') && target === door && !doorOpen(r)) ||
-    (r.zone === 'bus' && !busHere(r)) ||
+    (onBus(r) && !!r.comfort) ||
+    ((r.zone === 'platform' || r.zone === 'car') && (r.zone === 'platform' || !isLesson(r)) && !doorOpen(r)) ||
+    (r.zone === 'bus' && !onBus(r) && !busHere(r)) ||
     (action === 'В лифт' && !liftHere(r)) ||
     ((r.zone === 'mcd' || r.zone === 'mck') && action === 'Войти' && !trainHere(r))
   )
@@ -136,12 +141,17 @@ export function instruction(r: Run) {
     )
   }
   if (r.notice && r.noticeUntil > r.tick && !(r.zone === 'car' && t >= doors(r) - 60)) return r.notice
+  if (incline(r)) return (incline(r) > 0 ? 'Вниз ↓' : 'Вверх ↑') + ' · слева иди, справа стой'
+  if (detour(r)) return lowerDetour(r) ? 'Ремонт · обойди снизу ↓' : 'Ремонт · обойди сверху ↑'
+  if (r.zone === 'street1' && p.x < 42 && extension(r)) return 'Вдоль улицы к переходу →'
   const warning = askedHint(r)
   if (warning) return warning
   const city = otherHint(r)
   if (city) return city
   const train = serviceHint(r)
   if (train) return train
+  if (r.zone === 'car' && r.mode !== 'quick' && !isLesson(r) && byDoor(r) && !doorOpen(r) && t < doors(r))
+    return 'У двери · до выхода ' + Math.ceil((doors(r) - t) / 60) + ' с'
   if (r.stall >= 600 && context(r) === 'Пропустите') return 'Веди героя к жёлтой метке'
   switch (r.zone) {
     case 'street1':
@@ -162,7 +172,7 @@ export function instruction(r: Run) {
           ? 'Нажми «' + fare(r) + '»'
           : 'К турникету по центру'
     case 'escalator':
-      return 'Сверху иди, снизу стой · выход →'
+      return 'Сверху пешком · внизу едет лента →'
     case 'platform':
       if (isLesson(r) && !r.asked)
         return distance(p, { x: 312, y: 111 }) < 35 ? 'Попроси пассажира отойти' : 'Веди Серёгу к жёлтой метке'
@@ -177,7 +187,8 @@ export function instruction(r: Run) {
         ' с'
       )
     case 'car':
-      if (isLesson(r)) return distance(p, pole) < 19 ? 'Нажми «Держаться»' : 'К поручню под жёлтой меткой'
+      if (isLesson(r))
+        return distance(p, localPoint(r, pole)) < 19 ? 'Нажми «Держаться»' : 'К поручню под жёлтой меткой'
       if (r.mode === 'quick')
         return byDoor(r)
           ? doorOpen(r)
@@ -201,7 +212,11 @@ export function instruction(r: Run) {
       const stop = lineStop(r)
       if (stop && !stop.final && t >= 270) return 'Дальше «' + stop.current + '» · ' + stop.remaining + ' с'
       return t < 270
-        ? 'Поручень слева · выход у двери № 2'
+        ? extension(r)
+          ? p.x < 0
+            ? 'К соседнему вагону →'
+            : '← Другой вагон · выход у № 2'
+          : 'Поручень слева · выход у двери № 2'
         : 'Скоро «' + station(r.plan, r.index) + '» · к двери →'
     case 'exit':
       return 'Выход № 2 · в город →'

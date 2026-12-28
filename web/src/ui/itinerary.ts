@@ -1,3 +1,4 @@
+import { incline, onBus } from '../sim/space'
 import { needsDesk } from '../sim/goals'
 import { laneY } from '../sim/timetable'
 import { labels, lineName, routes, stages, station } from '../content/catalog'
@@ -29,6 +30,9 @@ export function locationText(r: Run) {
 }
 
 export function resumeHint(r: Run) {
+  if (incline(r))
+    return incline(r) > 0 ? 'Спускайся вниз. Справа едет лента.' : 'Поднимайся вверх. Справа едет лента.'
+  if (onBus(r)) return 'Держись за поручень до метро.'
   switch (r.zone) {
     case 'car':
       return r.asleep

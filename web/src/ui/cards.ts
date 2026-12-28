@@ -103,7 +103,9 @@ export function card(p: Profile, seed: number) {
   const news = dailyNews(id, p.days + 1, seed)
   const plan = r ? r.schedule : planDay(id, p.days + 1, seed)
   const pace =
-    plan && (!r || r.planVersion === 3) && p.days > 0 ? ' · Темп ' + timeText(paceLimit(id, plan)) : ''
+    plan && (!r || r.planVersion >= 3) && p.days > 0
+      ? ' · Темп ' + timeText(paceLimit(id, plan, r?.planVersion))
+      : ''
   const target = r ? resumeHint(r) : news ? news + '.' : route.description
   return (
     '<section class="route">' +

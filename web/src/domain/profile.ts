@@ -125,7 +125,7 @@ export const profileSchema = z
     'Inconsistent profile'
   )
 export type Profile = z.infer<typeof profileSchema>
-export const currentBuild = '5.0.0-alpha.3'
+export const currentBuild = '5.0.0-alpha.4'
 export function fresh(): Profile {
   return {
     week: newWeek(),

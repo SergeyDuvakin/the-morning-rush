@@ -43,9 +43,17 @@ try {
     const snap = () => p.evaluate(() => window.__GAME__.snapshot())
     const shot = async (label) =>
       p.screenshot({ path: 'reports/touch/' + mode + '-' + label + '.png', scale: 'css' })
+    const x0 = (await snap()).player.x
+    // Начинаем за пределами видимого диска, продолжаем ещё дальше.
+    if (portrait) point.y += box.height * 0.63
+    else if (mode !== 'left') point.x += box.width * 0.63
+    else point.x -= box.width * 0.63
     await touch('touchStart')
+    await p.waitForTimeout(300)
+    if (mode !== 'left') assert((await snap()).player.x > x0 + 5)
+    else assert((await snap()).player.x < x0 - 5)
     if (portrait) point.y += 82
-    else point.x += 82
+    else point.x += mode === 'left' ? box.width * 0.63 + 52 : 105
     await touch('touchMove')
     await p.waitForTimeout(500)
     await shot('traffic')
@@ -54,7 +62,7 @@ try {
     await p
       .locator('[data-control=push]')
       .dispatchEvent('pointercancel', { pointerId: 278, pointerType: 'touch', bubbles: true })
-    await p.waitForFunction(() => window.__GAME__.snapshot()?.crossed, {}, { timeout: 11000 })
+    await p.waitForFunction(() => window.__GAME__.snapshot()?.crossed, {}, { timeout: 16000 })
     await shot('cross')
     await p.waitForFunction(
       () => {

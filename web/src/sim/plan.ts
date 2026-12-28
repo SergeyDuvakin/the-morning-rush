@@ -1,3 +1,4 @@
+import { extension, incline } from './space'
 import { planDay } from './timetable'
 import { journeys, taskFor, lessons, type RouteId, type Zone, type HeroId } from '../content/catalog'
 import { type Run, type Mode, type Wallet, startWallet, extras } from './model'
@@ -15,6 +16,8 @@ export function arrive(r: Run, index: number) {
   r.seatGiven = false
   r.extra.waiting = 0
   r.extra.ride = false
+  r.extra.busStart = 0
+  r.extra.flock = r.extra.bird = 0
   r.extra.taxi = false
   r.extra.hint = 0
   r.extra.daze = 0
@@ -25,6 +28,9 @@ export function arrive(r: Run, index: number) {
     vy: 0,
     dir: 1
   }
+  const inclineDir = incline(r)
+  if (inclineDir) Object.assign(r.player, { x: 256, y: inclineDir > 0 ? 101 : 172 })
+  if (next === 'street1' || next === 'street2') r.player.x -= extension(r)
   Object.assign(r, {
     notice: '',
     noticeUntil: 0,
@@ -74,7 +80,7 @@ export function createRun(
     hero,
     route,
     plan,
-    planVersion: schedule ? 3 : 1,
+    planVersion: schedule ? 4 : 1,
     schedule,
     total,
     left: total,
@@ -151,6 +157,8 @@ export function restart(run: Run, attempt: number, practice = false) {
   r.total = r.left = run.total
   r.planVersion = run.planVersion
   r.extra.counter = run.extra.counter
+  r.random = (r.seed ^ 0x45d9f3b) >>> 0
+  arrive(r, 0)
   r.task = run.task
   r.imperfect = run.imperfect
   return r

@@ -105,7 +105,13 @@ it('Вход в автобус за шесть тактов, уход отмен
     step(r, { ...idle, action: 'В автобус' })
     if (leave) r.player.x = 265
     for (let t = 0; t < 6; t++) step(r, idle)
-    expect(r.zone).toBe(leave ? 'bus' : 'gate')
+    expect(r.zone).toBe('bus')
+    expect(!!r.extra.busStart).toBe(!leave)
+    if (!leave) {
+      const ride = runSchema.parse(r)
+      for (let t = 0; t < 421; t++) step(ride, idle)
+      expect(ride.zone).toBe('gate')
+    }
   }
 })
 it('Монетка остаётся собранной после загрузки, награда только при победе в зачёте', () => {

@@ -1,6 +1,6 @@
 import { type Run, seat, pole } from '../sim/model'
 import { ready } from '../sim/goals'
-import { type Brush, frame } from './art'
+import { type Brush, frame, brush } from './art'
 
 const ink = '#1c1c37',
   mint = '#7fffc1'
@@ -17,20 +17,51 @@ function rider({ rect, c }: Brush, x: number, name: string) {
   }
 }
 
-export function seating(b: Brush, r: Run) {
+const benchLayers = new Map<string, HTMLCanvasElement>()
+export function seating(b: Brush, r: Run, active = false) {
+  const free = active && ready(r) && r.comfort !== 3 && r.mode !== 'quick'
+  const leaving = active && r.elapsed >= 330 && r.elapsed < 360 && r.mode !== 'quick'
+  const center = free
+    ? 'empty'
+    : leaving || (active && r.comfort === 3)
+      ? 'vacant'
+      : r.seatGiven && active
+        ? 'baba'
+        : 'seed'
+  let layer = benchLayers.get(center)
+  if (!layer) {
+    layer = document.createElement('canvas')
+    layer.width = 448
+    layer.height = 72
+    const base = brush(layer.getContext('2d')!)
+    base.c.translate(0, -47)
+    seats(base, center)
+    benchLayers.set(center, layer)
+  }
+  b.c.drawImage(layer, 0, 47)
+  if (leaving) {
+    const progress = (r.elapsed - 330) / 30
+    b.draw(
+      'ch',
+      'seed_walk_' + (Math.floor(r.elapsed / 8) % 4),
+      seat.x - 16 + progress * 24,
+      67 + progress * 22
+    )
+  }
+}
+function seats(b: Brush, middle: string) {
   const { rect } = b
-  const free = ready(r) && r.comfort !== 3 && r.mode !== 'quick'
   for (const [x, person] of [
     [35, 'guard'],
     [60, 'nastya'],
     [190, 'ctrlF'],
-    [seat.x, r.seatGiven ? 'baba' : 'seed'],
+    [seat.x, middle],
     [240, 'colleague'],
     [387, 'smoker'],
     [412, 'promo']
   ] as const) {
     const center = x === seat.x
-    const empty = center && free
+    const empty = center && middle === 'empty'
     rect(x - 12, 73, 25, 32, ink)
     rect(x - 11, 74, 23, 17, empty ? '#169476' : '#555893')
     rect(x - 10, 74, 21, 2, empty ? mint : '#aba7df')
@@ -40,12 +71,7 @@ export function seating(b: Brush, r: Run) {
     rect(x - 11, 93, 23, 2, empty ? mint : '#c8c0eb')
     rect(x - 10, 100, 21, 3, '#45405c')
     rect(x - 11, 105, 24, 4, '#201e355e')
-    if (!center || (!free && r.comfort !== 3)) {
-      if (center && r.elapsed >= 330 && r.elapsed < 360 && r.mode !== 'quick') {
-        const progress = (r.elapsed - 330) / 30
-        b.draw('ch', 'seed_walk_' + (Math.floor(r.elapsed / 8) % 4), x - 16 + progress * 24, 67 + progress * 22)
-      } else rider(b, x, person)
-    }
+    if (!empty && person !== 'vacant') rider(b, x, person)
   }
   for (const x of [22, 73, 177, 253, 374, 425]) {
     rect(x - 1, 86, 3, 18, ink)

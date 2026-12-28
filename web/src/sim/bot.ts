@@ -1,8 +1,11 @@
+import { onBus, detour } from './space'
 import { trainHere, busHere, liftHere } from './city'
 import { type Run, type Input, doorOpen, distance, atDoor, seat, pole, idle } from './model'
 import { goal, context, green, ready } from './goals'
 export function command(r: Run, level = 1): Input {
   // Стандартный игрок пробует выполнить видимую задачу и заработать третью звезду.
+  if (onBus(r) && r.comfort) return idle
+  if (onBus(r) && context(r) === 'Держаться') return { ...idle, action: 'Держаться' }
   const standard = level === 1 && (r.mode === 'ranked' || r.mode === 'practice')
   if (standard && r.comfort && r.hold < 30) return idle
   if (standard && r.comfort === 3 && context(r) === 'Уступить') return { ...idle, action: 'Уступить' }
@@ -19,7 +22,7 @@ export function command(r: Run, level = 1): Input {
     m = Math.max(1, Math.hypot(dx, dy))
   const i: Input = { x: dx / m, y: dy / m }
   if (r.zone === 'street1' && p.x >= 160 && !green(r) && !r.crossed) i.x = 0
-  if (r.zone === 'street1' && !r.crossed && Math.abs(dy) > 11) {
+  if (r.zone === 'street1' && !r.crossed && !detour(r) && Math.abs(dy) > 11) {
     i.x = 0
     i.y = Math.sign(dy)
   }

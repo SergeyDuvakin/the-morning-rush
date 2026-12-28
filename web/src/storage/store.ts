@@ -27,7 +27,7 @@ function future(v: unknown) {
     return true
   const w = Reflect.get(v, 'week')
   return [Reflect.get(v, 'run'), Reflect.get(v, 'last'), Reflect.get(v, 'lesson'), w?.run].some((run) => {
-    return run && typeof run === 'object' && Number(run.planVersion) > 3
+    return run && typeof run === 'object' && Number(run.planVersion) > 4
   })
 }
 export function parseProfile(data: unknown) {

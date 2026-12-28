@@ -87,11 +87,19 @@ canvas {
   width: 92px;
   height: 92px;
   border-radius: 50%;
-  background: #10213abc;
+  background:
+    linear-gradient(#dde6f377, #dde6f377) center / 2px 82% no-repeat,
+    #10213abc;
   border: 2px solid #fff9;
   box-shadow: inset 0 0 0 6px #131c3052;
 }
-.stick:before,
+.stick::before {
+  content: '';
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  touch-action: none;
+}
 .stick:after {
   content: '';
   position: absolute;
@@ -100,7 +108,7 @@ canvas {
   background: #dde6f377;
 }
 .stick:after {
-  transform: rotate(90deg);
+  box-shadow: none;
 }
 .stick i {
   width: 44px;

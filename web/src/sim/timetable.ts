@@ -64,7 +64,7 @@ const base: Record<Zone, [number, number, number]> = {
   garden: [3, 6, 0]
 }
 const events = ['market', 'couriers', 'roadwork', 'pigeons'] as const
-export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 = 3): Timetable {
+export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 | 4 = 4): Timetable {
   const n = routeNumber(route),
     path = journeys[route],
     budget = routes[route]
@@ -97,11 +97,21 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
     }
     let heavy = event === 'none' ? 0 : 1
     const service = path.map((zone, index) => {
-      const [minimum, reference, delay] = version === 3 && zone === 'gate' ? ([5, 7, 0] as const) : base[zone]
+      const [minimum, reference, delay] =
+        version >= 3 && zone === 'gate'
+          ? ([5, 7, 0] as const)
+          : version === 4 && zone === 'street1'
+            ? ([8, 14, 3] as const)
+            : version === 4 && zone === 'street2'
+              ? ([6, 10, 0] as const)
+              : version === 4 && zone === 'bus'
+                ? ([3, 12, 2] as const)
+                : base[zone]
       const rail = zone === 'car'
       const rush = !fallback && heavy < 3 && n > 1 && rail && choice(3) !== 0
       if (rush) heavy++
-      const count = rail && n > 1 && !fallback ? 1 + choice(n < 5 ? 2 : 3) : 0
+      const count =
+        rail && version === 4 && n === 1 ? 1 : rail && n > 1 && !fallback ? 1 + choice(n < 5 ? 2 : 3) : 0
       const first = choice(4)
       const line: Timetable['service'][number]['stops'] = []
       if (rail) {
