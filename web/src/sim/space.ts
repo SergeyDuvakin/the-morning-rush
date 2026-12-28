@@ -32,7 +32,8 @@ export function detour(r: Run) {
 export const passY = (r: Run) => (lowerDetour(r) ? 157 : 114)
 export function aroundWorks(r: Run, p: Point) {
   const x = barrier(r)
-  if (p.x < x - 26 || p.x > x + 26) return
+  // Порог проверки и граница остановки совпадают, иначе следующий шаг снова входит в препятствие.
+  if (Math.abs(p.x - x) >= 27) return
   const bottom = lowerDetour(r)
   if (bottom ? p.y >= 147 : p.y <= 125) return
   if (Math.abs(p.x - x) > 22) p.x = x + Math.sign(p.x - x) * 27

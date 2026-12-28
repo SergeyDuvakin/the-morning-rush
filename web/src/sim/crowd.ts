@@ -46,7 +46,8 @@ function movePeople(r: Run) {
       if ((p.lane > 0 && p.x >= right - 1) || (p.lane < 0 && p.x <= left + 1)) {
         p.x = p.home.x = p.lane > 0 ? left + 1 : right - 1
       }
-      if (size && street && Math.abs(p.home.x - barrier(r)) < 69) p.home.y = passY(r)
+      // Дождаться выхода самого пешехода из узкого места, даже если его цель уже прошла ремонт.
+      if (size && street && Math.abs(p.x - barrier(r)) < 76) p.home.y = passY(r)
       else if (r.zone === 'street2') p.home.y = p.lane > 0 ? 116 : 159
     }
     if (r.zone === 'car' && Math.abs(p.x) < 64) {
@@ -235,7 +236,8 @@ export function crowd(r: Run, i: Input) {
         if (!onBus(r) && a.y < 123 && Math.abs(a.x - door) < 23)
           a.y = Math.max(a.y, 123 - Math.max(0, Math.abs(a.x - door) - 11) * 2)
       }
-      if (r.zone === 'gate' && a.x > 108 && a.x < 162) a.y = Math.max(a.y, 137)
+      // Продолжение края кассы плавно сводится к полу, без скачка цели у косяка.
+      if (r.zone === 'gate') a.y = Math.max(a.y, 137 - Math.max(0, Math.abs(a.x - 135) - 27) * 1.1)
       smooth(r, a, i)
       if (r.zone === 'street1') sidewalk(r, a)
     }

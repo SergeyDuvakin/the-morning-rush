@@ -157,3 +157,35 @@ it('Сезоны связаны с рабочими днями, план чет�
   expect(planDay('R03', 16, 4, 4).forecast).toBe('Ясно')
   expect(planDay('R03', 16, 4).forecast).toBe('Снег')
 })
+it('У кассы и ограждений люди не дрожат между соседними пикселями', () => {
+  for (const zone of ['gate', 'street2'] as const) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = createRun('ranked', seed, seed + 7, 1, 'serega', undefined, '', 'R08')
+      arrive(r, r.plan.indexOf(zone))
+      if (seed % 2 === 0) populate(r, 48)
+      const motion = r.people.map((p) => ({
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        dx: 0,
+        dy: 0,
+        reversals: 0
+      }))
+      for (let tick = 0; tick < 1200; tick++) {
+        step(r, idle)
+        r.people.forEach((p, i) => {
+          const m = motion[i]!
+          const x = Math.round(p.x),
+            y = Math.round(p.y)
+          const dx = x - m.x,
+            dy = y - m.y
+          if (dx * m.dx < 0 || dy * m.dy < 0) m.reversals++
+          m.x = x
+          m.y = y
+          m.dx = dx
+          m.dy = dy
+        })
+      }
+      expect(Math.max(...motion.map((m) => m.reversals)), `${zone} · ${seed}`).toBeLessThanOrEqual(8)
+    }
+  }
+}, 20000)
