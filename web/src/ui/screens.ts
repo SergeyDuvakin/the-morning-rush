@@ -12,7 +12,7 @@ import {
   numberText,
   timeText
 } from '../content/catalog'
-import { remaining } from '../domain/profile'
+import { remaining, currentBuild } from '../domain/profile'
 import { box, btn, card, title, catalog, gallery, bio } from './cards'
 import { summary, wallet, prefs, details } from './dialogs'
 export const purchases = {
@@ -32,6 +32,7 @@ export const screenIds = [
   'bio',
   'wallet',
   'prefs',
+  'privacy',
   'summary',
   'details',
   'switch',
@@ -60,7 +61,7 @@ export const screenIds = [
 export type Screen = (typeof screenIds)[number]
 export type Choice = { route: RouteId; hero: HeroId; product: keyof typeof purchases }
 const escapeText = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-export function screen(s: Session, id: Screen, choice: Choice) {
+export function screen(s: Session, id: Screen, choice: Choice, diagnostics = false, memoryOnly = false) {
   const p = s.p,
     r = s.current,
     h = heroes[choice.hero],
@@ -97,6 +98,23 @@ export function screen(s: Session, id: Screen, choice: Choice) {
       return bio(p, choice.hero)
     case 'wallet':
       return wallet(p)
+    case 'privacy':
+      return box(
+        'Об игре',
+        '<p><b>Давка до работы</b> · ' +
+          currentBuild +
+          '</p><p>Прогресс хранится в браузере без регистрации. Перед очисткой данных сайта скачай копию в настройках.</p>' +
+          '<p>Файлы игры загружаются с GitHub Pages. Отчёты никуда не отправляются.</p>' +
+          (diagnostics
+            ? '<p><b>Диагностика включена.</b> До 50 событий о поездках, ошибках и работе экрана ' +
+              (memoryOnly ? 'остаются в памяти вкладки.' : 'хранятся здесь до замены или очистки.') +
+              ' Для отключения открой обычную ссылку.</p>'
+            : '<p>Диагностика выключена. Журнал можно удалить отдельно от прогресса.</p>') +
+          '<div role="status" aria-live="polite"></div><textarea hidden readonly aria-label="Текст отчёта"></textarea>',
+        btn('back', 'К настройкам', 'main') +
+          (diagnostics ? btn('copyReport', 'Скопировать диагностику') : '') +
+          btn('clearReport', 'Очистить журнал')
+      )
     case 'prefs':
       return prefs(p)
     case 'summary':

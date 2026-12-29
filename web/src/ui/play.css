@@ -208,6 +208,10 @@
   justify-content: space-between;
 }
 .demo a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   color: #8bf7cd;
   padding: 8px;
 }
@@ -248,8 +252,8 @@
   }
   .demo header {
     position: absolute;
-    top: 5px;
-    left: 8px;
+    top: max(5px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
     width: auto;
   }
   .demo strong {

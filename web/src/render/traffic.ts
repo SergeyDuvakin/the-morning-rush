@@ -1,7 +1,13 @@
 import type { Brush } from './art'
 import type { Run } from '../sim/model'
-import { traffic, junction } from '../sim/traffic'
+import { traffic, junction, TrafficBuffer, type Car } from '../sim/traffic'
 
+const vehicles = new TrafficBuffer()
+const byDepth = (a: Car, b: Car) => a.y - b.y
+const position = { x: 0, y: 0, yaw: 0 }
+const axles = [-15, 15],
+  tyres = [-10, 10],
+  lamps = [-10, 5]
 const palettes = [
   ['#264d76', '#427db0', '#9adae4'],
   ['#953543', '#d95342', '#ff9c74'],
@@ -21,43 +27,57 @@ export function cars({ rect, c }: Brush, r: Run) {
   c.beginPath()
   c.rect(view, 61, 448, 129)
   c.clip()
-  for (const car of traffic(r).sort((a, b) => a.y - b.y)) {
-    const { x, y, yaw } = junction(car.y, car.direction)
+  for (const car of traffic(r, vehicles).sort(byDepth)) {
+    const { x, y, yaw } = junction(car.y, car.direction, position)
     if (x < view - 34 || x > view + 482) continue
     const [shade, body, light] = palettes[car.paint]!
     const d = car.direction
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw)
     const s = Math.min(1, 0.34 + (y - 60) * 0.0071)
-    const project = (u: number, v: number, h: number) =>
-      [
-        Math.round(x + s * (-sin * u + cos * v)),
-        Math.round(y + s * (0.39 * d * (cos * u + sin * v) - h))
-      ] as const
-    function poly(color: string, ...points: number[][]) {
+    function px(u: number, v: number) {
+      return Math.round(x + s * (-sin * u + cos * v))
+    }
+    function py(u: number, v: number, h: number) {
+      return Math.round(y + s * (0.39 * d * (cos * u + sin * v) - h))
+    }
+    function poly(
+      color: string,
+      u: number,
+      v: number,
+      z: number,
+      u2: number,
+      v2: number,
+      z2: number,
+      u3: number,
+      v3: number,
+      z3: number,
+      u4: number,
+      v4: number,
+      z4: number
+    ) {
       c.beginPath()
-      for (const pt of points) {
-        const [px, py] = project(pt[0]!, pt[1]!, pt[2]!)
-        c.lineTo(px, py)
-      }
+      c.lineTo(px(u, v), py(u, v, z))
+      c.lineTo(px(u2, v2), py(u2, v2, z2))
+      c.lineTo(px(u3, v3), py(u3, v3, z3))
+      c.lineTo(px(u4, v4), py(u4, v4, z4))
       c.closePath()
       c.fillStyle = color
       c.fill()
     }
     function plane(color: string, u: number, v: number, w: number, h: number, z: number) {
-      poly(color, [u, v, z], [u + w, v, z], [u + w, v + h, z], [u, v + h, z])
+      poly(color, u, v, z, u + w, v, z, u + w, v + h, z, u, v + h, z)
     }
     function face(color: string, u: number, v: number, h: number, w: number, height: number) {
-      poly(color, [u, v, h], [u, v + w, h], [u, v + w, h + height], [u, v, h + height])
+      poly(color, u, v, h, u, v + w, h, u, v + w, h + height, u, v, h + height)
     }
     function side(color: string, v: number, u: number, h: number, w: number, height: number) {
-      poly(color, [u, v, h], [u + w, v, h], [u + w, v, h + height], [u, v, h + height])
+      poly(color, u, v, h, u + w, v, h, u + w, v, h + height, u, v, h + height)
     }
     plane('#10132a92', -25, -12, 52, 25, -1)
-    for (const a of [-15, 15])
-      for (const b of [-10, 10]) {
-        const [px, py] = project(a, b, 1)
-        rect(px - 4 * s, py - 4 * s, 8 * s, 7 * s, black)
+    for (const a of axles)
+      for (const b of tyres) {
+        rect(px(a, b) - 4 * s, py(a, b, 1) - 4 * s, 8 * s, 7 * s, black)
       }
     plane(black, -25, -12, 50, 24, 12)
     plane(body, -24, -11, 48, 22, 12)
@@ -66,23 +86,22 @@ export function cars({ rect, c }: Brush, r: Run) {
     side(shade, d * 12, -24, 3, 48, 8)
     side(body, d * 12, -24, 6, 48, 5)
     side(light, d * 12, -24, 10, 48, 1)
-    for (const a of [-15, 15]) {
+    for (const a of axles) {
       side(black, d * 12, a - 4, 0, 8, 7)
       side('#9696a1', d * 12, a - 2, 2, 4, 3)
     }
     face(black, d * 25, -12, 2, 24, 10)
     face(shade, d * 25, -11, 4, 22, 7)
     face(body, d * 25, -11, 7, 22, 4)
-    for (const a of [-10, 5])
-      face(d === 1 ? '#fff5b0' : car.waiting ? '#ff3e47' : '#982235', d * 25, a, 7, 5, 3)
+    for (const a of lamps) face(d === 1 ? '#fff5b0' : car.waiting ? '#ff3e47' : '#982235', d * 25, a, 7, 5, 3)
     face(black, d * 25, -5, 7, 10, 2)
     face('#f4dfa5', d * 25, -3, 3, 6, 2)
-    poly(black, [-16, 11 * d, 12], [-10, 9 * d, 21], [7, 9 * d, 21], [15, 11 * d, 12])
-    poly('#637e98', [-14, 11 * d, 13], [-9, 9 * d, 20], [6, 9 * d, 20], [12, 11 * d, 13])
+    poly(black, -16, 11 * d, 12, -10, 9 * d, 21, 7, 9 * d, 21, 15, 11 * d, 12)
+    poly('#637e98', -14, 11 * d, 13, -9, 9 * d, 20, 6, 9 * d, 20, 12, 11 * d, 13)
     side(black, d * 10, -3, 12, 2, 9)
-    poly(black, [15 * d, -11, 12], [15 * d, 11, 12], [7 * d, 9, 21], [7 * d, -9, 21])
-    poly('#42607b', [14 * d, -9, 13], [14 * d, 9, 13], [8 * d, 8, 20], [8 * d, -8, 20])
-    poly('#9bc4ce', [10 * d, -8, 18], [10 * d, 8, 18], [8 * d, 8, 20], [8 * d, -8, 20])
+    poly(black, 15 * d, -11, 12, 15 * d, 11, 12, 7 * d, 9, 21, 7 * d, -9, 21)
+    poly('#42607b', 14 * d, -9, 13, 14 * d, 9, 13, 8 * d, 8, 20, 8 * d, -8, 20)
+    poly('#9bc4ce', 10 * d, -8, 18, 10 * d, 8, 18, 8 * d, 8, 20, 8 * d, -8, 20)
     plane(black, -10, -10, 18, 20, 21)
     plane(body, -9, -9, 16, 18, 21)
     plane(light, 5, -9, 2, 18, 21)

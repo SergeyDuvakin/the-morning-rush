@@ -9,15 +9,18 @@ const { chromium } = await import('playwright')
 const fromThird = process.argv.includes('--alpha3')
 const fromFourth = process.argv.includes('--alpha4')
 const fromFifth = process.argv.includes('--alpha5')
-const old = fromFifth
-  ? 'e1353291df071317fa23d4840fe61ac13092b7cf'
-  : fromFourth
-    ? '7afcb04077dcf5c0c1bff09654f55a7e8183a71f'
-    : fromThird
-      ? '5bff84e4d421e04b0eb7941b75112f79dba508ad'
-      : process.argv.includes('--alpha1')
-        ? '9237a4117b03f43c601638d219cb27b91065920b'
-        : '8c8587bd73823ea691d24176658036c32fc6e709'
+const fromSixth = process.argv.includes('--alpha6')
+const old = fromSixth
+  ? '7de32461f1b9f847cf9a5659168df5041164daa0'
+  : fromFifth
+    ? 'e1353291df071317fa23d4840fe61ac13092b7cf'
+    : fromFourth
+      ? '7afcb04077dcf5c0c1bff09654f55a7e8183a71f'
+      : fromThird
+        ? '5bff84e4d421e04b0eb7941b75112f79dba508ad'
+        : process.argv.includes('--alpha1')
+          ? '9237a4117b03f43c601638d219cb27b91065920b'
+          : '8c8587bd73823ea691d24176658036c32fc6e709'
 const origin = 'http://127.0.0.1:5194',
   base = '/the-morning-rush/',
   url = origin + base
@@ -142,7 +145,7 @@ try {
   const first = await start(second, true)
   assert.equal(
     first.run.planVersion,
-    process.argv.includes('--alpha1') ? 1 : fromFifth ? 5 : fromFourth ? 4 : fromThird ? 3 : 2
+    process.argv.includes('--alpha1') ? 1 : fromSixth ? 6 : fromFifth ? 5 : fromFourth ? 4 : fromThird ? 3 : 2
   )
   const upgraded = await update(second, next, originalTab)
   await ctx.setOffline(true)
@@ -166,14 +169,26 @@ try {
   const current = await start(upgraded, true)
   assert.equal(current.run.planVersion, 6)
   const rollback = await update(upgraded, original)
-  await rollback.locator('[data-id=original]').waitFor()
-  assert.match(await rollback.locator('body').innerText(), /новая версия/)
-  assert.deepEqual(await read(), current)
+  if (fromSixth) {
+    const older = await start(rollback, false)
+    assert.equal(older.build, original.version)
+    assert.deepEqual(older.run.schedule, current.run.schedule)
+    assert.deepEqual(older.wallet, current.wallet)
+    assert.equal(older.run.attempt, current.run.attempt)
+  } else {
+    await rollback.locator('[data-id=original]').waitFor()
+    assert.match(await rollback.locator('body').innerText(), /новая версия/)
+    assert.deepEqual(await read(), current)
+  }
   const recovered = await update(rollback, next)
   const after = await start(recovered, false)
   assert.deepEqual(current.run.schedule, after.run.schedule)
   assert.deepEqual(current.wallet, after.wallet)
-  console.log('Older client refuses the newer plan without overwriting it. Reinstall and resume OK')
+  console.log(
+    fromSixth
+      ? 'Compatible plan 6 restored both ways OK'
+      : 'Older client refuses the newer plan without overwriting it. Reinstall and resume OK'
+  )
 } finally {
   await browser.close()
   server.close()

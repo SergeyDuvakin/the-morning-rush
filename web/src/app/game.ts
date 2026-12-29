@@ -1,3 +1,4 @@
+import type { Diagnostics } from '../debug/diagnostics'
 import type { Run } from '../sim/model'
 import type { Recorder } from '../debug/replay'
 import { step } from '../sim/step'
@@ -10,6 +11,7 @@ export class Game {
   private prepare = 0
   private show: ReturnType<typeof mount> | undefined
   recorder?: Recorder
+  diagnostics?: Diagnostics
   active = false
   constructor(
     private root: HTMLElement,
@@ -24,6 +26,7 @@ export class Game {
   ) {}
   private r: Run | null = null
   start(run: Run) {
+    this.diagnostics?.begin(run)
     this.recorder?.reset(run)
     this.r = run
     this.active = true
@@ -43,6 +46,7 @@ export class Game {
     if (!r || !this.active) return
     const dt = Math.max(0, now - this.last)
     this.last = now
+    this.diagnostics?.frames.add(dt, dt > 250 && r.started && !this.writing())
     if (this.writing()) return
     if (dt > 250 && r.started) {
       this.paused()
@@ -72,6 +76,7 @@ export class Game {
         return
       }
       if (prev !== r.zone) {
+        this.diagnostics?.change(prev, r)
         this.input.clearActions(r.zone === 'car')
         boundary = true
         break

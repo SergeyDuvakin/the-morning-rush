@@ -4,7 +4,16 @@ import { taskReason } from '../domain/task'
 import { btn, box, stars } from './cards'
 import type { Profile, Receipt } from '../domain/profile'
 import { type Run } from '../sim/model'
-import { souvenirs, chapters, labels, tasks, timeText, spriteName } from '../content/catalog'
+import {
+  coinsText,
+  pointsText,
+  souvenirs,
+  chapters,
+  labels,
+  tasks,
+  timeText,
+  spriteName
+} from '../content/catalog'
 import { portrait } from '../render/art'
 export function prefs(p: Profile) {
   const v = p.prefs
@@ -44,6 +53,7 @@ export function prefs(p: Profile) {
         .join('') +
       '</div>',
     btn('back', 'Готово', 'main') +
+      btn('privacy', 'Об игре') +
       btn('export', 'Скачать копию') +
       btn('import', 'Перенести прогресс') +
       btn('reset', 'Сброс') +
@@ -53,7 +63,7 @@ export function prefs(p: Profile) {
 export function wallet(p: Profile) {
   const w = p.wallet
   return box(
-    'Кошелёк · ' + w.coins + ' монет',
+    'Кошелёк · ' + coinsText(w.coins),
     '<p>Оплаченные жетоны · ' +
       w.tokens +
       ' &nbsp; Поездки · ' +
@@ -78,8 +88,8 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
         ? '<p>Вышел за ' +
             (r.tick / 60).toFixed(1) +
             ' с · +' +
-            reward +
-            ' монет</p><p>Рекорд · ' +
+            coinsText(reward) +
+            '</p><p>Рекорд · ' +
             best.toFixed(1) +
             ' с</p>'
         : '<p>' +
@@ -141,7 +151,12 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
     car: 'Заранее подойди к двери и нажми «Выйти».',
     exit: incline(r) ? 'Поднимайся вверх. Справа можно стоять на ленте.' : 'Иди вправо, к выходу № 2.',
     bus: 'Автобус останавливается справа. Внутри подойди к поручню.',
-    street2: 'Встань у вывески и нажми «В офис».'
+    street2: r.plan.includes('office') ? 'У вывески нажми «Войти в БЦ».' : 'Встань у вывески и нажми «В офис».',
+    office: !r.extra.pass
+      ? 'Сначала покажи пропуск охране.'
+      : r.extra.stairs
+        ? 'Продолжай идти вправо до конца лестницы.'
+        : 'Наверху жди лифт или выбери лестницу внизу.'
   }
   return box(
     result.won ? (r.dayId % 5 === 0 ? 'Пятница! Успел в ' : 'Успел в ') + result.city : reason,
@@ -154,7 +169,7 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
       (result.won
         ? tale +
           ' До планёрки ' +
-          timeText(result.time) +
+          (result.time === 0 ? 'меньше секунды' : timeText(result.time)) +
           '. ' +
           (result.margin
             ? 'До второй звезды не хватило ' + result.margin + ' с.'
@@ -167,9 +182,9 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
           ? 'Нажми «Проснуться» до депо.'
           : (tips[r.zone] ?? 'Подойди к жёлтой метке и нажми действие.')) +
       '</p><b>' +
-      result.points +
-      ' очков · ' +
-      (result.personal ? 'Тренировка без наград' : '+' + result.coins + ' монет') +
+      pointsText(result.points) +
+      ' · ' +
+      (result.personal ? 'Тренировка без наград' : '+' + coinsText(result.coins)) +
       '</b>',
     btn('details', 'Подробнее') +
       (result.personal

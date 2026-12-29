@@ -1,3 +1,4 @@
+import { Diagnostics, removeReport } from './debug/diagnostics'
 import { escalators } from './app/escalators'
 import './ui/style.css'
 import './ui/menu.css'
@@ -61,7 +62,13 @@ function render(next: Screen, focusId = '') {
   root.classList.toggle('calm', s.p.prefs.calm)
   root.classList.toggle('left', s.p.prefs.left)
   root.classList.toggle('temporary', s.store.temporary)
-  menu.innerHTML = screen(s, portrait ? 'rotate' : next, choice)
+  menu.innerHTML = screen(
+    s,
+    portrait ? 'rotate' : next,
+    choice,
+    !!game.diagnostics,
+    game.diagnostics?.memoryOnly
+  )
   updateMessage()
   const el =
     menu.querySelector<HTMLElement>('[data-id="' + focusId + '"]') ??
@@ -111,6 +118,9 @@ async function drain() {
       storingBoundary = false
     } while (queued)
   } catch (e) {
+    game.diagnostics?.record('storage_event', {
+      kind: e instanceof Error && e.name === 'QuotaExceededError' ? 'quota' : 'write'
+    })
     storingBoundary = false
     s.failure = e instanceof Error && e.name === 'Error' ? e.message : 'Проверка сохранения не пройдена'
     if (game.active) {
@@ -135,6 +145,9 @@ function pause() {
 }
 function finish() {
   s.finish()
+  game.diagnostics?.finish(
+    s.current?.mode === 'ranked' || s.current?.mode === 'practice' ? (s.result()?.stars ?? 0) : 0
+  )
   requestWrite(() => render('summary'))
 }
 function back() {
@@ -174,6 +187,9 @@ function back() {
       break
     case 'restart':
       render('pause')
+      break
+    case 'privacy':
+      render('prefs', 'privacy')
       break
     case 'reset':
     case 'import':
@@ -215,6 +231,7 @@ function handle(id: string) {
   if (game.active) {
     if (id === 'pause') pause()
     if (id === 'skip' && s.current?.mode === 'tutorial') {
+      game.diagnostics?.finish(0, 'skip')
       game.stop()
       p.lesson = null
       p.prefs.tutorial = true
@@ -222,6 +239,21 @@ function handle(id: string) {
     }
     return
   }
+  if (id === 'privacy' && page === 'prefs') return render('privacy')
+  if (page === 'privacy') {
+    if (id === 'copyReport') void game.diagnostics?.copy(menu)
+    if (id === 'clearReport') {
+      const cleared = game.diagnostics?.clear() ?? removeReport(s.scope)
+      render('privacy', 'clearReport')
+      const status = menu.querySelector<HTMLElement>('[role=status]')!
+      status.textContent = cleared
+        ? 'Журнал очищен. Прогресс сохранён.'
+        : 'Не удалось очистить данные браузера.'
+      status.scrollIntoView({ block: 'nearest' })
+    }
+    return
+  }
+  if (id === 'temporary') game.diagnostics?.record('storage_event', { kind: 'temporary' })
   if (id === 'heroes' && (page === 'title' || page === 'route')) nav.heroFrom = page
   if (page === 'bioLocked' && id === 'route' && nav.heroFrom === 'title') {
     render('title', 'heroes')
@@ -277,6 +309,12 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 async function start() {
+  const search = new URLSearchParams(location.search)
+  const ride = search.get('escalator')
+  if (search.get('diagnostics') === '1' && ride !== 'up' && ride !== 'down') {
+    game.diagnostics = new Diagnostics(s.scope)
+    game.diagnostics.install()
+  }
   if (import.meta.env.DEV && s.scope === 'test') {
     const { Recorder } = await import('./debug/replay')
     game.recorder = new Recorder()
@@ -284,19 +322,21 @@ async function start() {
   try {
     await loadArt()
   } catch {
+    game.diagnostics?.error('art')
     ready = true
     render('error')
     return
   }
-  const search = new URLSearchParams(location.search)
-  const ride = search.get('escalator')
   if (ride === 'up' || ride === 'down') {
     escalators(ride === 'up', search.get('view') === 'side')
     return
   }
   try {
     await s.open()
+    if (s.store.recovered) game.diagnostics?.record('storage_event', { kind: 'rollback' })
+    else if (s.store.migrated) game.diagnostics?.record('storage_event', { kind: 'migrate' })
   } catch (e) {
+    game.diagnostics?.record('storage_event', { kind: 'read' })
     ready = true
     s.failure = e instanceof Error && e.name === 'Error' ? e.message : 'Не удалось прочитать данные'
     render('readError')
@@ -305,7 +345,10 @@ async function start() {
   ready = true
   portrait = layout(root, s.p.prefs.rotated)
   const initial = s.store.recovered ? 'recovered' : s.current ? 'summary' : 'title'
-  requestWrite(() => render(initial))
+  requestWrite(() => {
+    render(initial)
+    if (game.diagnostics) requestAnimationFrame(() => game.diagnostics?.boot())
+  })
 }
 function frame(now: number) {
   game.frame(now)

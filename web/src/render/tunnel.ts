@@ -1,5 +1,5 @@
 import type { Brush } from './art'
-import { clamp, type Run } from '../sim/model'
+import { clamp, type Run, type Passenger } from '../sim/model'
 import { incline } from '../sim/space'
 import { rightLane, riseRate } from '../sim/steps'
 import { spriteName } from '../content/catalog'
@@ -144,6 +144,11 @@ function nearRail({ rect }: Brush, d: number) {
     rect(x, y + 11, 2, 2, '#dbccc3')
   }
 }
+type Position = { x: number; y: number; a: Passenger | null }
+// 48 пассажиров и герой. Рабочие координаты не попадают в состояние симуляции.
+const slots = Array.from({ length: 49 }, (): Position => ({ x: 0, y: 0, a: null }))
+const people: Position[] = []
+const byHeight = (a: Position, b: Position) => a.y - b.y
 export function tunnel(b: Brush, r: Run, t: number, side = false) {
   const { rect, sign, draw } = b,
     p = r.player,
@@ -156,23 +161,28 @@ export function tunnel(b: Brush, r: Run, t: number, side = false) {
   wall(b, up, t ? scroll * 0.42 : 0)
   if (side) diagonal(b, d, t ? scroll : 0, belt)
   else upright(b, up, t ? scroll : 0, belt)
-  const project = (x: number, y: number) => {
-    const lane = (x - 224) / 32
-    const travel = (y - p.y) * d
-    return side
-      ? { x: Math.round(198 + travel * 6.6), y: Math.round(117 + d * travel * 2.574 + lane * 11) }
-      : { x: Math.round(224 + lane * 34), y: Math.round((up ? 151 : 96) + travel * d * 5.3) }
+  people.length = 0
+  for (let i = 0; i <= r.people.length; i++) {
+    const slot = slots[i]!
+    const a = (slot.a = r.people[i] ?? null)
+    const from = a ?? p
+    const lane = (from.x - 224) / 32
+    const travel = (from.y - p.y) * d
+    slot.x = Math.round(side ? 198 + travel * 6.6 : 224 + lane * 34)
+    slot.y = Math.round(side ? 117 + d * travel * 2.574 + lane * 11 : (up ? 151 : 96) + travel * d * 5.3)
+    people.push(slot)
   }
-  const people = [...r.people.map((a) => ({ ...project(a.x, a.y), a })), { ...project(p.x, p.y), a: null }]
-  let line: { x: number; y: number; line: number } | undefined
-  for (const { x, y, a } of people.sort((a, b) => a.y - b.y)) {
+  const hero = slots[r.people.length]!
+  let line: Position | undefined
+  for (const pos of people.sort(byHeight)) {
+    const { x, y, a } = pos
     if (x < -20 || x > 468 || y < 0 || y > 249) continue
     rect(x - 12, y - 1, 24, 4, '#1b132b99')
     rect(x - 9, y, 18, 4, ink)
     if (a) {
       const pose = a.told ? 'surprised' : a.gait ? 'walk_' + Math.floor((a.stride ?? 0) / 4) : 'idle_0'
       draw('ch', riders[a.kind] + '_' + pose, x - 16, y - 44, !side && up)
-      if (r.extra.speaker?.id === a.id) line = { x, y: y - 40, line: r.extra.speaker.line }
+      if (r.extra.speaker?.id === a.id) line = pos
     } else {
       rect(x - 11, y + 3, 22, 2, gold)
       const pose =
@@ -185,12 +195,11 @@ export function tunnel(b: Brush, r: Run, t: number, side = false) {
     }
   }
   if (side) nearRail(b, d)
-  const hero = project(p.x, p.y)
   for (let j = 0; j < 6; j++) {
     rect(hero.x - 7 + j, hero.y - 48 + j, 15 - 2 * j, 2, ink)
     rect(hero.x - 5 + j, hero.y - 48 + j, 11 - 2 * j, 1, gold)
   }
-  if (line) speech(b, r, line.x, line.y, line.line)
+  if (line && r.extra.speaker) speech(b, r, line.x, line.y - 40, r.extra.speaker.line)
   else sign(up ? 'В ГОРОД ↑' : 'К ПОЕЗДАМ ↓', 182, 32, 84, up ? '#126559' : '#932847')
   rect(161, 181, 126, 22, ink)
   for (const i of [0, 1]) {

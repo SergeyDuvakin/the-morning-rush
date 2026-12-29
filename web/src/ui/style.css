@@ -289,3 +289,16 @@ input[type='range'] {
     max-width: 94vw;
   }
 }
+.paper textarea:not([hidden]) {
+  user-select: text;
+  -webkit-user-select: text;
+  width: 100%;
+  height: 96px;
+  font-size: var(--small);
+  color: var(--ink);
+  background: var(--paper);
+}
+.paper [role='status'] {
+  font-weight: 700;
+  color: var(--green);
+}

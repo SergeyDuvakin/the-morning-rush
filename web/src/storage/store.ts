@@ -42,6 +42,7 @@ export class Store {
   private invalid: unknown
   raw = ''
   recovered = false
+  migrated = false
   temporary = false
   async open(name: string, legacy: boolean) {
     const db = (this.db = await database('the-morning-rush.' + name))
@@ -50,6 +51,7 @@ export class Store {
       const raw = legacy ? localStorage.getItem('davka_v1') : null
       if (!raw) return fresh()
       this.raw = raw
+      this.migrated = true
       return migrate(raw, localStorage.getItem('davka_rot_hint1') !== null)
     }
     this.raw = JSON.stringify(current)

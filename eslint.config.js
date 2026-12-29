@@ -10,13 +10,18 @@ export default [
     }
   },
   {
-    files: ['web/src/{sim,domain}/**/*.ts'],
+    files: ['web/src/{sim,domain,content}/**/*.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
         'Date',
         'document',
         'window',
+        'Audio',
+        'AudioContext',
+        'OffscreenCanvas',
+        'HTMLCanvasElement',
+        'navigator',
         'performance',
         'localStorage',
         'indexedDB',

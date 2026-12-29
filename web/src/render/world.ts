@@ -11,13 +11,15 @@ import { busHere, trainHere } from '../sim/city'
 import { streetY } from './street'
 import { shoppingBag } from './city'
 import { grip, seatedFeet } from './bench'
-import type { Run } from '../sim/model'
+import type { Run, Passenger } from '../sim/model'
 import { doorOpen, seat } from '../sim/model'
 import { goal, ready, context, highlight } from '../sim/goals'
 import { spriteName } from '../content/catalog'
 import { brush, type Brush } from './art'
 import { gear } from './gear'
 import { scene } from './scene'
+const actors: Passenger[] = []
+const byFeet = (a: Passenger, b: Passenger) => Math.round(a.y) - Math.round(b.y) || a.id - b.id
 const kinds = [
   'baba',
   'promo',
@@ -90,8 +92,9 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   if (r.zone === 'car' && !r.comfort && ready(r) && r.mode !== 'quick')
     marker(b, seat.x + carOrigin(r), 62 + bob, '#78ffb5')
   const bike = riskZone(r)
-  const actors = r.people.filter((a) => a.x > view - 22 && a.x < view + 470)
-  actors.sort((a, b) => Math.round(a.y) - Math.round(b.y) || a.id - b.id)
+  actors.length = 0
+  for (const person of r.people) if (person.x > view - 22 && person.x < view + 470) actors.push(person)
+  actors.sort(byFeet)
   for (let k = 0; k <= actors.length + 1; k++) {
     const a = actors[k]
     const rider = k === actors.length

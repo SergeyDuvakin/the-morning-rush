@@ -5,6 +5,8 @@ import { dailyNews } from '../sim/pressure'
 import { weekendPending } from '../domain/week'
 import {
   taskFor,
+  coinsText,
+  pointsText,
   heroes,
   heroIds,
   routeIds,
@@ -55,7 +57,7 @@ export function title(p: Profile) {
     '</b><small>' +
     (r
       ? locationText(r) + ' · ' + timeText(Math.ceil(r.left / 60))
-      : numberText(p.career) + ' очков · ' + p.wallet.coins + ' монет') +
+      : pointsText(p.career) + ' · ' + coinsText(p.wallet.coins)) +
     '</small></span><span class="change">' +
     (r ? 'В пути' : 'Сменить героя') +
     ' ›</span></button>' +
@@ -192,7 +194,7 @@ export function catalog(p: Profile) {
 export function gallery(p: Profile) {
   return (
     '<section class="list">' +
-    top('Герои · ' + p.wallet.coins + ' монет') +
+    top('Герои · ' + coinsText(p.wallet.coins)) +
     '<div class="rows">' +
     heroIds
       .map((h) =>
@@ -208,7 +210,7 @@ export function gallery(p: Profile) {
                 ? 'Доступен'
                 : h === 'tima'
                   ? 'Прогулка в выходной'
-                  : numberText(heroes[h].threshold - p.career) + ' очков до открытия') +
+                  : pointsText(heroes[h].threshold - p.career) + ' до открытия') +
             '</small></span>',
           'row ' + (h === p.hero ? 'selected' : '')
         )
@@ -225,7 +227,7 @@ export function bio(p: Profile, h: HeroId) {
     ? 'Герой доступен'
     : h === 'tima'
       ? 'Заверши активную прогулку'
-      : 'Ещё ' + numberText(d.threshold - p.career) + ' очков' + (d.price ? ' или ' + d.price + ' монет' : '')
+      : 'Ещё ' + pointsText(d.threshold - p.career) + (d.price ? ' или ' + coinsText(d.price) : '')
   return box(
     d.name,
     portrait(spriteName(h), 'happy') + '<p>' + d.trait + '</p><b>' + cost + '</b>',

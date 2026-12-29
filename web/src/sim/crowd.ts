@@ -269,9 +269,16 @@ export function ask(r: Run) {
     r.asked = true
     return true
   }
-  const p = r.people
-    .filter((a) => !exchanging(r, a) && distance(a, r.player) <= 32 && !a.yielding)
-    .sort((a, b) => distance(a, r.player) - distance(b, r.player) || a.id - b.id)[0]
+  let p: Passenger | undefined
+  let best = 32
+  for (const candidate of r.people) {
+    if (candidate.yielding || exchanging(r, candidate)) continue
+    const gap = distance(candidate, r.player)
+    if (gap < best || (gap === best && (!p || candidate.id < p.id))) {
+      p = candidate
+      best = gap
+    }
+  }
   if (!p) return false
   p.told = 18
   r.askCool = 90

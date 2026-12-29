@@ -171,16 +171,14 @@ export const timeText = (s: number) => Math.floor(s / 60) + ':' + String(s % 60)
 export const cityTime = (left: number, total: number) =>
   '0' + timeText(Math.floor((1200 * (total - left)) / total / 60) + 520)
 export const numberText = (n: number) => n.toLocaleString('ru-RU')
-export const formatDays = (d: number) =>
-  d +
-  ' ' +
-  (d % 100 >= 11 && d % 100 <= 14
-    ? 'дней'
-    : d % 10 === 1
-      ? 'день'
-      : d % 10 >= 2 && d % 10 <= 4
-        ? 'дня'
-        : 'дней')
+function counted(n: number, one: string, few: string, many: string) {
+  const mod = n % 10
+  const form = n % 100 >= 11 && n % 100 <= 14 ? many : mod === 1 ? one : mod >= 2 && mod <= 4 ? few : many
+  return numberText(n) + ' ' + form
+}
+export const formatDays = (d: number) => counted(d, 'день', 'дня', 'дней')
+export const coinsText = (n: number) => counted(n, 'монета', 'монеты', 'монет')
+export const pointsText = (n: number) => counted(n, 'очко', 'очка', 'очков')
 export function fromIndex(idx: unknown) {
   return routeIds.find((id) => routes[id].idx === idx)
 }

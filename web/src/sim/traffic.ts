@@ -17,20 +17,30 @@ export function keepClear(r: Run) {
 }
 // Автомобили стоят перед стоп-линией. После старта сначала разгон, затем движение с постоянной скоростью.
 // К следующему циклу новая очередь подъезжает с края экрана и плавно тормозит.
-export function traffic(r: Run) {
-  const result: {
-    lane: number
-    x: number
-    y: number
-    direction: 1 | -1
-    paint: number
-    waiting: boolean
-    id: number
-  }[] = []
+export type Car = {
+  lane: number
+  x: number
+  y: number
+  direction: 1 | -1
+  paint: number
+  waiting: boolean
+  id: number
+}
+function makeCar(): Car {
+  return { lane: 0, x: 0, y: 0, direction: 1, paint: 0, waiting: false, id: 0 }
+}
+export class TrafficBuffer {
+  // Три цикла, две полосы, до двух машин на полосе.
+  readonly slots = Array.from({ length: 12 }, makeCar)
+  readonly frame: Car[] = []
+}
+export function traffic(r: Run, buffer?: TrafficBuffer) {
+  const result = buffer?.frame ?? []
+  result.length = 0
   const tick = Math.max(0, r.elapsed - r.extra.crossingHold)
   const cycle = Math.floor(tick / 600)
   for (let k = Math.max(0, cycle - 1); k <= cycle + 1; k++) {
-    for (const lane of [0, 1]) {
+    for (let lane = 0; lane <= 1; lane++) {
       const direction = lane === 0 ? 1 : -1
       const length = redFor(r) >= 226 ? 2 : 1
       for (let i = 0; i < length; i++) {
@@ -46,15 +56,15 @@ export function traffic(r: Run) {
               : speed * (start - 23)
         const y = origin + direction * (delta - 58 * i)
         if (y < -25 || y > (lane === 0 ? 950 : 560)) continue
-        result.push({
-          lane,
-          x: lane === 0 ? 200 : 235,
-          y,
-          direction,
-          paint: (k * 3 + lane + 2 * i + (r.seed % 5)) % 5,
-          waiting: start < 0,
-          id: k * 4 + lane * 2 + i
-        })
+        const car = buffer?.slots[result.length] ?? makeCar()
+        car.lane = lane
+        car.x = lane === 0 ? 200 : 235
+        car.y = y
+        car.direction = direction
+        car.paint = (k * 3 + lane + 2 * i + (r.seed % 5)) % 5
+        car.waiting = start < 0
+        car.id = k * 4 + lane * 2 + i
+        result.push(car)
       }
     }
   }
@@ -62,17 +72,23 @@ export function traffic(r: Run) {
 }
 // До поворота путь сужается в перспективе. На дуге скорость и касательная
 // совпадают с прямыми в обоих концах. Встречные потоки не пересекаются.
-export function junction(distance: number, direction: number) {
+export function junction(distance: number, direction: number, point = { x: 0, y: 0, yaw: 0 }) {
   const d = distance - 183
   const side = -direction
   if (d < 0) {
     const y = 152 + d * (0.68 + d * 0.00115)
     const spread = 20 - 13 * (1 - Math.exp((-d * d) / 11000))
-    return { x: 218 + side * spread, y, yaw: 0 }
+    point.x = 218 + side * spread
+    point.y = y
+    point.yaw = 0
+    return point
   }
   const yaw = Math.min(Math.PI / 2, d / 36)
   const extra = Math.max(0, d - 18 * Math.PI)
-  return { x: 218 + side * (20 + 36 * (1 - Math.cos(yaw)) + extra), y: 152 + 24.48 * Math.sin(yaw), yaw }
+  point.x = 218 + side * (20 + 36 * (1 - Math.cos(yaw)) + extra)
+  point.y = 152 + 24.48 * Math.sin(yaw)
+  point.yaw = yaw
+  return point
 }
 
 type Walker = Run['people'][number]
