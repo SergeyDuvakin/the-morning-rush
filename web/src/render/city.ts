@@ -106,14 +106,32 @@ export function otherScene(b: Brush, r: Run, t: number) {
     }
     if (e.validated) sign(here ? 'ВХОД' : 'ПОЕЗД', 315, 33, 50, navy, here ? mint : gold)
     sign(z === 'mck' ? 'МЦК   •   КОЛЬЦЕВАЯ' : 'МЦД   •   СОННАЯ', 148, 31, 151, '#982855')
+    b.c.save()
+    if (r.route === 'R07' && r.extra.fork === 2) {
+      b.c.translate(-47, 35)
+      draw('ch', 'ctrlM_idle_0', 126, 88)
+    }
     rect(148, 95, 5, 35, navy)
     rect(142, 93, 17, 18, '#222c49')
     rect(145, 96, 11, 6, e.validated ? mint : blush)
     sign(e.validated ? 'БИЛЕТ  ✓' : 'БИЛЕТ', 124, 77, 52)
+    b.c.restore()
     return
   }
   if (z === 'transfer') {
-    sign(r.plan[r.index + 1] === 'mck' ? 'МЦК    →' : 'ЛИНИЯ  2    →', 273, 43, 113, '#155747')
+    sign(
+      r.route === 'R08' && r.extra.fork === 2
+        ? 'МОСТ К МЦК →'
+        : r.route === 'R03' && r.extra.fork === 2
+          ? 'РЫНОК →'
+          : r.plan[r.index + 1] === 'mck'
+            ? 'МЦК    →'
+            : 'ЛИНИЯ  2    →',
+      273,
+      43,
+      113,
+      '#155747'
+    )
     const dy = laneY(r) > 130 ? -33 : 0
     rect(184, 134 + dy, 35, 26, navy)
     for (let i = 0; i < 4; i++) {

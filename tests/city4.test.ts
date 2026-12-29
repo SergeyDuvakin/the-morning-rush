@@ -155,9 +155,10 @@ it('В обоих направлениях вертикального эскал
     for (let t = 0; t < 60; t++) step(r, idle)
     expect(r.player.y).toBe(y)
     for (let t = 0; t < 60; t++) step(r, { x: 0, y: d })
-    expect((r.player.y - y) * d).toBeGreaterThan(12)
+    expect((r.player.y - y) * d).toBeGreaterThan(7)
+    expect((r.player.y - y) * d).toBeLessThan(10)
     r.player.x = 256
-    for (let t = 0; t < 690 && r.zone === z; t++) step(r, idle)
+    for (let t = 0; t < 980 && r.zone === z; t++) step(r, idle)
     expect(r.zone).not.toBe(z)
   }
   const r = scene('escalator', 'R01')

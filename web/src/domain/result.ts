@@ -8,7 +8,8 @@ export function outcome(r: Run): Receipt {
   const t = r.tally,
     time = Math.floor(r.left / 60),
     personal = r.mode === 'practice'
-  const margin = Math.max(0, Math.ceil((r.total / 5 - r.left) / 60))
+  const target = r.planVersion >= 6 && r.route !== 'R01' ? 6 * 60 : r.total / 5
+  const margin = Math.max(0, Math.ceil((target - r.left) / 60))
   const stars = won ? (margin ? 1 : t.bestComfort >= 2 ? 3 : 2) : 0
   const task = won && meetsTask(r)
   const points = won

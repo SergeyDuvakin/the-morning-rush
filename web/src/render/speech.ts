@@ -16,9 +16,23 @@ export function speech({ rect, sign }: Brush, r: Run, x: number, y: number, line
   const width = text.length * 6 + 8,
     edge = camera(r)
   if (x < edge + 4 || x > edge + 444) return
-  const left = Math.round(clamp(x - width / 2, edge + 5, edge + 443 - width))
-  const top = clamp(Math.round(y) - 21, 30, 130),
-    ink = '#18182e',
+  const actor = r.player
+  let left = Math.round(clamp(x - width / 2, edge + 5, edge + 443 - width))
+  let top = clamp(Math.round(y) - 21, r.zone === 'car' ? 48 : 39, 130)
+  if (
+    r.zone === 'car' &&
+    actor.y - 62 < top + 17 &&
+    actor.y - 16 > top &&
+    left < actor.x + 15 &&
+    left + width > actor.x - 15
+  ) {
+    const first = x >= actor.x ? actor.x + 16 : actor.x - width - 16
+    const other = x >= actor.x ? actor.x - width - 16 : actor.x + 16
+    const within = (a: number) => a >= edge + 5 && a + width <= edge + 443
+    if (within(first) || within(other)) left = Math.round(within(first) ? first : other)
+    else top = clamp(Math.round(actor.y) - 78, 39, 130)
+  }
+  const ink = '#18182e',
     paper = typeof line === 'number' && line < 5 ? '#ffdab2' : '#fff7cf'
   rect(left + 1, top + 3, width + 2, 13, '#160d2880')
   sign(text, left, top, width, paper, ink)
@@ -43,5 +57,6 @@ export function visitor(b: Brush, r: Run) {
     b.draw('ch', moving ? 'baba_walk_' + (Math.floor(age / 6) % 4) : 'baba_idle_0', x - 16, y - 44, true)
   }
   if (accepted >= 0 && accepted < 104) speech(b, r, x, y - 46, 7)
-  else if (accepted < 0 && age >= 25 && (age < 205 || age % 450 < 112)) speech(b, r, x, y - 46, 6)
+  else if (!r.extra.speaker && accepted < 0 && age >= 25 && (age < 205 || age % 450 < 112))
+    speech(b, r, x, y - 46, 6)
 }

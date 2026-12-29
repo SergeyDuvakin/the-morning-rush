@@ -1,7 +1,7 @@
 {
   "name": "the-morning-rush",
   "private": true,
-  "version": "5.0.0-alpha.5",
+  "version": "5.0.0-alpha.6",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -22,12 +22,12 @@
     "test:visual": "node tools/browser.mjs --visual",
     "test:balance": "node tools/balance.mjs",
     "test:matrix": "node tools/matrix.mjs",
-    "test:upgrade": "node tools/upgrade.mjs && node tools/upgrade.mjs --alpha1 && node tools/upgrade.mjs --alpha3 && node tools/upgrade.mjs --alpha4",
+    "test:upgrade": "node tools/upgrade.mjs && node tools/upgrade.mjs --alpha1 && node tools/upgrade.mjs --alpha3 && node tools/upgrade.mjs --alpha4 && node tools/upgrade.mjs --alpha5",
     "test:offline": "node tools/offline.mjs",
     "test:pages": "node tools/pages.mjs",
     "test:touch": "node tools/touch.mjs",
     "test:journey": "node tools/journey.mjs",
-    "test:renderer": "node tools/compare.mjs && node tools/scenes.mjs",
+    "test:renderer": "node tools/compare.mjs && node tools/scenes.mjs && node tools/mix.mjs",
     "test:storage": "node tools/storage.mjs",
     "check": "npm run baseline && npm run art:pack -- --strict && npm run typecheck && npm run lint && npm test && npm run build && npm run check:budget && npm run test:e2e && npm run test:visual && npm run test:matrix && npm run test:storage"
   },

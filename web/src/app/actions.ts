@@ -8,7 +8,7 @@ import { download } from '../storage/store'
 type Hooks = {
   s: Session
   choice: Choice
-  nav: { focus: string; aboutFrom: Screen }
+  nav: { focus: string; aboutFrom: Screen; heroFrom?: 'title' | 'route' }
   render: (view: Screen, focus?: string) => void
   play: () => void
   requestWrite: (after?: () => void, boundary?: boolean) => void
@@ -171,7 +171,7 @@ export function menuAction(id: string, { s, choice, nav, render, play, requestWr
       if (selectRoute(p, choice.route, true)) save('route')
       break
     case 'pick':
-      if (buyHero(p, choice.hero)) save('route', 'heroes')
+      if (buyHero(p, choice.hero)) save(nav.heroFrom ?? 'route', 'heroes')
       break
     case 'purchase':
     case 'stars':

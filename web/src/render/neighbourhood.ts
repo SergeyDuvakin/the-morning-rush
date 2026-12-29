@@ -96,6 +96,22 @@ export function district({ rect, sign }: Brush, r: Run) {
       rect(u + 4, 72, 3, 18, '#fff5b579')
     }
   }
+  if (n === 4) {
+    rect(x + 8, 78, 116, 22, ink)
+    rect(x + 10, 79, 112, 12, '#cee5cc')
+    rect(x + 10, 91, 112, 7, '#3e967f')
+    for (let i = 0; i < 8; i++) rect(x + 13 + i * 14, 81, 10, 8, '#283953')
+    for (const u of [x + 22, x + 103]) {
+      rect(u, 94, 9, 7, ink)
+      rect(u + 2, 95, 5, 3, '#abaabb')
+    }
+  }
+  if (n === 1) {
+    rect(x + 6, 91, 81, 8, ink)
+    for (let i = 0; i < 6; i++) rect(x + 7 + i * 14, 79, 10, 18, i % 2 ? '#966248' : '#bb7252')
+    rect(x + 5, 84, 83, 3, '#ffe09a')
+  }
+  if (n === 5) for (let j = 0; j < 12; j++) rect(x + 5 + j * 3, 45 - j * 2, 4, 10, '#bfefff55')
   if (winter) rect(x, 99, 134, 3, frost)
 }
 export function outdoorsLight(b: Brush, r: Run, t: number) {

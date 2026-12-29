@@ -1,7 +1,7 @@
 import { tunnel } from './tunnel'
 import { brush, type Brush } from './art'
-import { type Run, clamp, opening, boardingTicks, doorOpen } from '../sim/model'
-import { busAge, inStation, incline } from '../sim/space'
+import { type Run, clamp, door, opening, boardingTicks, doorOpen } from '../sim/model'
+import { rideLength, busAge, inStation, incline } from '../sim/space'
 import { seating } from './bench'
 import { lineStop } from '../sim/timetable'
 const ink = '#1b1b32',
@@ -71,7 +71,16 @@ export function railDoors(b: Brush, r: Run) {
     yielding || final ? clamp(Math.min(dt + 1, (yielding ? 150 : boardingTicks(r)) - dt) / 12, 0, 1) : 0
   const first = r.zone === 'platform' ? 165 : 131
   panels(b, first, progress, yielding ? signal : '#c6bef0')
-  panels(b, 331, progress, signal)
+  panels(b, door.x, progress, signal)
+  // Метка принадлежит порогу каждой секции. Её координаты не зависят от игрока и камеры.
+  if (r.zone === 'car' && r.mode !== 'tutorial') {
+    const color = final ? mint : yielding ? '#ff8b67' : gold
+    for (const side of [-1, 1]) {
+      b.rect(door.x + side * 13 - 3, door.y - 1, 7, 3, ink)
+      b.rect(door.x + side * 13 - 2, door.y, 5, 1, color)
+    }
+    b.rect(door.x - 10, door.y + 3, 20, 2, color)
+  }
   b.sign('№ 1', first - 19, 32, 38, ink, cream)
   if (yielding) b.sign('ПРОПУСТИ', 300, 32, 62, '#923651')
   else
@@ -84,58 +93,11 @@ export function railDoors(b: Brush, r: Run) {
       final ? cream : gold
     )
 }
-export function gangway({ rect, sign }: Brush) {
-  rect(-26, 35, 52, 94, ink)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const x = s * (2 + 4 * i)
-      rect(x - 2, 41 - i, 4, 82 + i, i % 2 ? '#3b4056' : '#505368')
-      rect(x - 2, 47 - i, 1, 69 + i, '#848595')
-      rect(x + 1, 51 - i, 1, 67, ink)
-      rect(x - 2, 41 - i, 4, 6, i % 2 ? '#737991' : '#aaa1a0')
-      rect(x - 2, 107 + i, 4, 13, '#24243e')
-    }
-    const x = s * 24
-    rect(x - 3, 36, 7, 90, ink)
-    rect(x - 2, 38, 5, 85, '#858599')
-    rect(x - 1, 39, 2, 83, '#e1d3bb')
-    for (let i = 0; i < 4; i++) rect(x - 1, 45 + 22 * i, 2, 2, ink)
-    rect(x - 2, 71, 5, 22, '#cd843b')
-    rect(x - 1, 71, 2, 22, gold)
-  }
-  rect(-17, 41, 34, 6, ink)
-  rect(-15, 43, 30, 3, cream)
-  for (let i = 0; i < 12; i++) rect(-15 - i, 46 + i * 3, 30 + 2 * i, 3, '#ffdea914')
-  rect(-21, 62, 42, 38, ink)
-  rect(-19, 64, 38, 32, '#698298')
-  rect(-17, 67, 34, 24, '#1b243d')
-  rect(-17, 67, 34, 4, '#405375')
-  for (let j = 0; j < 10; j++) rect(-10 + j, 81 - j, 3, 1, '#c7e2ea55')
-  rect(-19, 94, 38, 3, gold)
-  rect(-18, 94, 36, 1, cream)
-  rect(-24, 100, 48, 4, ink)
-  rect(-24, 101, 48, 1, '#84869a')
-  sign('←  →', -17, 50, 34, '#163b48', mint)
-  for (let i = 0; i < 48; i++) {
-    const w = Math.round(24 + i * 0.22)
-    rect(-w - 3, 118 + i, w * 2 + 6, 1, ink)
-    rect(
-      -w,
-      118 + i,
-      w * 2,
-      1,
-      i % 10 === 0 ? '#aaa7a8' : i % 10 === 9 ? '#333148' : i < 14 ? '#56536c' : '#787187'
-    )
-    for (let k = -2; k <= 2; k++) rect((k * w) / 3, 118 + i, 1, 1, '#25214166')
-    for (const s of [-1, 1]) rect(s * w - 1, 118 + i, 3, 1, i % 8 < 4 ? gold : ink)
-  }
-  rect(-36, 166, 72, 5, ink)
-  rect(-37, 171, 74, 3, '#211d3677')
-  for (let j = -33; j <= 31; j += 8) rect(j, 166, 4, 2, gold)
-}
 export function busInterior(b: Brush, r: Run, t: number) {
   const { rect, sign } = b
-  const age = busAge(r)
+  const local = Math.max(0, busAge(r)),
+    brake = rideLength(r) - 120
+  const age = local < brake ? (local * 300) / brake : 300 + local - brake
   const dist = age >= 360 ? 330 : age > 300 ? 300 + (age - 300) - (age - 300) ** 2 / 120 : age
   rect(0, 0, 448, 98, '#a5bcbc')
   rect(0, 0, 448, 36, '#273750')

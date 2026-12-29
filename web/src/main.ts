@@ -1,3 +1,4 @@
+import { escalators } from './app/escalators'
 import './ui/style.css'
 import './ui/menu.css'
 import './ui/play.css'
@@ -39,7 +40,11 @@ function updateMessage() {
   if (slot && waitingUpdate) slot.textContent = 'Обновление готово. Закрой вкладки игры и открой снова.'
 }
 let page: Screen = 'loading'
-const nav: { aboutFrom: Screen; focus: string } = { aboutFrom: 'catalog', focus: '' }
+const nav: { aboutFrom: Screen; focus: string; heroFrom: 'title' | 'route' } = {
+  heroFrom: 'route',
+  aboutFrom: 'catalog',
+  focus: ''
+}
 let storingBoundary = false
 let writing = false,
   queued = false,
@@ -138,8 +143,10 @@ function back() {
     return
   }
   switch (page) {
-    case 'catalog':
     case 'heroes':
+      render(nav.heroFrom, 'heroes')
+      break
+    case 'catalog':
     case 'stars':
       render('route', page)
       break
@@ -215,6 +222,11 @@ function handle(id: string) {
     }
     return
   }
+  if (id === 'heroes' && (page === 'title' || page === 'route')) nav.heroFrom = page
+  if (page === 'bioLocked' && id === 'route' && nav.heroFrom === 'title') {
+    render('title', 'heroes')
+    return
+  }
   menuAction(id, { s, choice, nav, render, play, requestWrite, after })
 }
 menu.addEventListener('click', (event) => {
@@ -274,6 +286,12 @@ async function start() {
   } catch {
     ready = true
     render('error')
+    return
+  }
+  const search = new URLSearchParams(location.search)
+  const ride = search.get('escalator')
+  if (ride === 'up' || ride === 'down') {
+    escalators(ride === 'up', search.get('view') === 'side')
     return
   }
   try {

@@ -1,5 +1,6 @@
+import { via } from './forks'
 import { interaction, encounterStep, encounter } from './encounters'
-import { onBus, busAge, BUS_RIDE, extension, aroundWorks, outdoors } from './space'
+import { onBus, busAge, rideLength, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
 import { type Run, distance, clamp, pole, localPoint } from './model'
 import { station } from '../content/catalog'
@@ -53,9 +54,9 @@ export function cityGoal(r: Run) {
       return r.player.x < 234 ? mark(240, laneY(r)) : end
     case 'mcd':
     case 'mck':
-      return x.validated ? train : validator
+      return x.validated ? train : via(r, 'R07') ? mark(125, 162) : validator
     case 'office':
-      return !x.pass ? security : x.stairs ? stairs : lift
+      return !x.pass ? security : x.stairs || via(r, 'R05') ? stairs : lift
     case 'park':
     case 'garden':
     case 'shop':
@@ -72,7 +73,7 @@ export function otherAction(r: Run) {
       break
     case 'mcd':
     case 'mck':
-      if (near(r, validator) && !e.validated) return 'Приложить'
+      if (near(r, via(r, 'R07') ? mark(125, 162) : validator) && !e.validated) return 'Приложить'
       if (near(r, train)) return e.validated ? 'Войти' : 'Рискнуть'
       break
     case 'car':
@@ -107,10 +108,11 @@ export function otherHint(r: Run) {
     case 'bus':
       if (onBus(r)) {
         const t = busAge(r)
-        if (t >= BUS_RIDE - 60) return 'Метро · выходим'
-        if (!r.comfort && t >= 240 && t < 300) return '! Тормозим · держись'
         return (
-          (r.comfort ? 'Держишься' : 'К поручню') + ' · метро через ' + Math.ceil((BUS_RIDE - t) / 60) + ' с'
+          (r.comfort ? 'Держишься' : 'К поручню') +
+          (via(r, 'R04') ? ' · двор через ' : ' · метро через ') +
+          Math.ceil((rideLength(r) - t) / 60) +
+          ' с'
         )
       }
       return e.taxi
@@ -119,6 +121,8 @@ export function otherHint(r: Run) {
           ? 'Автобус здесь · успей сесть'
           : 'Автобус через ' + Math.ceil(busMotion(r).wait / 60) + ' с · такси слева'
     case 'transfer':
+      if (via(r, 'R08') && r.index === r.plan.indexOf('transfer'))
+        return 'К мосту · обход ' + (laneY(r) > 130 ? 'снизу' : 'сверху')
       return (
         (r.plan[r.index + 1] === 'mck' ? 'На МЦК' : 'На другую линию') +
         ' · обойди ремонт ' +
@@ -134,6 +138,7 @@ export function otherHint(r: Run) {
           : 'Поезд через ' + Math.ceil(railMotion(r).wait / 60) + ' с'
     case 'office':
       if (!e.pass) return 'Покажи пропуск у стойки'
+      if (via(r, 'R05') && !e.stairs) return 'К лестнице справа внизу ↓'
       if (e.stairs) return 'Этаж ' + e.floor + '/14 · силы ' + e.floorsEnergy + '% · вперёд →'
       return liftHere(r)
         ? 'Заходи в лифт сверху'
@@ -206,7 +211,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
       break
     }
     case 'bus':
-      if (onBus(r)) return busAge(r) >= BUS_RIDE
+      if (onBus(r)) return busAge(r) >= rideLength(r)
       if (!near(r, van)) e.taxi = false
       if (a === 'Такси · 8') e.taxi = true
       if (a === 'Да · 8 монет' && money(r) >= 8) {
@@ -287,7 +292,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
     case 'office':
       if (a === 'Пропуск') {
         e.pass = true
-        note('Коллега придержит лифт')
+        note(via(r, 'R05') ? 'Лестница внизу · 14 этажей' : 'Коллега придержит лифт')
       }
       if (!e.pass) p.x = Math.min(p.x, 173)
       if (

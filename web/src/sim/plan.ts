@@ -1,3 +1,4 @@
+import { entrance } from './forks'
 import { extension, incline } from './space'
 import { planDay } from './timetable'
 import { journeys, taskFor, lessons, type RouteId, type Zone, type HeroId } from '../content/catalog'
@@ -51,6 +52,7 @@ export function arrive(r: Run, index: number) {
     selectedDoor: false,
     nearDoor: false
   })
+  entrance(r)
   populate(r)
 }
 export const duration = (route: RouteId, seed: number, day = 1) => planDay(route, day, seed).seconds
@@ -84,7 +86,7 @@ export function createRun(
     hero,
     route,
     plan,
-    planVersion: schedule ? 5 : 1,
+    planVersion: schedule ? 6 : 1,
     schedule,
     total,
     left: total,

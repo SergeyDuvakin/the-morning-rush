@@ -1,4 +1,6 @@
-import { follow, incline, onBus, inStation, busAge } from './space'
+import { choose, via } from './forks'
+import { riseRate, rightLane } from './steps'
+import { follow, incline, onBus, inStation, busAge, rideLength } from './space'
 import { brace } from './approach'
 import { keepClear } from './traffic'
 import { nextBeat } from './timetable'
@@ -61,6 +63,17 @@ function advance(r: Run) {
     r.status = r.mode === 'tutorial' ? 'learned' : 'office'
     return
   }
+  if (r.zone === 'car' && via(r, 'R06')) r.extra.shortExit = r.player.x < 0
+  if (via(r, 'R08') && r.zone === 'transfer' && r.index === r.plan.indexOf('transfer')) {
+    r.left = Math.max(0, r.left - 35 * 60)
+    if (!r.left) {
+      r.status = 'late'
+      return
+    }
+    arrive(r, r.plan.indexOf('mck'))
+    note(r, 'По мосту к МЦК · −35 с', 96)
+    return
+  }
   arrive(r, r.index + 1)
 }
 export function step(r: Run, input: Input): Event[] {
@@ -81,13 +94,20 @@ export function step(r: Run, input: Input): Event[] {
     t = r.elapsed
   if (r.extra.speaker && r.extra.speaker.until <= r.tick) r.extra.speaker = null
   const target = goal(r)
+  if ((input.action === 'forkA' || input.action === 'forkB') && choose(r, input.action)) emit('ticket')
   const before = context(r)
   const atDoorBefore = byDoor(r)
   const fromX = p.x,
     fromY = p.y
   crowd(r, input)
   const belt = zone === 'escalator' && !incline(r) && p.y >= 130 ? 17 / 60 : 0
-  const stride = Math.hypot(p.x - fromX - belt, p.y - fromY)
+  const slope = incline(r)
+  const stride = slope
+    ? Math.hypot(
+        (p.x - fromX) * 1.25,
+        Math.max(0, (p.y - fromY) * slope - (rightLane(p.x) ? riseRate(r) : 0)) * 5
+      )
+    : Math.hypot(p.x - fromX - belt, p.y - fromY)
   if (
     stride > 0.06 &&
     !r.comfort &&
@@ -97,8 +117,9 @@ export function step(r: Run, input: Input): Event[] {
     r.extra.walking = 6
   } else if (r.extra.walking) r.extra.walking--
   if (hazard(r)) {
-    note(r, 'Чуть не сбил! −2 с')
-    penalty(r, 2)
+    const loss = r.planVersion >= 6 ? 3 : 2
+    note(r, 'Чуть не сбил! −' + loss + ' с')
+    penalty(r, loss)
     emit('alarm')
   }
   if (input.push && push(r)) {
@@ -107,8 +128,9 @@ export function step(r: Run, input: Input): Event[] {
       r.anger = 0
       r.immune = 120
       r.tally.scandals++
-      penalty(r, 3)
-      note(r, 'Скандал! −3 с')
+      const loss = r.planVersion >= 6 ? Math.min(7, 3 + r.tally.scandals) : 3
+      penalty(r, loss)
+      note(r, 'Скандал! −' + loss + ' с')
       emit('alarm')
     }
   }
@@ -221,8 +243,8 @@ export function step(r: Run, input: Input): Event[] {
       r.tally.gripped = true
       r.tally.bestComfort = Math.max(1, r.tally.bestComfort)
     }
-    if (busAge(r) === 240) emit('alarm')
-    if (busAge(r) === 360) emit('door')
+    if (busAge(r) === rideLength(r) - 180) emit('alarm')
+    if (busAge(r) === rideLength(r) - 60) emit('door')
   }
   if (zone === 'car' && r.mode !== 'quick') {
     if (action === 'Проснуться') {
@@ -315,7 +337,7 @@ export function step(r: Run, input: Input): Event[] {
       r.stall = 0
       r.nearest = d
     } else if (d > 18 && !(zone === 'street1' && !green(r) && p.x >= 154)) r.stall++
-    if (r.tick % 27 === 0 && Math.abs(p.vx) + Math.abs(p.vy) > 12) emit('step')
+    if (r.tick % 27 === 0 && r.extra.walking && !r.comfort) emit('step')
   }
   return events
 }

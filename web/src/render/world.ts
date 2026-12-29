@@ -1,3 +1,4 @@
+import { outerwear, luggage, lap } from './wardrobe'
 import { encounter } from '../sim/encounters'
 import { particles } from './neighbourhood'
 import { camera, incline, outdoors, onBus, sway, exchanging, doorway } from '../sim/space'
@@ -76,17 +77,13 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     mark || (r.zone === 'bus' && !onBus(r)) || ((r.zone === 'mcd' || r.zone === 'mck') && r.extra.validated)
   const open = mark ? doorOpen(r) : r.zone === 'bus' ? busHere(r) : vehicle && trainHere(r)
   const shade = available || open ? '#78ffb5' : '#ffce38'
-  if (r.zone === 'car' && r.mode !== 'quick' && r.mode !== 'tutorial' && !r.comfort && r.elapsed < 270) {
-    rect(166 + carOrigin(r), 73, 6, 9, '#432d36')
-    rect(167 + carOrigin(r), 74, 4, 7, '#fff2a1')
-  }
-  if (vehicle) {
+  if (vehicle && r.zone !== 'car') {
     for (const i of [-1, 1]) {
       rect(targetX + i * 13 - 3, ty - 1, 7, 3, '#201c37')
       rect(targetX + i * 13 - 2, ty, 5, 1, shade)
     }
     rect(targetX - 10, ty + 3, 20, 2, shade)
-  } else {
+  } else if (!vehicle) {
     glow(b, targetX, ty, 14, shade)
     if (signal === 'away' && r.zone !== 'gate') marker(b, targetX, ty - 32 - bob, '#fff393')
   }
@@ -134,7 +131,12 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
           : walking
             ? 'walk_' + Math.floor((a.stride ?? 0) / 4)
             : 'idle_' + (Math.floor((t + a.id * 7) / 37) % 3))
-      draw('ch', name, x - 16, y - 44, a.lane < 0 || (!a.lane && a.id % 2 === 0))
+      const face = a.facing ?? (a.lane < 0 || (!a.lane && a.id % 2 === 0) ? -1 : 1)
+      draw('ch', name, x - 16, y - 44, face < 0)
+      if (!boarding) {
+        if (street && a.kind !== 1 && a.kind !== 11) outerwear(b, r, x, y, face, a.kind + a.id)
+        luggage(b, a, x, y, face, walking)
+      }
       if (boarding) c.restore()
       if (a.told || a.yielding > 45) marker(b, x, y - 46, '#68f3bc')
     } else {
@@ -154,7 +156,11 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
                   : 'idle_' + (Math.floor(t / 28) % 3)
       const base = r.comfort === 3 ? y - 6 : y
       draw('heroes', spriteName(r.hero) + '_' + pose, x - 16, base - 44, p.dir < 0)
-      if (r.comfort === 3) seatedFeet(b, x, base, r.hero)
+      if (r.comfort === 3) {
+        seatedFeet(b, x, base, r.hero)
+        lap(b, r, x, base)
+      }
+      if (street && !equipped.includes(8)) outerwear(b, r, x, base + (r.hero === 'tima' ? 5 : 0), p.dir, 3)
       gear(b, equipped, x, base + (r.comfort === 3 ? 5 : 0) + (r.hero === 'tima' ? 4 : 0), p.dir)
       if (r.comfort === 1) grip(b, x, y, r.hero)
       if (r.zone === 'shop' && r.extra.taken) shoppingBag(b, x + 10 * p.dir, y - 4)
@@ -189,8 +195,8 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   if (!calm && r.cool > 20)
     for (let j = 0; j < 4; j++) rect(px + p.dir * (26 - r.cool + 14 + j), py - 30 + j * 5, 3, 3, '#ffff94')
   c.restore()
-  if (street) particles(b, r, t)
-  if (street && asForecast(r) === 'Дождь') rainfall(b, t)
+  if (street && !calm) particles(b, r, t)
+  if (street && !calm && asForecast(r) === 'Дождь') rainfall(b, t)
 }
 export function renderer(canvas: HTMLCanvasElement) {
   const b = brush(canvas.getContext('2d', { alpha: false })!)

@@ -1,6 +1,6 @@
 import { onBus, detour } from './space'
 import { trainHere, busHere, liftHere } from './city'
-import { type Run, type Input, doorOpen, distance, atDoor, seat, pole, idle } from './model'
+import { type Run, type Input, doorOpen, distance, localPoint, atDoor, seat, pole, idle } from './model'
 import { goal, context, green, ready } from './goals'
 export function command(r: Run, level = 1): Input {
   // Стандартный игрок пробует выполнить видимую задачу и заработать третью звезду.
@@ -13,9 +13,16 @@ export function command(r: Run, level = 1): Input {
   const wantSeat =
     standard && r.zone === 'car' && r.tally.bestComfort < 3 && !r.seatGiven && (r.elapsed < 360 || ready(r))
   const secret = standard && r.zone === 'transfer' && r.player.x >= 234 && r.task === 8 && !r.extra.secret
-  const g = wantGrip ? pole : wantSeat ? seat : secret ? { x: 244, y: 162 } : goal(r),
+  const g = wantGrip
+      ? localPoint(r, pole)
+      : wantSeat
+        ? localPoint(r, seat)
+        : secret
+          ? { x: 244, y: 162 }
+          : goal(r),
     p = r.player,
     action = context(r)
+  if (action === 'Лестница' && r.route === 'R05' && r.extra.fork === 2) return { ...idle, action }
   if (r.extra.stairs) return { x: 1, y: 0 }
   const dx = g.x - p.x,
     dy = g.y - p.y,

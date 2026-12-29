@@ -86,7 +86,8 @@ export class Controller {
           e.clientY < r.bottom + 4
         ) {
           if (entry.action === 'push') this.push = true
-          else if (entry.action === this.action()) this.command = entry.action
+          else if (entry.action === 'forkA' || entry.action === 'forkB' || entry.action === this.action())
+            this.command = entry.action
         }
       }
       if (e.pointerId === this.stick) this.center()
@@ -111,6 +112,7 @@ export class Controller {
         return
       }
       if (e.target instanceof HTMLButtonElement && ['Space', 'Enter'].includes(e.code)) return
+      if (e.code === 'Digit1' || e.code === 'Digit2') this.command = e.code === 'Digit1' ? 'forkA' : 'forkB'
       if (['KeyK', 'Enter'].includes(e.code)) {
         this.command = this.action()
         e.preventDefault()
@@ -124,6 +126,7 @@ export class Controller {
     root.addEventListener('click', (e) => {
       if (!this.active() || e.detail !== 0 || !(e.target instanceof HTMLElement)) return
       const id = e.target.dataset.control
+      if (id === 'forkA' || id === 'forkB') this.command = id
       if (id === 'use') this.command = this.action()
       if (id === 'push') this.push = true
     })

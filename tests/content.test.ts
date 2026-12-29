@@ -34,8 +34,9 @@ it('T03 • career points and previous rights agree', () => {
   const p = fresh()
   p.wallet.coins = 120
   expect(buyHero(p, 'varya')).toBe(true)
+  expect(p.wallet.coins).toBe(75)
   buyHero(p, 'varya')
-  expect(p.wallet.coins).toBe(60)
+  expect(p.wallet.coins).toBe(75)
 })
 it('T04 T12 • settle once, practice, exact star boundary', () => {
   const p = fresh(),

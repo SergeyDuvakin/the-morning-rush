@@ -89,7 +89,22 @@ const base: Record<Zone, [number, number, number]> = {
   garden: [3, 6, 0]
 }
 const events = ['market', 'couriers', 'roadwork', 'pigeons'] as const
-export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 | 4 | 5 = 5): Timetable {
+// Секунды вне оплаченного расписанием движения поездов. Два контрольных набора и пять типов утра.
+const active: Record<RouteId, number> = {
+  R01: 120,
+  R02: 74,
+  R03: 76,
+  R04: 71,
+  R05: 79,
+  R06: 71,
+  R07: 84,
+  R08: 115
+}
+export function allowance(id: RouteId, day: number) {
+  const age = Math.max(0, day - routes[id].days - 1)
+  return [21, 6, 0, 2, 9][age % 5]!
+}
+export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 | 4 | 5 | 6 = 6): Timetable {
   const n = routeNumber(route),
     path = journeys[route],
     budget = routes[route]
@@ -154,12 +169,16 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
     const needed = Math.ceil(service.reduce((s, x) => s + x.reference + x.wait, 0) * reserve)
     if (needed > budget.max && !fallback) continue
     if (needed > budget.max) throw Error('Невыполнимый запасной план')
+    // Сохраняем прежний генератор и бюджет для продолжения планов 1–5.
+    const scheduled = service.reduce((total, stage) => total + (stage.stops.length ? stage.wait : 0), 0)
+    const minimum = service.reduce((total, stage) => total + stage.minimum + stage.wait, 0)
+    const timed = Math.max(Math.ceil(minimum * reserve), scheduled + active[route] + allowance(route, day))
     return {
       forecast,
       news,
       event: fallback ? 'none' : event,
       fastLane: choice(2) ? 'lower' : 'upper',
-      seconds: Math.max(budget.min, needed),
+      seconds: version < 6 || n === 1 ? Math.max(budget.min, needed) : timed,
       tries: fallback ? 0 : tries,
       service
     }
@@ -181,7 +200,8 @@ export function lineStop(r: Run) {
   }
 }
 export const asForecast = (r: Run) => r.schedule?.forecast ?? weatherFor(r.dayId)
-export const laneY = (r: Run) => (r.schedule?.fastLane === 'lower' ? 157 : 110)
+export const laneY = (r: Run & { planVersion: number; route: RouteId; extra: { fork: number } }) =>
+  (r.planVersion >= 6 && r.route === 'R03' ? r.extra.fork === 2 : r.schedule?.fastLane === 'lower') ? 157 : 110
 export function nextBeat(r: Run) {
   if (r.mode === 'quick' || r.mode === 'tutorial' || r.zone !== 'car') return false
   return r.elapsed % 720 === 570

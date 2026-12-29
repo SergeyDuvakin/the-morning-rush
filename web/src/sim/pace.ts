@@ -35,13 +35,30 @@ const commute: Record<RouteId, number> = {
   R07: 76,
   R08: 108
 }
-export function paceLimit(id: RouteId, schedule: Timetable, version = 5) {
+const rush: Record<RouteId, number> = {
+  R01: 41,
+  R02: 73,
+  R03: 76,
+  R04: 71,
+  R05: 79,
+  R06: 72,
+  R07: 85,
+  R08: 117
+}
+export function paceLimit(id: RouteId, schedule: Timetable, version = 6) {
+  const ride = schedule.service.reduce((s, stage) => s + (stage.stops.length ? stage.doorAt / 60 : 0), 0)
+  if (version >= 6) return Math.min(schedule.seconds - 1, ride + rush[id])
   const limits = version >= 5 ? commute : version === 4 ? activeSeconds : previous
-  return limits[id] + schedule.service.reduce((s, stage) => s + (stage.stops.length ? stage.doorAt / 60 : 0), 0)
+  return limits[id] + ride
 }
 export function paceResult(r: Run) {
   if (!r.schedule || r.planVersion < 3 || r.status !== 'office') return null
   const limit = paceLimit(r.route, r.schedule, r.planVersion)
-  const time = Math.ceil((r.tick + r.penalties) / 60)
+  const time = Math.ceil(
+    (r.tick +
+      r.penalties +
+      (r.route === 'R08' && r.extra.fork === 2 && r.index > r.plan.indexOf('transfer') ? 2100 : 0)) /
+      60
+  )
   return { time, limit, met: time <= limit }
 }

@@ -79,6 +79,8 @@ export function exchange(r: Run, a: Passenger) {
     a.kind = (a.kind + 3 + (a.id % 5)) % 12
     a.mass = a.kind === 10 ? 1.6 : a.kind === 11 ? 0.8 : 1
     a.offset = a.yielding = a.told = 0
+    a.gait = a.turn = a.stride = 0
+    a.facing = a.id % 2 ? 1 : -1
   }
   a.home.x = tx
   a.home.y = ty
@@ -93,14 +95,15 @@ export function exchange(r: Run, a: Passenger) {
 export const exchanging = (r: Run, a: Passenger) => r.elapsed % 720 >= 382 && !!doorway(r, a)
 export const busAge = (r: Run) => r.elapsed - r.extra.busStart
 export const BUS_RIDE = 420
+export const rideLength = (r: Run) => (r.route === 'R04' && r.extra.fork === 2 ? 300 : BUS_RIDE)
 export const onBus = (r: Run) => r.zone === 'bus' && !!r.extra.busStart
 export function sway(r: Run) {
   if (onBus(r)) {
     const t = busAge(r)
     return t < 60
       ? Math.sin((t * Math.PI) / 60)
-      : t >= 300 && t < 360
-        ? -Math.sin(((t - 300) * Math.PI) / 60)
+      : t >= rideLength(r) - 120 && t < rideLength(r) - 60
+        ? -Math.sin(((t - rideLength(r) + 120) * Math.PI) / 60)
         : 0
   }
   if (r.zone !== 'car' || r.mode === 'quick' || r.mode === 'tutorial' || r.elapsed >= doors(r)) return 0

@@ -2,7 +2,9 @@ import { type Run, type Passenger, clamp, round } from './model'
 import { incline } from './space'
 
 export const rightLane = (x: number) => x >= 224
-export const beltRate = 0.105
+// 71 единица на весь пролёт, шаг измеряется в 1/1024 единицы.
+export const beltRate = 75 / 1024
+export const riseRate = (r: Run) => (r.planVersion < 6 ? 0.105 : beltRate)
 const clearance = 8
 export function ahead(r: Run, distance = 12) {
   const d = incline(r)
@@ -18,11 +20,12 @@ export function ahead(r: Run, distance = 12) {
 }
 // Обе полосы используют один продольный масштаб. Просьба ускоряет очередь до ближайшего просвета.
 export function rideSteps(r: Run, d: number) {
-  const p = r.player
+  const p = r.player,
+    rate = riseRate(r)
   for (const a of r.people) {
     if (a.told > 0 && !--a.told) a.yielding = 100
     if (a.yielding) a.yielding--
-    let speed = a.yielding ? 0.34 : rightLane(a.x) ? beltRate : a.id === 1 ? 0.069 : 0.155
+    let speed = a.yielding ? 0.23 : rightLane(a.x) ? rate : a.id === 1 ? 0.08 : 0.132
     const gap = (p.y - a.y) * d
     if (rightLane(p.x) === rightLane(a.x) && gap > 0) speed = Math.min(speed, Math.max(0, gap - clearance))
     for (const b of r.people) {
@@ -30,7 +33,11 @@ export function rideSteps(r: Run, d: number) {
       const room = (b.y - a.y) * d
       if (room > 0 && (b.y - (d > 0 ? 180 : 93)) * d < 0) speed = Math.min(speed, Math.max(0, room - clearance))
     }
+    const was = a.y
     a.home.y = a.y = round(clamp(a.y + d * speed, 74, 199))
+    const distance = Math.abs(a.y - was) - (rightLane(a.x) ? rate : 0)
+    a.gait = distance > 0.01 ? 4 : 0
+    if (a.gait) a.stride = ((a.stride ?? 0) + distance * 5) % 16
   }
   const nextX = clamp(p.x + p.vx / 36, 192, 256)
   const right = rightLane(nextX)
@@ -42,7 +49,7 @@ export function rideSteps(r: Run, d: number) {
   else p.vx = 0
   const front = ahead(r)
   const room = front ? Math.max(0, (front.y - p.y) * d - clearance) : 2
-  const speed = rightLane(p.x) ? beltRate + Math.max(0, (p.vy * d) / 360) : Math.max(0, (p.vy * d) / 198)
+  const speed = rightLane(p.x) ? rate + Math.max(0, (p.vy * d) / 1040) : clamp((p.vy * d) / 345, 0, 0.158)
   p.y += d * Math.min(speed, room)
 }
 export function clearLane(r: Run, pushed: boolean) {

@@ -1,6 +1,6 @@
 import { brush } from './art'
-import { busInterior, gangway, railDoors, stairway, stopLabel } from './transit'
-import { camera, extension, inStation, onBus, incline } from '../sim/space'
+import { busInterior, railDoors, stairway, stopLabel } from './transit'
+import { camera, inStation, onBus, incline } from '../sim/space'
 import { needsDesk } from '../sim/goals'
 import { tracks } from './depth'
 import { seating } from './bench'
@@ -94,6 +94,20 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
         rect(x + 1, 41, 50, 3, lamp)
       }
     }
+    // Стыкуем только облицовку стены. У исходного атласа МЦД/МЦК на срезе были две половины двери.
+    if (railTrip(r) && r.planVersion >= 4) {
+      const edge = previous ? 448 : 0
+      rect(edge - 44, 38, 88, 59, '#bebdc5')
+      rect(edge - 44, 39, 88, 3, '#f1e9d8')
+      rect(edge - 44, 44, 88, 2, '#645a72')
+      rect(edge - 44, 48, 88, 4, r.plan[r.index - 1] === 'mcd' ? '#259079' : '#b83458')
+      rect(edge - 20, 55, 40, 22, night)
+      rect(edge - 18, 57, 36, 17, '#37405c')
+      rect(edge - 18, 57, 36, 3, '#607286')
+      for (let j = 0; j < 7; j++) rect(edge + 3 + j, 70 - j, 2, 1, '#b3c5cd')
+      rect(edge - 44, 80, 88, 14, '#9396a6')
+      rect(edge - 44, 94, 88, 4, night)
+    }
     seating(b, r, (r.extra.offer ? r.extra.offer.origin < 0 : r.player.x < 0) === previous)
     if (!open && !railTrip(r)) {
       for (let x = 0; x < 448; x += 100) {
@@ -178,7 +192,6 @@ export function scene(b: Brush, r: Run, t: number) {
       rail(b, r, t, true)
       b.c.restore()
     }
-    if (extension(r) && view >= -448 && view <= 0) gangway(b)
     return
   }
   if (r.zone === 'escalator' || incline(r)) return stairway(b, r, t)

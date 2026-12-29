@@ -39,9 +39,13 @@ export const extras = () => ({
   bird: 0,
   flock: 0,
   busStart: 0,
+  fork: 0,
+  shortExit: false,
   boss: 0
 })
 const extraSchema = z.object({
+  fork: nat.lte(2).default(0),
+  shortExit: z.boolean().default(false),
   validated: z.boolean(),
   risk: z.boolean(),
   checked: z.boolean(),
@@ -99,6 +103,8 @@ const passenger = point.extend({
   impulse: velocity.optional(),
   stride: z.number().min(0).max(16).optional(),
   gait: nat.lte(12).optional(),
+  facing: z.union([z.literal(-1), z.literal(1)]).optional(),
+  turn: nat.lte(8).optional(),
   offset: velocity
 })
 export type Passenger = z.infer<typeof passenger>
@@ -114,7 +120,7 @@ export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed
 export const runSchema = z
   .object({
     extra: extraSchema.default(extras),
-    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
     schedule: timetableSchema.optional(),
     route: z.enum(routeIds),
     hero: z.enum(heroIds),

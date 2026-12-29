@@ -8,13 +8,16 @@ if (fs.existsSync('.playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = path.re
 const { chromium } = await import('playwright')
 const fromThird = process.argv.includes('--alpha3')
 const fromFourth = process.argv.includes('--alpha4')
-const old = fromFourth
-  ? '7afcb04077dcf5c0c1bff09654f55a7e8183a71f'
-  : fromThird
-    ? '5bff84e4d421e04b0eb7941b75112f79dba508ad'
-    : process.argv.includes('--alpha1')
-      ? '9237a4117b03f43c601638d219cb27b91065920b'
-      : '8c8587bd73823ea691d24176658036c32fc6e709'
+const fromFifth = process.argv.includes('--alpha5')
+const old = fromFifth
+  ? 'e1353291df071317fa23d4840fe61ac13092b7cf'
+  : fromFourth
+    ? '7afcb04077dcf5c0c1bff09654f55a7e8183a71f'
+    : fromThird
+      ? '5bff84e4d421e04b0eb7941b75112f79dba508ad'
+      : process.argv.includes('--alpha1')
+        ? '9237a4117b03f43c601638d219cb27b91065920b'
+        : '8c8587bd73823ea691d24176658036c32fc6e709'
 const origin = 'http://127.0.0.1:5194',
   base = '/the-morning-rush/',
   url = origin + base
@@ -139,7 +142,7 @@ try {
   const first = await start(second, true)
   assert.equal(
     first.run.planVersion,
-    process.argv.includes('--alpha1') ? 1 : fromFourth ? 4 : fromThird ? 3 : 2
+    process.argv.includes('--alpha1') ? 1 : fromFifth ? 5 : fromFourth ? 4 : fromThird ? 3 : 2
   )
   const upgraded = await update(second, next, originalTab)
   await ctx.setOffline(true)
@@ -161,7 +164,7 @@ try {
   await tap(upgraded, 'erase')
   await upgraded.locator('[data-id=start]').waitFor()
   const current = await start(upgraded, true)
-  assert.equal(current.run.planVersion, 5)
+  assert.equal(current.run.planVersion, 6)
   const rollback = await update(upgraded, original)
   await rollback.locator('[data-id=original]').waitFor()
   assert.match(await rollback.locator('body').innerText(), /новая версия/)

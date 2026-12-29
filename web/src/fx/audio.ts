@@ -32,7 +32,7 @@ export class Sound {
   suspend() {
     if (this.ctx?.state === 'running') void this.ctx.suspend()
   }
-  private tone(freq: number, duration: number, bus: Bus, start: number) {
+  private tone(freq: number, duration: number, bus: Bus, start: number, level = 1) {
     const c = this.ctx,
       v = this.prefs()
     if (!c || v.mute || !v[bus] || this.playing >= 10 || (bus === 'voice' && this.voices >= 2)) return
@@ -40,7 +40,7 @@ export class Sound {
       g = c.createGain()
     o.type = bus === 'music' ? 'sine' : 'triangle'
     o.frequency.value = freq
-    const gain = v[bus] * 0.00076 * (bus === 'music' ? (start < this.duck ? 0.21 : 0.42) : 1)
+    const gain = v[bus] * level * 0.00076 * (bus === 'music' ? (start < this.duck ? 0.21 : 0.42) : 1)
     g.gain.setValueAtTime(0.0001, start)
     g.gain.linearRampToValueAtTime(gain, start + 0.009)
     g.gain.exponentialRampToValueAtTime(0.0001, start + duration)
@@ -63,13 +63,14 @@ export class Sound {
     if (now - (this.last.get(id) ?? -1) < 0.09) return
     this.last.set(id, now)
     const voice = ['please', 'farewell'].includes(id)
-    if (voice || id === 'door') this.duck = now + 0.65
+    if (voice || id === 'door' || id === 'alarm') this.duck = now + 0.65
     notes[id].forEach((n, i) =>
       this.tone(
         n,
         id === 'step' ? 0.046 : id === 'click' ? 0.064 : 0.18,
         voice ? 'voice' : 'sfx',
-        now + i * 0.09
+        now + i * 0.09,
+        id === 'step' ? 0.38 : id === 'click' ? 0.66 : id === 'alarm' || id === 'door' ? 1.16 : 1
       )
     )
     if (this.prefs().haptic && !this.prefs().calm && ['ticket', 'push', 'win'].includes(id))

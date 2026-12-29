@@ -1,5 +1,5 @@
 import { paceLimit } from '../sim/pace'
-import { planDay, season } from '../sim/timetable'
+import { planDay, season, allowance } from '../sim/timetable'
 import { taskHint } from '../domain/task'
 import { dailyNews } from '../sim/pressure'
 import { weekendPending } from '../domain/week'
@@ -48,16 +48,18 @@ export function title(p: Profile) {
     (weekendPending(p) ? (p.week.completed % 2 ? 'Воскресенье' : 'Суббота') : week[p.days % 5]) +
     '</b><span>' +
     (weekendPending(p) ? 'Выходной' : 'В офис к 09:00') +
-    '</span></div></div><div class="launch"><div class="player">' +
+    '</span></div></div><div class="launch"><button type="button" class="player" data-id="heroes"><span class="avatar">' +
     portrait(spriteName(p.hero)) +
-    '<div><b>' +
+    '</span><span class="identity"><b>' +
     hero.name +
     '</b><small>' +
     (r
       ? locationText(r) + ' · ' + timeText(Math.ceil(r.left / 60))
       : numberText(p.career) + ' очков · ' + p.wallet.coins + ' монет') +
-    '</small></div></div>' +
-    btn('start', main + ' ▶', 'main') +
+    '</small></span><span class="change">' +
+    (r ? 'В пути' : 'Сменить героя') +
+    ' ›</span></button>' +
+    btn('start', main + '<span aria-hidden="true">▶</span>', 'main') +
     btn('quick', 'Быстрый матч  ·  14 с') +
     '<div class="duo">' +
     btn('learn', 'Обучение') +
@@ -108,7 +110,8 @@ export function card(p: Profile, seed: number) {
     plan && (!r || r.planVersion >= 3) && p.days > 0
       ? ' · Темп ' + timeText(paceLimit(id, plan, r?.planVersion))
       : ''
-  const target = r ? resumeHint(r) : news ? news + '.' : route.description
+  const urgent = id !== 'R01' && allowance(id, p.days + 1) <= 2
+  const target = r ? resumeHint(r) : urgent ? 'Час пик · время впритык.' : news ? news + '.' : route.description
   return (
     '<section class="route">' +
     top(subtitle, btn('catalog', 'Все маршруты · ' + p.open.length + '/8', 'light')) +
@@ -136,7 +139,12 @@ export function card(p: Profile, seed: number) {
     '<footer>' +
     btn(
       'heroes',
-      portrait(spriteName(p.hero)) + '<span>Герой<br>' + heroes[p.hero].name + '</span>',
+      portrait(spriteName(p.hero)) +
+        '<span>' +
+        heroes[p.hero].name +
+        '<small>' +
+        (r ? 'В пути' : 'Сменить ›') +
+        '</small></span>',
       'hero-button'
     ) +
     '<div class="next">' +

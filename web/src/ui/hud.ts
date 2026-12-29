@@ -1,3 +1,4 @@
+import { fork } from '../sim/forks'
 import { cityTime, timeText } from '../content/catalog'
 import { type Run } from '../sim/model'
 import { context, instruction, highlight } from '../sim/goals'
@@ -11,11 +12,15 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     btn('pause', 'Ⅱ', 'pause', 'aria-label="Пауза"') +
     '</div>' +
     '<div class="stick" data-control="stick" aria-label="Движение"><i></i></div><div class="ctrl"><button data-control="push">Толкнуть</button><button data-control="use" class="main"></button></div>' +
+    '<div class="fork" hidden><button data-control="forkA"></button><button data-control="forkB"></button></div>' +
     (run.mode === 'tutorial' ? btn('skip', 'Пропустить', 'skip') : '') +
     '</section>'
   const get = (s: string) => root.querySelector<HTMLElement>(s)!
   const canvas = root.querySelector('canvas')!
   const paint = renderer(canvas)
+  const paths = get('.fork'),
+    first = get('[data-control=forkA]'),
+    second = get('[data-control=forkB]')
   const started = performance.now()
   let dismissed = run.started || run.mode !== 'tutorial' || run.extra.chapter !== 0
   canvas.onpointerdown = () => {
@@ -55,6 +60,12 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     )
     const currentStage = stageAt(r)
     set(stage, quick || intro || off ? '' : '━'.repeat(currentStage) + '┄'.repeat(3 - currentStage))
+    const offer = fork(r)
+    paths.hidden = !offer
+    if (offer) {
+      set(first, offer.options[0])
+      set(second, offer.options[1])
+    }
     set(goal, instruction(r))
     const action = context(r)
     set(button, action)

@@ -34,7 +34,7 @@ export function prefs(p: Profile) {
         .map(
           (k, i) =>
             '<label>' +
-            ['Музыка', 'Эффекты', 'Голоса'][i] +
+            ['Музыка', 'Эффекты', 'Реплики'][i] +
             ' <input type="range" min="0" max="100" data-volume="' +
             k +
             '" value="' +

@@ -43,8 +43,12 @@ it('Расписания и повторы воспроизводимы, с ко
     for (let seed = 0; seed < 200; seed++) {
       const schedule = planDay(route, seed + 1, seed)
       const { min, max } = routes[route]
-      const cost = schedule.service.reduce((n, x) => n + x.reference + x.wait, 0)
-      if (schedule.seconds < min || schedule.seconds > max || cost * 1.15 > schedule.seconds) throw Error(route)
+      const archived = planDay(route, seed + 1, seed, 5)
+      const cost = archived.service.reduce((n, x) => n + x.reference + x.wait, 0)
+      if (archived.seconds < min || archived.seconds > max || cost * 1.15 > archived.seconds) throw Error(route)
+      const floor = schedule.service.reduce((n, x) => n + x.minimum + x.wait, 0)
+      if (schedule.seconds > max || floor * 1.15 > schedule.seconds) throw Error(route)
+      if (route === 'R01' && schedule.seconds < min) throw Error(route)
       if (schedule.service.filter((x) => x.rush).length + (schedule.event !== 'none' ? 1 : 0) > 3)
         throw Error('Перегрузка')
     }

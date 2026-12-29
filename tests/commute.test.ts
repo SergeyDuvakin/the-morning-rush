@@ -189,3 +189,43 @@ it('У кассы и ограждений люди не дрожат между 
     }
   }
 }, 20000)
+it('Между секциями нет невидимой рампы, при повороте герой остаётся на той же линии пола', () => {
+  for (const y of [106, 169]) {
+    const r = scene('car')
+    r.people = []
+    Object.assign(r.player, { x: 38, y })
+    for (let i = 0; i < 70; i++) step(r, { x: -1, y: 0 })
+    expect(r.player.x).toBeLessThan(-10)
+    expect(r.player.y).toBe(y)
+    for (let i = 0; i < 70; i++) step(r, { x: 1, y: 0 })
+    expect(r.player.x).toBeGreaterThan(10)
+    expect(r.player.y).toBe(y)
+  }
+})
+it('В обе стороны стоя едем 16 секунд. Ноги стоят на ступени. Шаг слева быстрее', () => {
+  for (const zone of ['escalator', 'exit'] as const) {
+    const r = scene(zone),
+      d = incline(r)
+    for (let i = 0; i < 950; i++) step(r, idle)
+    expect(r.zone).toBe(zone)
+    expect(r.extra.walking).toBe(0)
+    expect(r.extra.stride).toBe(0)
+    const copy = runSchema.parse(r)
+    for (let i = 0; i < 30; i++) {
+      step(r, idle)
+      step(copy, idle)
+    }
+    expect(r.zone).not.toBe(zone)
+    expect(copy).toEqual(r)
+    const clear = scene(zone)
+    clear.people = []
+    clear.player.x = 192
+    let ticks = 0
+    while (clear.zone === zone && ticks < 1000) {
+      step(clear, { x: 0, y: d })
+      ticks++
+    }
+    expect(ticks).toBeGreaterThan(450)
+    expect(ticks).toBeLessThan(620)
+  }
+})

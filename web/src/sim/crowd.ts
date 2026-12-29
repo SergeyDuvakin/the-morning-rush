@@ -50,9 +50,6 @@ function movePeople(r: Run) {
       if (size && street && Math.abs(p.x - barrier(r)) < 76) p.home.y = passY(r)
       else if (r.zone === 'street2') p.home.y = p.lane > 0 ? 116 : 159
     }
-    if (r.zone === 'car' && Math.abs(p.x) < 64) {
-      p.home.y = clamp(p.home.y, 136, 157)
-    }
     if (r.zone === 'car' && r.comfort === 3 && Math.abs(p.x - r.player.x) < 17 && p.y < 145) {
       p.home.x = r.player.x + (p.x < r.player.x ? -27 : 27)
       p.home.y = 151
@@ -132,12 +129,14 @@ function steer(r: Run, i: Input) {
   else if (z === 'street2' && p.x > 237) y = 115
   else if ((z === 'platform' || z === 'car') && ((p.x > 251 && p.x < 347) || (p.x > -197 && p.x < -101)))
     y = 107
-  else if (z === 'office' && !r.extra.stairs) y = !r.extra.pass ? 133 : p.y > 147 ? 158 : 112
+  else if (z === 'office' && !r.extra.stairs)
+    y = !r.extra.pass ? 133 : p.y > 147 || (r.route === 'R05' && r.extra.fork === 2) ? 158 : 112
   else if (z === 'transfer' && p.x < 230) y = laneY(r)
   else if (z === 'car' && r.mode === 'tutorial') y = 117
   else if (z === 'shop') y = 160
   else if (z === 'park' || z === 'garden') y = 117
-  else if (z === 'mck' || z === 'mcd') y = r.extra.validated ? 117 : 127
+  else if (z === 'mck' || z === 'mcd')
+    y = r.extra.validated ? 117 : r.route === 'R07' && r.extra.fork === 2 ? 162 : 127
   else if (z === 'bus') y = 117
   if (!y) return i
   return { x: i.x, y: clamp((y - p.y) / 22, -0.83, 0.83) }
@@ -159,6 +158,15 @@ function smooth(r: Run, a: Passenger, i: number) {
   }
   const dxReal = a.x - x,
     dyReal = a.y - y
+  // Поворот после устойчивого движения. Мелкое касание соседа не зеркалит спрайт.
+  if (r.planVersion >= 6) {
+    a.facing ??= a.lane < 0 || (!a.lane && a.id % 2 === 0) ? -1 : 1
+    a.turn = clamp((a.turn ?? 0) + (dxReal * a.facing < -0.12 ? 1 : -2), 0, 8)
+    if (a.turn === 8) {
+      a.facing = a.facing === 1 ? -1 : 1
+      a.turn = 0
+    }
+  }
   const walks = dxReal * dxReal + dyReal * dyReal > 0.025 && !(r.zone === 'escalator' && a.y >= 130)
   if (walks) a.stride = round(((a.stride ?? (a.id * 5) % 16) + Math.hypot(dxReal, dyReal)) % 16) % 16
   a.gait = clamp((a.gait ?? 0) + (walks ? 3 : -1), 0, 12)
@@ -186,8 +194,13 @@ export function crowd(r: Run, i: Input) {
   const speed =
     (r.extra.daze > r.tick ? 0.6 : 1) *
     (r.extra.coffeeTime > r.tick ? 1.3 : 1) *
-    heroes[h].speed *
-    Math.max(0.35, 1 / (1 + (h === 'tima' ? 0.2 : 0.35) * Math.min(5, n) * (h === 'baba' ? 0.7 : 1))) *
+    (r.planVersion < 6 && h === 'baba' ? 60 : r.planVersion < 6 && h === 'gena' ? 66 : heroes[h].speed) *
+    Math.max(
+      0.35,
+      1 /
+        (1 +
+          (h === 'tima' ? 0.2 : 0.35) * Math.min(5, n) * (h === 'baba' ? (r.planVersion >= 6 ? 0.52 : 0.7) : 1))
+    ) *
     (r.tired ? 0.85 : 1) *
     (h === 'lena' ? (r.zone === 'escalator' ? 0.85 : r.tick < 360 ? 1.35 : 1) : 1)
   if (moving) {
@@ -216,10 +229,6 @@ export function crowd(r: Run, i: Input) {
     pairs(r)
     if (n > 0 || r.zone === 'platform' || r.zone === 'gate') pairs(r)
 
-    if (r.zone === 'car' && Math.abs(p.x) < 68) {
-      const ramp = clamp((68 - Math.abs(p.x)) / 43, 0, 1)
-      p.y = clamp(p.y, 100 + 27 * ramp, 173 - 11 * ramp)
-    }
     for (let i = 0; i < r.people.length; i++) {
       const a = r.people[i]!
       if (exchanging(r, a)) {

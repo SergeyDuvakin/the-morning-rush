@@ -1,3 +1,4 @@
+import { tunnel } from '../web/src/render/tunnel'
 import { camera } from '../web/src/sim/space'
 import { createRun, arrive } from '../web/src/sim/plan'
 import { step } from '../web/src/sim/step'
@@ -190,5 +191,69 @@ export async function inspect() {
   pix.imageSmoothingEnabled = false
   pix.drawImage(sheet, 0, 0, pixel.width, pixel.height)
   frames.heroes = pixel.toDataURL()
+  for (const [index, route] of (['R01', 'R07', 'R06'] as const).entries()) {
+    const train = createRun('ranked', 25, 20, 1, 'serega', undefined, '', route)
+    arrive(train, route === 'R06' ? train.plan.lastIndexOf('car') : train.plan.indexOf('car'))
+    // На максимуме качки в спокойном режиме камера зафиксирована. Состояние игры общее.
+    const elapsed = train.elapsed
+    train.elapsed = 585
+    const saved = b.c.translate
+    const offsets: number[] = []
+    try {
+      for (const calm of [false, true]) {
+        let first = true
+        b.c.translate = (x, y) => {
+          if (first) offsets.push(x + camera(train))
+          first = false
+          saved.call(b.c, x, y)
+        }
+        paint(b, train, calm)
+      }
+    } finally {
+      b.c.translate = saved
+      train.elapsed = elapsed
+    }
+    if (offsets[0] !== -2 || offsets[1] !== 0) throw Error('Качка и спокойный режим ' + route)
+    train.people = []
+    train.player.y = 166
+    // Держим камеру у стыка. Смена секции не должна сдвигать, стирать или отражать линию порога.
+    for (const view of [-376, -200, -60]) {
+      train.extra.view = view
+      let previous = ''
+      for (const x of [-2, 1, -1, 2, -1]) {
+        train.player.x = x
+        paint(b, train, true)
+        const row = b.c.getImageData(0, 109, 448, 1).data
+        const stripe = Array.from(row).join()
+        if (previous && previous !== stripe) throw Error('Смещена метка у двери ' + route)
+        previous = stripe
+        const center = (view < -117 ? -117 : 331) - view
+        for (let i = center - 9; i <= center + 9; i++) {
+          if (row[4 * i] !== 255 || row[4 * i + 1] !== 211 || row[4 * i + 2] !== 86)
+            throw Error('Нет метки у двери ' + route)
+        }
+      }
+    }
+    if (index > 0) {
+      train.extra.view = -230
+      train.player.x = -12
+      paint(b, train, true)
+      frames['join' + index] = canvas.toDataURL()
+    }
+  }
+  for (const z of ['escalator', 'exit'] as const) {
+    const r = createRun('ranked', 25, 10, 1, 'serega', undefined, '', 'R02')
+    arrive(r, r.plan.indexOf(z))
+    for (let i = 0; i < 60; i++) step(r, idle)
+    tunnel(b, r, r.tick, true)
+    frames['side' + z] = canvas.toDataURL()
+  }
+  for (const route of ['R05', 'R07', 'R08'] as const) {
+    const r = createRun('ranked', 25, 14, 1, 'varya', undefined, '', route)
+    r.extra.fork = 2
+    arrive(r, r.plan.indexOf(route === 'R05' ? 'office' : route === 'R07' ? 'mcd' : 'transfer'))
+    paint(b, r, false)
+    frames['choice' + route] = canvas.toDataURL()
+  }
   return frames
 }

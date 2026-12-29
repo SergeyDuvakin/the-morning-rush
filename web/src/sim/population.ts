@@ -1,3 +1,4 @@
+import { populationChange } from './forks'
 import { type Run, random } from './model'
 import { incline, extension } from './space'
 const amount = {
@@ -20,7 +21,10 @@ const amount = {
 export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 'quick' ? 18 : amount[r.zone]) {
   if (count < 30 && (r.mode === 'ranked' || r.mode === 'practice')) {
     const factor = r.dayId >= 4 && r.dayId % 5 === 1 ? 1.15 : r.dayId % 5 === 0 ? 0.9 : 1
-    count = Math.min(48, Math.round((count + (r.route === 'R01' ? 0 : Number(r.route.slice(-1)))) * factor))
+    count = Math.min(
+      48,
+      Math.round((count + populationChange(r) + (r.route === 'R01' ? 0 : Number(r.route.slice(-1)))) * factor)
+    )
   }
   const size = extension(r)
   const slope = incline(r)

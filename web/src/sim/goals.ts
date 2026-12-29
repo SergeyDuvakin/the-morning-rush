@@ -1,3 +1,4 @@
+import { rideLength, busAge } from './space'
 import { ahead } from './steps'
 import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, onBus } from './space'
 import { serviceHint, lineStop } from './timetable'
@@ -133,6 +134,13 @@ export function instruction(r: Run) {
   const p = r.player,
     t = r.elapsed
   if (r.asleep) return 'Проснись! Скоро депо'
+  if (onBus(r)) {
+    const left = rideLength(r) - busAge(r)
+    if (left <= 60) return r.extra.fork === 2 ? 'Двор · выходим раньше' : 'Метро · выходим'
+    if (left <= 180 && left > 120) return r.comfort ? 'Тормозим · держишься' : 'Тормозим · держись!'
+  }
+  if (r.zone === 'car' && r.mode !== 'quick' && !isLesson(r) && t % 720 >= 510 && t % 720 < 570 && t < doors(r))
+    return r.comfort ? 'Качка · есть опора' : 'Качка · держись!'
   if (needsDesk(r)) {
     if (r.extra.issuing) return 'Кассир выдаёт жетон · ' + Math.ceil((r.extra.issuing - r.elapsed) / 60) + ' с'
     if (distance(p, desk) <= 21) return 'У кассы нажми «' + deskAction(r) + '»'
@@ -205,7 +213,6 @@ export function instruction(r: Run) {
         return byDoor(r) ? 'Нажми «Выйти»' : 'Выход · ' + Math.ceil((doors(r) + 480 - t) / 60) + ' с'
       if (t >= doors(r) - (r.hero === 'varya' ? 120 : 180))
         return 'Двери откроются через ' + Math.ceil((doors(r) - t) / 60) + ' с'
-      if (t % 720 >= 510 && t % 720 < 570 && t < doors(r)) return '! Качка · держись'
       if (t >= 360 - (r.hero === 'kostya' ? 180 : 90) && t < 360) return 'Сейчас освободится место'
       if (byDoor(r)) return 'У двери · до выхода ' + Math.ceil((doors(r) - t) / 60) + ' с'
       if (r.comfort === 3) return 'Уступишь место? Бонус останется'
@@ -214,11 +221,9 @@ export function instruction(r: Run) {
       if (stop && !stop.final && t >= 270) return 'Дальше «' + stop.current + '» · ' + stop.remaining + ' с'
       return t < 270
         ? extension(r)
-          ? p.x < 0
-            ? 'К соседнему вагону →'
-            : '← Другой вагон · выход у № 2'
+          ? 'Выход у двери № 2 в обоих вагонах'
           : 'Поручень слева · выход у двери № 2'
-        : 'Скоро «' + station(r.plan, r.index) + '» · к двери →'
+        : 'Скоро «' + station(r.plan, r.index) + '» · дверь № 2'
     case 'exit':
       return 'Выход № 2 · в город →'
     case 'street2':

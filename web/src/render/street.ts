@@ -97,7 +97,6 @@ function backdrop(b: Brush, first: boolean, rain: boolean) {
       rect(u + 1, 76, 5, 2, i % 2 ? trim : '#f1b881')
     }
   }
-  sign('ШАУРМА', 12, 52, 66, '#aa293e')
   if (first) sign('АПТЕКА', 100, 55, 52, '#276465')
   rect(0, 100, 448, 70, '#d1a183')
   for (let j = 0; j < 6; j++) {
@@ -298,6 +297,12 @@ export function outside(b: Brush, r: Run, time: number) {
     b.c.drawImage(row, -448, 0)
   }
   b.c.drawImage(bg, 0, 0)
+  const shops = ['ШАУРМА', 'ПРИЧАЛ', 'ОВОЩИ', 'ДЕПО', 'ПРЕССА', 'ЦВЕТЫ', 'БИЛЕТЫ', 'ЯРМАРКА']
+  const shop = Number(r.route.slice(1)) - 1
+  const tone = ['#a72e43', '#205279', '#ae4a3b', '#276659', '#264f78', '#42743b', '#99374c', '#764593'][shop]!
+  sign(shops[shop]!, 12, 52, 66, tone)
+  for (let i = 0; i < 6; i++) rect(5 + i * 14, 67, 7, 9, tone)
+  if (shop === 4 || shop === 6) for (let i = 0; i < 3; i++) rect(7 + i * 19, 84, 11, 9, i % 2 ? cream : ink)
   outdoorsLight(b, r, time)
   if (camera(r) < 0 && extension(r)) works(b, r)
   if (r.zone !== 'bus') entrance(b, r)

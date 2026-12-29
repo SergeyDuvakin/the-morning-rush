@@ -156,12 +156,12 @@ it('Пакет и рассада не возвращаются после сох
 it('Личная цель включает каждый перегон и штрафы без изменения награды', () => {
   const r = createRun('ranked', 89, 20, 1, 'serega', undefined, '', 'R08')
   r.status = 'office'
+  const old = paceLimit(r.route, r.schedule!, 5)
+  expect(old - paceLimit(r.route, r.schedule!, 4)).toBe(21)
+  expect(old - paceLimit(r.route, r.schedule!, 3)).toBe(30)
+  expect(old).toBe(108 + r.schedule!.service.reduce((sum, s, i) => sum + (r.plan[i] === 'car' ? s.wait : 0), 0))
   const limit = paceLimit(r.route, r.schedule!)
-  expect(limit - paceLimit(r.route, r.schedule!, 4)).toBe(21)
-  expect(limit - paceLimit(r.route, r.schedule!, 3)).toBe(30)
-  expect(limit).toBe(
-    108 + r.schedule!.service.reduce((sum, s, i) => sum + (r.plan[i] === 'car' ? s.wait : 0), 0)
-  )
+  expect(limit).toBe(Math.min(r.schedule!.seconds - 1, old + 9))
   r.tick = limit * 60 - 120
   r.penalties = 120
   expect(paceResult(r)?.met).toBe(true)
