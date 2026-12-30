@@ -1,7 +1,8 @@
 import type { Brush } from './art'
 import { clamp, type Run, type Passenger } from '../sim/model'
 import { incline } from '../sim/space'
-import { rightLane, riseRate } from '../sim/steps'
+import { stairActor } from './stair-actors'
+import { laneFree, rightLane, riseRate } from '../sim/steps'
 import { protagonist, rider } from './actors'
 import { speech } from './speech'
 
@@ -22,7 +23,7 @@ function globe({ rect }: Brush, x: number, y: number) {
   rect(x - 3, y - 23, 7, 12, ivory)
   rect(x - 4, y - 20, 9, 6, '#fff')
 }
-function wall({ rect, sign }: Brush, up: boolean, offset: number) {
+function wall({ rect }: Brush, up: boolean, offset: number) {
   rect(0, 0, 448, 207, up ? '#363552' : '#40273e')
   for (let n = -1; n < 9; n++) {
     const x = n * 64 - mod(offset, 64)
@@ -41,7 +42,6 @@ function wall({ rect, sign }: Brush, up: boolean, offset: number) {
     rect(x + 24, 58, 13, 14, '#ffedad')
   }
   rect(0, 0, 448, 27, ink)
-  sign(up ? 'В ГОРОД ↑' : 'К ПОЕЗДАМ ↓', 182, 32, 84, up ? '#126559' : '#932847')
 }
 function upright(b: Brush, up: boolean, scroll: number, belt: number) {
   const { rect } = b
@@ -65,16 +65,27 @@ function upright(b: Brush, up: boolean, scroll: number, belt: number) {
     rect(l + 3, 0, 12, 207, rail)
     rect(l + 4, 0, 4, 207, '#ff9078')
     rect(l + 13, 0, 3, 207, '#681b35')
-    for (let y = mod(belt, 49); y < 207; y += 49) rect(l + 3, y, 12, 2, '#782644')
+    for (let y = mod(s < 0 ? -scroll : belt, 49); y < 207; y += 49) rect(l + 3, y, 12, 2, '#782644')
   }
   rect(155, 0, 138, 207, ink)
+  // Слева лестница неподвижна в мире, справа ступень следует за пассажиром ленты.
+  for (let y = mod(-scroll, 11) - 11; y < 207; y += 11) {
+    rect(156, y, 67, 10, '#504557')
+    rect(156, y, 67, 9, '#a58c77')
+    rect(156, y + 1, 67, 1, '#e1c49b')
+    rect(156, y + 8, 67, 1, '#6d5857')
+    rect(156, y, 4, 11, gold)
+    rect(215, y + 3, 4, 3, '#524557')
+    rect(160, y + 9, 62, 1, '#382f41')
+    rect(161, y + 2, 3, 6, '#5d4b52')
+    rect(166, y + 5, 45, 1, '#debd8b77')
+  }
   for (let y = mod(belt, 14) - 14; y < 207; y += 14) {
-    rect(156, y, 136, 13, '#414255')
-    rect(156, y, 136, 9, '#7f8293')
-    rect(156, y + 1, 136, 1, '#cbccd0')
-    for (let x = 162; x <= 288; x += 4) rect(x, y + 3, 1, 6, '#33384d88')
-    for (const x of [156, 288]) rect(x, y, 4, 11, gold)
-    rect(222, y + 2, 4, 6, '#ffda80')
+    rect(225, y, 67, 13, '#414255')
+    rect(225, y, 67, 9, '#7f8293')
+    rect(225, y + 1, 67, 1, '#cbccd0')
+    for (let x = 228; x <= 288; x += 4) rect(x, y + 3, 1, 6, '#33384d88')
+    rect(288, y, 4, 11, gold)
   }
   for (const x of [160, 281]) rect(x, 0, 7, 207, '#19193355')
   for (const s of [-1, 1]) {
@@ -165,26 +176,46 @@ export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: read
     if (x < -20 || x > 468 || y < 0 || y > 249) continue
     rect(x - 12, y - 1, 24, 4, '#1b132b99')
     rect(x - 9, y, 18, 4, ink)
-    if (a) {
-      rider(b, r, a, x, y, !side && up ? -1 : 1, t, false)
-      if (r.extra.speaker?.id === a.id) line = pos
-    } else {
-      rect(x - 11, y + 3, 22, 2, gold)
-      protagonist(b, r, x, y, !side && p.dir < 0 ? -1 : 1, t, false, equipped, true)
-    }
+    if (!a) rect(x - 11, y + 3, 22, 2, gold)
+    if (!side) stairActor(b, r, a, x, y, up, t, equipped)
+    else if (a) rider(b, r, a, x, y, 1, t, false)
+    else protagonist(b, r, x, y, 1, t, false, equipped, true)
+    if (a && r.extra.speaker?.id === a.id) line = pos
   }
   if (side) nearRail(b, d)
-  const arrowY = Math.max(48, hero.y - (equipped.includes(4) ? 56 : 50))
-  for (let j = 0; j < 6; j++) {
-    rect(hero.x - 7 + j, arrowY + j, 15 - 2 * j, 2, ink)
-    rect(hero.x - 5 + j, arrowY + j, 11 - 2 * j, 1, gold)
+  const right = rightLane(p.x)
+  if (!side) {
+    // Направление рядом с фигурой, вне очереди. Жёлтая черта остаётся у ног.
+    const tip = right ? 278 : 170
+    const base = hero.y - 19
+    rect(tip - 8, base - 10, 17, 21, ink)
+    rect(tip - 2, base - 6, 5, 12, gold)
+    for (let j = 0; j < 6; j++) rect(tip - 6 + j, base + j * d, 13 - 2 * j, 2, gold)
+    if (right && laneFree(r, false) && hero.x >= 243) {
+      rect(212, base - 7, 25, 15, ink)
+      rect(218, base - 1, 15, 3, '#7effc7')
+      for (let j = 0; j < 6; j++) rect(215 + j, base - j, 2, 2 * j + 1, '#7effc7')
+    }
+  } else {
+    const arrowY = Math.max(48, hero.y - (equipped.includes(4) ? 56 : 50))
+    for (let j = 0; j < 6; j++) {
+      rect(hero.x - 7 + j, arrowY + j, 15 - 2 * j, 2, ink)
+      rect(hero.x - 5 + j, arrowY + j, 11 - 2 * j, 1, gold)
+    }
   }
   if (line && r.extra.speaker) speech(b, r, line.x, line.y - 40, r.extra.speaker.line)
   else sign(up ? 'В ГОРОД ↑' : 'К ПОЕЗДАМ ↓', 182, 32, 84, up ? '#126559' : '#932847')
   rect(161, 181, 126, 22, ink)
   for (const i of [0, 1]) {
     const active = rightLane(p.x) === !!i
-    sign(i ? 'ЛЕНТА' : 'ПЕШКОМ', 164 + 61 * i, 183, 59, active ? gold : '#313953', active ? ink : ivory)
+    sign(
+      i ? 'ЛЕНТА' : up ? 'ПЕШКОМ ↑' : 'ПЕШКОМ ↓',
+      164 + 61 * i,
+      183,
+      59,
+      active ? gold : '#313953',
+      active ? ink : ivory
+    )
   }
   rect(164, 198, 120, 2, '#696381')
   rect(164, 198, 120 * progress, 2, gold)

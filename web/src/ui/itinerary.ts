@@ -1,4 +1,5 @@
 import { incline, onBus } from '../sim/space'
+import { stairHint } from '../sim/steps'
 import { needsDesk } from '../sim/goals'
 import { laneY } from '../sim/timetable'
 import { labels, lineName, routes, stages, station } from '../content/catalog'
@@ -30,8 +31,7 @@ export function locationText(r: Run) {
 }
 
 export function resumeHint(r: Run) {
-  if (incline(r))
-    return incline(r) > 0 ? 'Спускайся вниз. Справа едет лента.' : 'Поднимайся вверх. Справа едет лента.'
+  if (incline(r)) return stairHint(r)
   if (onBus(r)) return 'Держись за поручень до метро.'
   switch (r.zone) {
     case 'car':
@@ -49,7 +49,7 @@ export function resumeHint(r: Run) {
           ? 'Сначала получи жетон в кассе.'
           : 'Оплати проход в центре.'
     case 'escalator':
-      return 'Сверху можно идти, снизу стоять.'
+      return 'Держи вправо →. Снизу едет лента.'
     case 'platform':
       return 'Войди через дверь № 2.'
     case 'exit':

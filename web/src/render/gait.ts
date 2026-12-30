@@ -20,7 +20,7 @@ const ink = '#120c18'
 type Legs = readonly [cut: number, dark: string, light: string, sole: string]
 const denim: Legs = [33, '#1d2648', '#354880', '#fffaf0']
 const suit: Legs = [33, '#302e35', '#535568', '#9295a3']
-const styles: Record<string, Legs> = {
+export const styles: Record<string, Legs> = {
   serega: denim,
   varya: denim,
   gena: denim,

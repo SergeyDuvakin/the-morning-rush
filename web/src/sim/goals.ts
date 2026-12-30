@@ -1,5 +1,5 @@
 import { rideLength, busAge } from './space'
-import { ahead } from './steps'
+import { canRequest, stairHint } from './steps'
 import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, onBus } from './space'
 import { serviceHint, lineStop } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
@@ -116,6 +116,7 @@ export function actionPoint(r: Run) {
   }
 }
 export function highlight(r: Run, action: string) {
+  if (incline(r) && action === 'Пропустите') return canRequest(r) ? 'ready' : r.askCool ? 'wait' : 'away'
   const target = actionPoint(r)
   if (!target || distance(r.player, target) > 23) return 'away'
   if (action === 'Пропустите' && !(r.zone === 'platform' && r.mode === 'tutorial' && !r.asked)) return 'away'
@@ -150,8 +151,7 @@ export function instruction(r: Run) {
     )
   }
   if (r.notice && r.noticeUntil > r.tick && !(r.zone === 'car' && t >= doors(r) - 60)) return r.notice
-  if (incline(r) && ahead(r, 9)) return 'Тесно · попроси пропустить'
-  if (incline(r)) return (incline(r) > 0 ? 'Вниз ↓' : 'Вверх ↑') + ' · слева иди, справа стой'
+  if (incline(r)) return stairHint(r)
   if (detour(r)) return lowerDetour(r) ? 'Ремонт · обойди снизу ↓' : 'Ремонт · обойди сверху ↑'
   if (r.zone === 'street1' && p.x < 42 && extension(r)) return 'Вдоль улицы к переходу →'
   const warning = askedHint(r)
@@ -181,7 +181,7 @@ export function instruction(r: Run) {
           ? 'Нажми «' + fare(r) + '»'
           : 'К турникету по центру'
     case 'escalator':
-      return 'Сверху пешком · внизу едет лента →'
+      return 'Держи вправо → · внизу лента'
     case 'platform':
       if (isLesson(r) && !r.asked)
         return distance(p, { x: 312, y: 111 }) < 35 ? 'Попроси пассажира отойти' : 'Веди Серёгу к жёлтой метке'

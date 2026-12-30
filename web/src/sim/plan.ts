@@ -162,6 +162,7 @@ export function restart(run: Run, attempt: number, practice = false) {
   r.schedule = run.schedule ? structuredClone(run.schedule) : undefined
   r.total = r.left = run.total
   r.planVersion = run.planVersion
+  r.extra.briskSteps = run.extra.briskSteps
   r.extra.counter = run.extra.counter
   r.random = (r.seed ^ 0x45d9f3b) >>> 0
   arrive(r, 0)

@@ -1,7 +1,7 @@
 import { stride, phase } from './gait'
 import type { Brush } from './art'
 import { clamp, type Run, seat } from '../sim/model'
-import { camera } from '../sim/space'
+import { camera, incline } from '../sim/space'
 const responses = [
   'НЕ ТОЛКАЙТЕСЬ!',
   'ЭЙ! МОИ НОГИ!',
@@ -32,6 +32,11 @@ export function speech({ rect, sign }: Brush, r: Run, x: number, y: number, line
     const within = (a: number) => a >= edge + 5 && a + width <= edge + 443
     if (within(first) || within(other)) left = Math.round(within(first) ? first : other)
     else top = clamp(Math.round(actor.y) - 78, 39, 130)
+  }
+  if (incline(r)) {
+    // Реплика сбоку от своего ряда, за пределами указателей направления.
+    left = x < 224 ? Math.max(5, Math.min(x - 16, 157) - width) : Math.min(443 - width, Math.max(x + 16, 291))
+    top = clamp(top, 46, 109)
   }
   const ink = '#18182e',
     paper = typeof line === 'number' && line < 5 ? '#ffdab2' : '#fff7cf'

@@ -9,21 +9,24 @@ const { chromium } = await import('playwright')
 const fromThird = process.argv.includes('--alpha3')
 const fromFourth = process.argv.includes('--alpha4')
 const fromFifth = process.argv.includes('--alpha5')
+const fromEighth = process.argv.includes('--alpha8')
 const fromSeventh = process.argv.includes('--alpha7')
-const compatible = process.argv.includes('--alpha6') || fromSeventh
-const old = fromSeventh
-  ? '21e3a664954cd57af52851ecb0783f8c241c7486'
-  : compatible
-    ? '7de32461f1b9f847cf9a5659168df5041164daa0'
-    : fromFifth
-      ? 'e1353291df071317fa23d4840fe61ac13092b7cf'
-      : fromFourth
-        ? '7afcb04077dcf5c0c1bff09654f55a7e8183a71f'
-        : fromThird
-          ? '5bff84e4d421e04b0eb7941b75112f79dba508ad'
-          : process.argv.includes('--alpha1')
-            ? '9237a4117b03f43c601638d219cb27b91065920b'
-            : '8c8587bd73823ea691d24176658036c32fc6e709'
+const compatible = process.argv.includes('--alpha6') || fromSeventh || fromEighth
+const old = fromEighth
+  ? '864219f6a93259bcdc5d77f2c66ce10484a79755'
+  : fromSeventh
+    ? '21e3a664954cd57af52851ecb0783f8c241c7486'
+    : compatible
+      ? '7de32461f1b9f847cf9a5659168df5041164daa0'
+      : fromFifth
+        ? 'e1353291df071317fa23d4840fe61ac13092b7cf'
+        : fromFourth
+          ? '7afcb04077dcf5c0c1bff09654f55a7e8183a71f'
+          : fromThird
+            ? '5bff84e4d421e04b0eb7941b75112f79dba508ad'
+            : process.argv.includes('--alpha1')
+              ? '9237a4117b03f43c601638d219cb27b91065920b'
+              : '8c8587bd73823ea691d24176658036c32fc6e709'
 const origin = 'http://127.0.0.1:5194',
   base = '/the-morning-rush/',
   url = origin + base
@@ -155,6 +158,7 @@ try {
   await upgraded.reload()
   const restored = await start(upgraded, false)
   assert.equal(restored.run.planVersion, first.run.planVersion)
+  assert.equal(restored.run.extra.briskSteps, false)
   assert.deepEqual(restored.run.schedule, first.run.schedule)
   assert.equal(restored.build, next.version)
   assert.equal(restored.run.seed, first.run.seed)
@@ -171,6 +175,7 @@ try {
   await upgraded.locator('[data-id=start]').waitFor()
   const current = await start(upgraded, true)
   assert.equal(current.run.planVersion, 6)
+  assert.equal(current.run.extra.briskSteps, true)
   const rollback = await update(upgraded, original)
   if (compatible) {
     const older = await start(rollback, false)

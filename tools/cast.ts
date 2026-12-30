@@ -66,7 +66,7 @@ export async function inspect() {
         const pixels = b.c.getImageData(x - 15, y - 9, 30, 9).data
         seen.add(Array.from(pixels).join())
       }
-      if ((id === 'walk' || id === 'run') && seen.size < 8)
+      if ((id === 'walk' || id === 'run' || stairs) && seen.size < 8)
         failures.push(id + ' ' + h + ' ' + seen.size + ' foot poses')
     }
     result[id] = sheet.canvas.toDataURL()
@@ -200,15 +200,58 @@ export async function inspect() {
   paint(b, r, true)
   const overlap = b.c.getImageData(211, 126, 8, 6).data
   if (face.some((v, i) => v !== overlap[i])) failures.push('Player over a nearer face')
-  // При спуске верх таблички не должен закрывать маркер над ушами.
+  // Стрелка остаётся видна и с высокими ушами в спокойном режиме.
   setup('escalator')
   Object.assign(r.player, { x: 224, y: 132 })
   paint(b, r, true, [4])
-  const arrow = b.c.getImageData(219, 47, 11, 8).data
+  const arrow = b.c.getImageData(272, 78, 13, 16).data
   let gold = 0
   for (let i = 0; i < arrow.length; i += 4)
     if (arrow[i] === 255 && arrow[i + 1] === 208 && arrow[i + 2] === 82) gold++
   if (gold < 32) failures.push('Arrow covered on descent')
+  // В системе камеры неподвижная лестница меняет положение при поездке справа, лента под ногами остаётся на месте.
+  for (const z of ['escalator', 'exit'] as const) {
+    setup(z)
+    const up = z === 'exit'
+    const y = up ? 151 : 104
+    Object.assign(r.player, { x: 256, y: up ? 172 : 101 })
+    r.elapsed = 0
+    paint(b, r, false)
+    const region = (x: number, top: number, w: number, h: number) => b.c.getImageData(x, top, w, h).data.join()
+    const stair = region(177, 60, 8, 90)
+    const belt = region(230, 60, 8, 90)
+    const a = region(252, y - 30, 8, 4)
+    // Жёлтая стрелка расширяется у острия, с обратной стороны остаётся тонкий стержень.
+    const tip = (offset: number) => b.c.getImageData(282, y - 19 + offset, 1, 1).data[0] === 255
+    if (tip(up ? 3 : -3) || !tip(up ? -1 : 1)) failures.push('Wrong direction ' + z)
+    r.elapsed = 16
+    r.player.y += ((up ? -1 : 1) * 16 * 75) / 1024
+    paint(b, r, false)
+    if (region(177, 60, 8, 90) === stair || region(230, 60, 8, 90) !== belt)
+      failures.push('Steps moving with belt ' + z)
+    setup(up ? 'escalator' : 'exit')
+    Object.assign(r.player, { x: 256, y: 132 })
+    paint(b, r, false)
+    if (a === region(252, (up ? 104 : 151) - 30, 8, 4)) failures.push('Same face on ascent and descent')
+  }
+  setup('escalator')
+  Object.assign(r.player, { x: 256, y: 120 })
+  r.people = [{ ...original, x: 256, y: 128, id: 4 }]
+  paint(b, r, false)
+  const head = b.c.getImageData(246, 72, 41, 23).data
+  r.extra.speaker = { id: 4, line: 5, until: 500 }
+  paint(b, r, false)
+  const answer = b.c.getImageData(246, 72, 41, 23).data
+  if (answer.some((v, i) => v !== head[i])) failures.push('Reply over the descending player')
+  // Штатная авоська и термос не должны занимать одну и ту же руку.
+  setup('escalator')
+  r.hero = 'baba'
+  Object.assign(r.player, { x: 192, y: 132 })
+  paint(b, r, false)
+  const bag = b.c.getImageData(176, 92, 9, 10).data
+  paint(b, r, false, [9])
+  const withFlask = b.c.getImageData(176, 92, 9, 10).data
+  if (bag.some((v, i) => v !== withFlask[i])) failures.push('Zina lost her bag')
   const saved = JSON.stringify(r)
   for (const d of [-1, 1])
     for (let k = 0; k < 12; k++)

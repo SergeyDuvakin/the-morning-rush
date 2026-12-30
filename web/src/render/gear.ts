@@ -56,7 +56,9 @@ export function gear(
   lean: number,
   phase: number,
   fast: boolean,
-  street: boolean
+  street: boolean,
+  stairs: 0 | 1 | -1 = 0,
+  wrist = 0
 ) {
   const { rect, c } = b,
     body = fit[r.hero]
@@ -87,14 +89,22 @@ export function gear(
       !r.asleep &&
       r.crush < 30 &&
       (r.hero === 'serega' || r.hero === 'rustam' || r.hero === 'varya')
-    const u = free ? head + 7 + swing : left - pack + 4 - swing
-    const v = neck + (r.hero === 'tima' ? 5 : seated ? 6 : free && fast ? 6 : 8)
-    if (free) {
+    // На спуске собственный багаж слева на экране, на подъёме справа.
+    const u = stairs
+      ? head + (free ? 8 * stairs : Math.max(10, pack) * stairs)
+      : free
+        ? head + 7 + swing
+        : left - pack + 4 - swing
+    const v =
+      neck + (stairs && free ? 8 + wrist * stairs : r.hero === 'tima' ? 5 : seated ? 6 : free && fast ? 6 : 8)
+    if (free && !stairs) {
       rect(head + 2, v - 4, u - head, 5, ink)
       rect(head + 2, v - 3, u - head - 2, 3, body.sleeve)
-    } else {
-      rect(u - 1, v - 2, Math.max(3, left - u + 2), 3, ink)
-      rect(u, v - 1, Math.max(1, left - u + 1), 1, '#ddad68')
+    } else if (!free) {
+      const start = Math.min(u, stairs > 0 ? head + 4 : left)
+      const length = Math.abs(u - (stairs > 0 ? head + 4 : left)) + (stairs ? 1 : 0)
+      rect(start - 1, v - 2, length + 2, 3, ink)
+      rect(start, v - 1, length, 1, '#ddad68')
     }
     item(b, u, v, hand)
     if (free) {
@@ -115,7 +125,10 @@ export function gear(
     rect(head + 2, neck + 5, 2, 1, '#fffac9')
   }
   const eyes = head + body.offset
-  if (list.includes(5)) {
+  if (stairs === -1 && list.includes(5)) {
+    rect(eyes - 8, top + body.eyes, 2, 2, ink)
+    rect(eyes + 6, top + body.eyes, 2, 2, ink)
+  } else if (list.includes(5)) {
     const y = top + body.eyes
     rect(eyes - 5, y, 11, 1, ink)
     for (let i = -2; i < 5; i += 5) {

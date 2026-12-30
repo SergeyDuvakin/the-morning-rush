@@ -6,6 +6,25 @@ export const rightLane = (x: number) => x >= 224
 export const beltRate = 75 / 1024
 export const riseRate = (r: Run) => (r.planVersion < 6 ? 0.105 : beltRate)
 const clearance = 8
+// Левый ряд — неподвижная лестница. В начатых поездках храним прежний темп.
+const walkFactor = 1.24
+export function laneFree(r: Run, right: boolean) {
+  for (const a of r.people) if (rightLane(a.x) === right && Math.abs(a.y - r.player.y) < clearance) return false
+  return true
+}
+export function canRequest(r: Run) {
+  const a = ahead(r, 9)
+  return !!a && !a.told && !a.yielding && !r.askCool
+}
+export function stairHint(r: Run) {
+  const down = incline(r) > 0
+  const arrow = down ? '↓' : '↑'
+  const right = rightLane(r.player.x)
+  if (right && laneFree(r, false)) return 'Для обгона ← затем ' + arrow
+  if (canRequest(r)) return 'Тесно · жми «Пропустите»'
+  if (right) return 'Лента везёт ' + arrow + ' · слева занято'
+  return down ? 'Держи стик вниз ↓' : 'Держи стик вверх ↑'
+}
 export function ahead(r: Run, distance = 12) {
   const d = incline(r)
   let best: Passenger | undefined
@@ -22,10 +41,11 @@ export function ahead(r: Run, distance = 12) {
 export function rideSteps(r: Run, d: number) {
   const p = r.player,
     rate = riseRate(r)
+  const pace = r.planVersion >= 6 && r.extra.briskSteps ? walkFactor : 1
   for (const a of r.people) {
     if (a.told > 0 && !--a.told) a.yielding = 100
     if (a.yielding) a.yielding--
-    let speed = a.yielding ? 0.23 : rightLane(a.x) ? rate : a.id === 1 ? 0.08 : 0.132
+    let speed = a.yielding ? 0.23 : rightLane(a.x) ? rate : (a.id === 1 ? 0.08 : 0.132) * pace
     const gap = (p.y - a.y) * d
     if (rightLane(p.x) === rightLane(a.x) && gap > 0) speed = Math.min(speed, Math.max(0, gap - clearance))
     for (const b of r.people) {
@@ -41,15 +61,13 @@ export function rideSteps(r: Run, d: number) {
   }
   const nextX = clamp(p.x + p.vx / 36, 192, 256)
   const right = rightLane(nextX)
-  if (
-    right === rightLane(p.x) ||
-    !r.people.some((a) => rightLane(a.x) === right && Math.abs(a.y - p.y) < clearance)
-  )
-    p.x = nextX
+  if (right === rightLane(p.x) || laneFree(r, right)) p.x = nextX
   else p.vx = 0
   const front = ahead(r)
   const room = front ? Math.max(0, (front.y - p.y) * d - clearance) : 2
-  const speed = rightLane(p.x) ? rate + Math.max(0, (p.vy * d) / 1040) : clamp((p.vy * d) / 345, 0, 0.158)
+  const speed = rightLane(p.x)
+    ? rate + Math.max(0, (p.vy * d) / 1040)
+    : clamp((p.vy * d) / 345, 0, 0.158) * pace
   p.y += d * Math.min(speed, room)
 }
 export function clearLane(r: Run, pushed: boolean) {
