@@ -1,4 +1,4 @@
-import { outerwear, luggage, lap } from './wardrobe'
+import { protagonist, rider as passenger } from './actors'
 import { encounter } from '../sim/encounters'
 import { particles } from './neighbourhood'
 import { camera, incline, outdoors, onBus, sway, exchanging, doorway } from '../sim/space'
@@ -9,31 +9,13 @@ import { asForecast } from '../sim/timetable'
 import { riskZone } from '../sim/pressure'
 import { busHere, trainHere } from '../sim/city'
 import { streetY } from './street'
-import { shoppingBag } from './city'
-import { grip, seatedFeet } from './bench'
 import type { Run, Passenger } from '../sim/model'
 import { doorOpen, seat } from '../sim/model'
 import { goal, ready, context, highlight } from '../sim/goals'
-import { spriteName } from '../content/catalog'
 import { brush, type Brush } from './art'
-import { gear } from './gear'
 import { scene } from './scene'
 const actors: Passenger[] = []
 const byFeet = (a: Passenger, b: Passenger) => Math.round(a.y) - Math.round(b.y) || a.id - b.id
-const kinds = [
-  'baba',
-  'promo',
-  'ctrlM',
-  'ctrlF',
-  'scoot',
-  'guard',
-  'colleague',
-  'smoker',
-  'courier',
-  'nastya',
-  'fat',
-  'seed'
-]
 const shadow = '#15112d88'
 function marker({ rect }: Brush, x: number, y: number, color: string) {
   rect(x - 7, y, 15, 4, '#13162d')
@@ -57,7 +39,7 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     slope = incline(r)
   const drift = calm ? 0 : Math.round(sway(r) * 1.7)
   c.translate(-view + drift, 0)
-  scene(b, r, t)
+  scene(b, r, t, equipped)
   if (slope) {
     c.restore()
     return
@@ -95,13 +77,23 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   actors.length = 0
   for (const person of r.people) if (person.x > view - 22 && person.x < view + 470) actors.push(person)
   actors.sort(byFeet)
-  for (let k = 0; k <= actors.length + 1; k++) {
-    const a = actors[k]
-    const rider = k === actors.length
-    if (rider && (!bike || bike.warning)) continue
-    const id = a ? a.id : rider ? 99 : 100
-    const x = a ? a.x : rider ? bike!.x : px
-    const y = a ? project(a.y) : rider ? streetY(bike!.y) : py
+  // Подмешиваем героя и самокатчика в порядок по ступням без записи в объекты поездки.
+  let k = 0,
+    heroY = py,
+    scooterY = bike && !bike.warning ? streetY(bike.y) : Infinity
+  let crowded = false
+  while (k < actors.length || heroY !== Infinity || scooterY !== Infinity) {
+    const next = actors[k]
+    const nextY = next ? project(next.y) : Infinity
+    const y = Math.min(nextY, heroY, scooterY)
+    const a = nextY === y ? next : undefined
+    const rider = !a && scooterY === y
+    if (a) {
+      k++
+      if (y > py && y - py < 16 && Math.abs(a.x - px) < 14) crowded = true
+    } else if (rider) scooterY = Infinity
+    else heroY = Infinity
+    const x = Math.round(a ? a.x : rider ? bike!.x : px)
     const boarding = a && exchanging(r, a) && a.y < 116
     if (boarding && a.y <= 85) continue
     if (boarding) {
@@ -120,57 +112,34 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     }
     rect(x - 9, y - 1, 20, 3, shadow)
     rect(x - 6, y - 2, 13, 4, shadow)
-    if (id === 99) {
+    if (rider) {
       draw('ch', 'scoot_ride_' + (Math.floor(t / 8) % 2), x - 24, y - 51, true)
       continue
     }
     if (a) {
-      const walking = (a.gait ?? 0) >= 3
-      const name =
-        kinds[a.kind] +
-        '_' +
-        (a.told
-          ? 'surprised'
-          : walking
-            ? 'walk_' + Math.floor((a.stride ?? 0) / 4)
-            : 'idle_' + (Math.floor((t + a.id * 7) / 37) % 3))
       const face = a.facing ?? (a.lane < 0 || (!a.lane && a.id % 2 === 0) ? -1 : 1)
-      draw('ch', name, x - 16, y - 44, face < 0)
-      if (!boarding) {
-        if (street && a.kind !== 1 && a.kind !== 11) outerwear(b, r, x, y, face, a.kind + a.id)
-        luggage(b, a, x, y, face, walking)
-      }
+      passenger(b, r, a, x, y, face, t, street)
       if (boarding) c.restore()
       if (a.told || a.yielding > 45) marker(b, x, y - 46, '#68f3bc')
     } else {
       if (!r.comfort && signal === 'away') glow(b, x, y, 9, '#fff6db')
-      const moving = r.extra.walking > 0 && !r.comfort
-      const pose =
-        r.asleep && r.comfort !== 3
-          ? 'sleepy'
-          : r.comfort === 3
-            ? 'sit_0'
-            : r.cool > 15
-              ? 'push_' + (r.cool > 21 ? 0 : 1)
-              : r.crush >= 30 && !moving
-                ? 'squeeze_' + (Math.floor(t / 8) % 2)
-                : moving
-                  ? (Math.hypot(p.vx, p.vy) > 57 ? 'run_' : 'walk_') + Math.floor(r.extra.stride / 5)
-                  : 'idle_' + (Math.floor(t / 28) % 3)
-      const base = r.comfort === 3 ? y - 6 : y
-      draw('heroes', spriteName(r.hero) + '_' + pose, x - 16, base - 44, p.dir < 0)
-      if (r.comfort === 3) {
-        seatedFeet(b, x, base, r.hero)
-        lap(b, r, x, base)
-      }
-      if (street && !equipped.includes(8)) outerwear(b, r, x, base + (r.hero === 'tima' ? 5 : 0), p.dir, 3)
-      gear(b, equipped, x, base + (r.comfort === 3 ? 5 : 0) + (r.hero === 'tima' ? 4 : 0), p.dir)
-      if (r.comfort === 1) grip(b, x, y, r.hero)
-      if (r.zone === 'shop' && r.extra.taken) shoppingBag(b, x + 10 * p.dir, y - 4)
-      if (r.zone === 'garden' && r.extra.taken) draw('pr', 'seedlings_0', x + 9 * p.dir - 5, y - 21, false, 1.7)
+      protagonist(b, r, x, y, p.dir < 0 ? -1 : 1, t, street, equipped)
     }
   }
-  marker(b, px, py - (r.comfort === 3 ? 54 : 51) + bob, available ? shade : '#ffcf35')
+  if (crowded) {
+    const line = py - (r.hero === 'tima' ? 33 : 39)
+    for (let d = -1; d <= 1; d += 2) {
+      rect(px + d * 10 - 1, line, 3, 7, '#21192c')
+      rect(px + d * 10, line, 1, 6, '#ffe584')
+      rect(px + d * 8 - 2, line, 5, 1, '#ffe584')
+    }
+  }
+  marker(
+    b,
+    px,
+    py - (equipped.includes(4) ? 58 : r.comfort === 3 ? 54 : 51) + bob,
+    available ? shade : '#ffcf35'
+  )
   if (r.zone === 'platform' && r.mode === 'tutorial' && !r.started)
     for (let k = 0; k < 8; k++)
       rect(113 + k * 20, 132 - k * 2, 5, 3, k === Math.floor(t / 7) % 8 ? '#fff' : '#ffe276')

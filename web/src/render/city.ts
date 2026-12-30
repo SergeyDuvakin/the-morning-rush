@@ -191,7 +191,18 @@ export function otherScene(b: Brush, r: Run, t: number) {
     }
   }
 }
-export function shoppingBag({ draw, rect }: Brush, x: number, y: number) {
+export function shoppingBag({ draw, rect }: Brush, x: number, y: number, carried = false) {
+  if (carried) {
+    rect(x - 4, y - 12, 7, 5, navy)
+    rect(x - 3, y - 11, 5, 3, '#ffdda0')
+    draw('pr', 'bread', x, y - 12)
+    rect(x - 6, y - 9, 12, 10, navy)
+    rect(x - 5, y - 8, 10, 8, '#ba5b3e')
+    rect(x - 4, y - 8, 8, 7, '#e99e54')
+    rect(x - 5, y - 8, 10, 1, '#ffe2a8')
+    rect(x - 2, y - 6, 4, 4, '#fff2bb')
+    return
+  }
   rect(x - 8, y - 15, 16, 15, navy)
   rect(x - 7, y - 14, 14, 12, '#ba5b3e')
   rect(x - 6, y - 13, 10, 11, '#e99e54')

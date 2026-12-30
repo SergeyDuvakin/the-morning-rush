@@ -2,27 +2,13 @@ import type { Brush } from './art'
 import { clamp, type Run, type Passenger } from '../sim/model'
 import { incline } from '../sim/space'
 import { rightLane, riseRate } from '../sim/steps'
-import { spriteName } from '../content/catalog'
+import { protagonist, rider } from './actors'
 import { speech } from './speech'
 
 const ink = '#16172c',
   ivory = '#fff4c8',
   gold = '#ffd052',
   rail = '#b63e50'
-const riders = [
-  'baba',
-  'promo',
-  'ctrlM',
-  'ctrlF',
-  'scoot',
-  'guard',
-  'colleague',
-  'smoker',
-  'courier',
-  'nastya',
-  'fat',
-  'seed'
-]
 const mod = (n: number, m: number) => ((n % m) + m) % m
 function globe({ rect }: Brush, x: number, y: number) {
   rect(x - 12, y - 28, 24, 24, '#ffec9c15')
@@ -149,8 +135,8 @@ type Position = { x: number; y: number; a: Passenger | null }
 const slots = Array.from({ length: 49 }, (): Position => ({ x: 0, y: 0, a: null }))
 const people: Position[] = []
 const byHeight = (a: Position, b: Position) => a.y - b.y
-export function tunnel(b: Brush, r: Run, t: number, side = false) {
-  const { rect, sign, draw } = b,
+export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: readonly number[] = []) {
+  const { rect, sign } = b,
     p = r.player,
     d = incline(r),
     up = d < 0
@@ -169,7 +155,7 @@ export function tunnel(b: Brush, r: Run, t: number, side = false) {
     const lane = (from.x - 224) / 32
     const travel = (from.y - p.y) * d
     slot.x = Math.round(side ? 198 + travel * 6.6 : 224 + lane * 34)
-    slot.y = Math.round(side ? 117 + d * travel * 2.574 + lane * 11 : (up ? 151 : 96) + travel * d * 5.3)
+    slot.y = Math.round(side ? 117 + d * travel * 2.574 + lane * 11 : (up ? 151 : 104) + travel * d * 5.3)
     people.push(slot)
   }
   const hero = slots[r.people.length]!
@@ -180,24 +166,18 @@ export function tunnel(b: Brush, r: Run, t: number, side = false) {
     rect(x - 12, y - 1, 24, 4, '#1b132b99')
     rect(x - 9, y, 18, 4, ink)
     if (a) {
-      const pose = a.told ? 'surprised' : a.gait ? 'walk_' + Math.floor((a.stride ?? 0) / 4) : 'idle_0'
-      draw('ch', riders[a.kind] + '_' + pose, x - 16, y - 44, !side && up)
+      rider(b, r, a, x, y, !side && up ? -1 : 1, t, false)
       if (r.extra.speaker?.id === a.id) line = pos
     } else {
       rect(x - 11, y + 3, 22, 2, gold)
-      const pose =
-        r.cool > 15
-          ? 'push_' + (r.cool > 21 ? 0 : 1)
-          : r.extra.walking
-            ? 'walk_' + Math.floor(r.extra.stride / 5)
-            : 'idle_' + (Math.floor(t / 40) % 3)
-      draw('heroes', spriteName(r.hero) + '_' + pose, x - 16, y - 44, !side && p.dir < 0)
+      protagonist(b, r, x, y, !side && p.dir < 0 ? -1 : 1, t, false, equipped, true)
     }
   }
   if (side) nearRail(b, d)
+  const arrowY = Math.max(48, hero.y - (equipped.includes(4) ? 56 : 50))
   for (let j = 0; j < 6; j++) {
-    rect(hero.x - 7 + j, hero.y - 48 + j, 15 - 2 * j, 2, ink)
-    rect(hero.x - 5 + j, hero.y - 48 + j, 11 - 2 * j, 1, gold)
+    rect(hero.x - 7 + j, arrowY + j, 15 - 2 * j, 2, ink)
+    rect(hero.x - 5 + j, arrowY + j, 11 - 2 * j, 1, gold)
   }
   if (line && r.extra.speaker) speech(b, r, line.x, line.y - 40, r.extra.speaker.line)
   else sign(up ? 'В ГОРОД ↑' : 'К ПОЕЗДАМ ↓', 182, 32, 84, up ? '#126559' : '#932847')

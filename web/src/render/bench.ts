@@ -1,4 +1,6 @@
 import { type Run, seat, pole } from '../sim/model'
+import { stride, phase } from './gait'
+import { fit } from './wardrobe'
 import { ready } from '../sim/goals'
 import { type Brush, frame, brush } from './art'
 
@@ -43,12 +45,7 @@ export function seating(b: Brush, r: Run, active = false) {
   b.c.drawImage(layer, 0, 47)
   if (leaving) {
     const progress = (r.elapsed - 330) / 30
-    b.draw(
-      'ch',
-      'seed_walk_' + (Math.floor(r.elapsed / 8) % 4),
-      seat.x - 16 + progress * 24,
-      67 + progress * 22
-    )
+    stride(b, 'seed', seat.x + progress * 24, 111 + progress * 22, false, phase(progress * 32, true), true)
   }
 }
 function seats(b: Brush, middle: string) {
@@ -86,36 +83,26 @@ function seats(b: Brush, middle: string) {
 }
 
 export function grip({ rect }: Brush, x: number, y: number, hero: Run['hero']) {
-  y += hero === 'tima' ? 6 : hero === 'kostya' || hero === 'baba' ? 3 : 1
-  rect(x + 5, y - 24, 9, 6, ink)
-  rect(x + 6, y - 23, 7, 3, '#f9b388')
-  rect(
-    x + 5,
-    y - 23,
-    4,
-    4,
-    {
-      serega: '#714590',
-      baba: '#c9517c',
-      gena: '#d93038',
-      tima: '#4986bd',
-      kostya: '#58637d',
-      rustam: '#bf3764',
-      lena: '#eee3d7',
-      varya: '#f0b635'
-    }[hero]
-  )
-  rect(x + 10, y - 25, 5, 4, ink)
-  rect(x + 11, y - 24, 3, 3, '#ffe0a2')
+  const actor = fit[hero]
+  const shoulder = y - 44 + actor.eyes + 8
+  const reach = shoulder - 4
+  rect(x + 4, shoulder - 2, 7, 5, ink)
+  rect(x + 4, shoulder - 1, 6, 3, actor.sleeve)
+  rect(x + 8, reach, 4, 7, ink)
+  rect(x + 9, reach, 2, 6, actor.sleeve)
+  rect(x + 8, reach - 2, 7, 5, ink)
+  rect(x + 9, reach - 1, 5, 3, actor.skin)
+  rect(x + 10, reach, 3, 1, '#955f48')
+  rect(x + 9, reach - 1, 2, 1, '#fff0c8')
 }
 export function seatedFeet({ rect }: Brush, x: number, y: number, hero: Run['hero']) {
   const tint =
     hero === 'lena' ? '#9a4240' : hero === 'gena' ? '#39458a' : hero === 'baba' ? '#593654' : '#353559'
-  const knee = hero === 'tima' ? y - 7 : y - 10
-  for (const u of [x - 4, x + 3]) {
-    rect(u, knee, 6, 9, ink)
-    rect(u + 1, knee + 1, 4, 5, tint)
-    rect(u + 1, knee + 1, 4, 1, '#bfc4db66')
+  const knee = hero === 'tima' ? y - 9 : y - 11
+  for (let u = x - 6; u <= x + 1; u += 7) {
+    rect(u, knee, 7, 9, ink)
+    rect(u + 1, knee + 1, 5, 5, tint)
+    rect(u + 1, knee + 1, 5, 1, '#bfc4db66')
     rect(u, knee + 7, 7, 3, ink)
     rect(u + 1, knee + 9, 6, 1, hero === 'lena' ? '#ea6b48' : '#e2d6c6')
   }

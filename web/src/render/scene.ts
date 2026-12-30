@@ -1,3 +1,4 @@
+import { stride, phase } from './gait'
 import { brush } from './art'
 import { busInterior, railDoors, stairway, stopLabel } from './transit'
 import { camera, inStation, onBus, incline } from '../sim/space'
@@ -78,8 +79,11 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
       for (let x = -55; x < 448; x += 100)
         draw('tr', r.plan[r.index - 1] === 'mcd' ? 'mcd_int' : 'lastochka_int', x, 38)
       sign(r.extra.charged ? '100%' : 'USB', 249, 67, 38, '#155248')
-      if (r.extra.risk && r.elapsed > 220 && r.elapsed < 460)
-        draw('ch', 'ctrlM_walk_' + (Math.floor(time / 10) % 4), Math.min(281, 38 + r.elapsed * 0.55), 84)
+      if (r.extra.risk && r.elapsed > 220 && r.elapsed < 460) {
+        const travel = Math.min(243, r.elapsed * 0.55)
+        if (travel < 243) stride(b, 'ctrlM', 54 + travel, 128, false, phase(travel, true), true)
+        else draw('ch', 'ctrlM_idle_0', 281, 84)
+      }
     }
     for (let x = 18; x < 448; x += 100) {
       rect(x, 38, 2, 68, '#372e3e')
@@ -168,7 +172,7 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
   }
   railDoors(b, r)
 }
-export function scene(b: Brush, r: Run, t: number) {
+export function scene(b: Brush, r: Run, t: number, equipped: readonly number[] = []) {
   const { rect, sign, draw } = b
   if (onBus(r)) {
     tiles(b, false)
@@ -194,7 +198,7 @@ export function scene(b: Brush, r: Run, t: number) {
     }
     return
   }
-  if (r.zone === 'escalator' || incline(r)) return stairway(b, r, t)
+  if (r.zone === 'escalator' || incline(r)) return stairway(b, r, t, equipped)
   tiles(b)
   if (r.zone !== 'gate' && r.zone !== 'exit') return otherScene(b, r, t)
   if (r.zone === 'gate') {

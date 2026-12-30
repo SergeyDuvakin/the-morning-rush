@@ -132,7 +132,7 @@ export function busInterior(b: Brush, r: Run, t: number) {
   sign(age >= 360 ? 'ВЫХОД' : 'ДВЕРЬ', 307, 32, 48, ink, age >= 360 ? mint : cream)
 }
 
-export function stairway(b: Brush, r: Run, t: number) {
+export function stairway(b: Brush, r: Run, t: number, equipped: readonly number[]) {
   const { rect, sign } = b
   const d = incline(r)
   rect(0, 0, 448, 207, ink)
@@ -169,7 +169,7 @@ export function stairway(b: Brush, r: Run, t: number) {
     sign('ЛЕНТА →', 288, 53, 64, '#953d54')
     return
   }
-  tunnel(b, r, t)
+  tunnel(b, r, t, false, equipped)
 }
 export function stopLabel(r: Run) {
   const stop = lineStop(r)

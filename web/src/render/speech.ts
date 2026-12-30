@@ -1,3 +1,4 @@
+import { stride, phase } from './gait'
 import type { Brush } from './art'
 import { clamp, type Run, seat } from '../sim/model'
 import { camera } from '../sim/space'
@@ -54,7 +55,8 @@ export function visitor(b: Brush, r: Run) {
   if (sit < 1) {
     b.rect(x - 8, y - 1, 18, 3, '#21152b88')
     const moving = advance < 1 || accepted >= 0
-    b.draw('ch', moving ? 'baba_walk_' + (Math.floor(age / 6) % 4) : 'baba_idle_0', x - 16, y - 44, true)
+    if (moving) stride(b, 'baba', x, y, true, phase(advance * 39.45 + sit * 27.78, true), true)
+    else b.draw('ch', 'baba_idle_0', x - 16, y - 44, true)
   }
   if (accepted >= 0 && accepted < 104) speech(b, r, x, y - 46, 7)
   else if (!r.extra.speaker && accepted < 0 && age >= 25 && (age < 205 || age % 450 < 112))
