@@ -1,6 +1,6 @@
 const prefix='davka5:'+self.registration.scope+':'
-const name=prefix+'553dbee5b88810fb'
-const urls=["apple-touch-icon.png","art/ch.png","art/cover.png","art/frames.json","art/gtr.png","art/heroes.png","art/pg.png","art/pr.png","art/tr.png","art/umb.png","assets/index-CNwuE-g3.css","assets/index-DfObzy67.js","favicon-32.png","icon-192.png","index.html","site.webmanifest","build.json"].map(path=>new URL(path,self.registration.scope).href)
+const name=prefix+'89f4b241b4553cb6'
+const urls=["apple-touch-icon.png","art/ch.png","art/cover.png","art/frames.json","art/gtr.png","art/heroes.png","art/pg.png","art/pr.png","art/tr.png","art/umb.png","assets/index-CNwuE-g3.css","assets/index-Dn-UvffK.js","favicon-32.png","icon-192.png","index.html","site.webmanifest","build.json"].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(name).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})))))
 })

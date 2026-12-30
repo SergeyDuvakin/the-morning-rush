@@ -1,6 +1,6 @@
 # Давка до работы
 
-**[Играть в браузере](https://sergeyduvakin.github.io/the-morning-rush/)** · The Morning Rush · 5.0.0-alpha.7
+**[Играть в браузере](https://sergeyduvakin.github.io/the-morning-rush/)** · The Morning Rush · 5.0.0-alpha.8
 
 Ты проспал. В 09:00 планёрка, а между тобой и офисом целый город. Выбирай маршрут, обходи очереди, проси пассажиров пропустить и успей выскочить на своей станции.
 
@@ -14,6 +14,10 @@
 ## Прогресс
 
 Игра работает без регистрации. Прогресс сохраняется в этом браузере. При первом запуске игра проверяет старое сохранение 4.x на этом устройстве. Если поездку можно восстановить только с начала участка, появится предупреждение. В настройках можно скачать копию или перенести её на другое устройство.
+
+## Новая анимация в α8
+
+У героев и прохожих восемь фаз шага. Шарф движется вместе с героем, а шапка и очки остаются на месте при ходьбе и посадке. Выбранные вещи видны на подъёме и спуске. Когда руки заняты, герой крепит сувенир к поясу или рюкзаку. В толпе ближний пассажир может закрыть ноги героя. Ориентируйся по стрелке над головой.
 
 ## О версии
 
@@ -29,4 +33,4 @@
 
 По обычной ссылке диагностика выключена. [Режим диагностики](https://sergeyduvakin.github.io/the-morning-rush/?diagnostics=1) сохраняет на устройстве до 50 последних событий. В них входят версия, номер сессии, параметры экрана, категория ошибки, ход поездки и интервалы между кадрами. Игра не отправляет этот журнал. Чтобы посмотреть или скопировать отчёт, открой «Настройки → Об игре». Если браузер не разрешит копирование, там появится поле для ручного выделения. Журнал можно очистить отдельно от прогресса. Для выхода закрой тестовую вкладку и открой обычный адрес. Журнал остаётся на устройстве до очистки или замены новыми событиями.
 
-[Исходный код](https://github.com/SergeyDuvakin/the-morning-rush/tree/feature/5-web) · [Что проверено](https://github.com/SergeyDuvakin/the-morning-rush/blob/feature/5-web/docs/v5/STATUS.md) · [ТЗ и план доработок](https://github.com/SergeyDuvakin/the-morning-rush/blob/feature/5-web/docs/v5/11-standards.md) · [Сборка](https://sergeyduvakin.github.io/the-morning-rush/build.json)
+[Исходный код](https://github.com/SergeyDuvakin/the-morning-rush/tree/feature/5-web) · [Что проверено](https://github.com/SergeyDuvakin/the-morning-rush/blob/feature/5-web/docs/v5/STATUS.md) · [ТЗ](https://github.com/SergeyDuvakin/the-morning-rush/blob/feature/5-web/docs/GAME_SPEC.md) · [Все будущие работы](https://github.com/SergeyDuvakin/the-morning-rush/blob/feature/5-web/docs/v5/12-backlog.md) · [Анимация персонажей](https://github.com/SergeyDuvakin/the-morning-rush/blob/feature/5-web/docs/v5/13-character-motion.md) · [Сборка](https://sergeyduvakin.github.io/the-morning-rush/build.json)
