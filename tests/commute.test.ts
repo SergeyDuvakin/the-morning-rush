@@ -225,7 +225,7 @@ it('В обе стороны стоя едем 16 секунд. Ноги сто�
       step(clear, { x: 0, y: d })
       ticks++
     }
-    expect(ticks).toBeGreaterThan(370)
-    expect(ticks).toBeLessThan(420)
+    expect(ticks).toBeGreaterThan(200)
+    expect(ticks).toBeLessThan(230)
   }
 })

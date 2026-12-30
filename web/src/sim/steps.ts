@@ -6,8 +6,20 @@ export const rightLane = (x: number) => x >= 224
 export const beltRate = 75 / 1024
 export const riseRate = (r: Run) => (r.planVersion < 6 ? 0.105 : beltRate)
 const clearance = 8
-// Левый ряд — неподвижная лестница. В начатых поездках храним прежний темп.
-const walkFactor = 1.24
+// На неподвижной лестнице полную скорость можно набрать коротким движением пальца.
+// До α9 в снимке не было briskSteps. Старые поездки сохраняют свою физику.
+const brisk = (r: Run) => r.planVersion >= 6 && r.extra.briskSteps
+export const onFoot = (r: Run) => brisk(r) && !rightLane(r.player.x)
+export const stairStride = (r: Run, x: number) => (brisk(r) && !rightLane(x) ? 2.5 : 5)
+export function stepIntent(y: number, d: number) {
+  return d * clamp((y * d - 0.14) / 0.26, 0, 1)
+}
+function passengerRate(a: Passenger, rate: number, quick: boolean) {
+  if (rightLane(a.x)) return a.yielding ? 0.23 : rate
+  if (a.yielding) return quick ? 0.36 : 0.23
+  if (a.id === 1) return quick ? 0.185 : 0.08
+  return quick ? 0.26 : 0.132
+}
 export function laneFree(r: Run, right: boolean) {
   for (const a of r.people) if (rightLane(a.x) === right && Math.abs(a.y - r.player.y) < clearance) return false
   return true
@@ -41,11 +53,11 @@ export function ahead(r: Run, distance = 12) {
 export function rideSteps(r: Run, d: number) {
   const p = r.player,
     rate = riseRate(r)
-  const pace = r.planVersion >= 6 && r.extra.briskSteps ? walkFactor : 1
+  const quick = brisk(r)
   for (const a of r.people) {
     if (a.told > 0 && !--a.told) a.yielding = 100
     if (a.yielding) a.yielding--
-    let speed = a.yielding ? 0.23 : rightLane(a.x) ? rate : (a.id === 1 ? 0.08 : 0.132) * pace
+    let speed = passengerRate(a, rate, quick)
     const gap = (p.y - a.y) * d
     if (rightLane(p.x) === rightLane(a.x) && gap > 0) speed = Math.min(speed, Math.max(0, gap - clearance))
     for (const b of r.people) {
@@ -57,7 +69,7 @@ export function rideSteps(r: Run, d: number) {
     a.home.y = a.y = round(clamp(a.y + d * speed, 74, 199))
     const distance = Math.abs(a.y - was) - (rightLane(a.x) ? rate : 0)
     a.gait = distance > 0.01 ? 4 : 0
-    if (a.gait) a.stride = ((a.stride ?? 0) + distance * 5) % 16
+    if (a.gait) a.stride = ((a.stride ?? 0) + distance * stairStride(r, a.x)) % 16
   }
   const nextX = clamp(p.x + p.vx / 36, 192, 256)
   const right = rightLane(nextX)
@@ -67,7 +79,9 @@ export function rideSteps(r: Run, d: number) {
   const room = front ? Math.max(0, (front.y - p.y) * d - clearance) : 2
   const speed = rightLane(p.x)
     ? rate + Math.max(0, (p.vy * d) / 1040)
-    : clamp((p.vy * d) / 345, 0, 0.158) * pace
+    : quick
+      ? clamp((p.vy * d) / 152, 0, 0.36)
+      : clamp((p.vy * d) / 345, 0, 0.158)
   p.y += d * Math.min(speed, room)
 }
 export function clearLane(r: Run, pushed: boolean) {

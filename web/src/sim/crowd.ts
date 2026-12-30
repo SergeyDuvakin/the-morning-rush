@@ -1,4 +1,4 @@
-import { rideSteps, clearLane } from './steps'
+import { rideSteps, clearLane, onFoot, stepIntent } from './steps'
 import {
   incline,
   extension,
@@ -191,18 +191,19 @@ export function crowd(r: Run, i: Input) {
   const intent = anchored ? { x: 0, y: 0 } : steer(r, i)
   const strength = Math.hypot(intent.x, intent.y),
     moving = strength > 0.14
-  const speed =
+  const crowdFactor = Math.max(
+    0.35,
+    1 /
+      (1 +
+        (h === 'tima' ? 0.2 : 0.35) * Math.min(5, n) * (h === 'baba' ? (r.planVersion >= 6 ? 0.52 : 0.7) : 1))
+  )
+  const baseSpeed =
     (r.extra.daze > r.tick ? 0.6 : 1) *
     (r.extra.coffeeTime > r.tick ? 1.3 : 1) *
-    (r.planVersion < 6 && h === 'baba' ? 60 : r.planVersion < 6 && h === 'gena' ? 66 : heroes[h].speed) *
-    Math.max(
-      0.35,
-      1 /
-        (1 +
-          (h === 'tima' ? 0.2 : 0.35) * Math.min(5, n) * (h === 'baba' ? (r.planVersion >= 6 ? 0.52 : 0.7) : 1))
-    ) *
-    (r.tired ? 0.85 : 1) *
-    (h === 'lena' ? (r.zone === 'escalator' ? 0.85 : r.tick < 360 ? 1.35 : 1) : 1)
+    (r.planVersion < 6 && h === 'baba' ? 60 : r.planVersion < 6 && h === 'gena' ? 66 : heroes[h].speed)
+  const stamina =
+    (r.tired ? 0.85 : 1) * (h === 'lena' ? (r.zone === 'escalator' ? 0.85 : r.tick < 360 ? 1.35 : 1) : 1)
+  const speed = baseSpeed * crowdFactor * stamina
   if (moving) {
     r.rest = 21
     if (Math.abs(i.x) > 0.1) p.dir = i.x > 0 ? 1 : -1
@@ -214,7 +215,10 @@ export function crowd(r: Run, i: Input) {
   const sliding = r.zone === 'street1' && r.extra.daze > r.tick && asForecast(r) === 'Гололёд'
   const response = sliding ? 0.09 : moving ? 0.32 : 0.38
   p.vx = round(p.vx + (m * intent.x - p.vx) * response)
-  p.vy = round(p.vy + (m * intent.y * 0.7 - p.vy) * response)
+  // В левом ряду дистанцию уже ограничивает rideSteps. Попутчики за спиной не мешают идти.
+  const forward =
+    inclineDir && onFoot(r) && !r.asleep ? stepIntent(intent.y, inclineDir) * baseSpeed * stamina : m * intent.y
+  p.vy = round(p.vy + (forward * 0.7 - p.vy) * response)
   if (!r.comfort && !r.asleep) {
     if (inclineDir) rideSteps(r, inclineDir)
     else {

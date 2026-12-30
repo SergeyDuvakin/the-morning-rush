@@ -1,5 +1,5 @@
 import { choose, via } from './forks'
-import { riseRate, rightLane } from './steps'
+import { riseRate, rightLane, stairStride } from './steps'
 import { follow, incline, onBus, inStation, busAge, rideLength } from './space'
 import { brace } from './approach'
 import { keepClear } from './traffic'
@@ -105,7 +105,7 @@ export function step(r: Run, input: Input): Event[] {
   const stride = slope
     ? Math.hypot(
         (p.x - fromX) * 1.25,
-        Math.max(0, (p.y - fromY) * slope - (rightLane(p.x) ? riseRate(r) : 0)) * 5
+        Math.max(0, (p.y - fromY) * slope - (rightLane(p.x) ? riseRate(r) : 0)) * stairStride(r, p.x)
       )
     : Math.hypot(p.x - fromX - belt, p.y - fromY)
   if (
