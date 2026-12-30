@@ -1,10 +1,10 @@
 {
-  "version": "5.0.0-alpha.8",
-  "commit": "ba2d635b3b516c0f6aaebc1a7205b8388ec3ef01",
+  "version": "5.0.0-alpha.9",
+  "commit": "bb4c4c73cdb235866f4393074099d7632863a389",
   "dirty": false,
   "schema": 4,
   "contentVersion": 1,
-  "revision": "89f4b241b4553cb6",
+  "revision": "9eed6329fcecb367",
   "files": {
     "apple-touch-icon.png": {
       "bytes": 1835,
@@ -50,9 +50,9 @@
       "bytes": 16093,
       "sha256": "5d169f3edab4c14b1698ed89e2336bf88766960bf9f380db7e3e82f08d6dd607"
     },
-    "assets/index-Dn-UvffK.js": {
-      "bytes": 271834,
-      "sha256": "06453da649277dd8871f1dee4924d9c8b0d49cc6ae99816dcdc8d3e2db46c752"
+    "assets/index-bMXsrZcx.js": {
+      "bytes": 277635,
+      "sha256": "8c9cc67abf3b678a9a1b434e6e21b3ae6fb588d7a0b4a184285e4a27ee191443"
     },
     "favicon-32.png": {
       "bytes": 598,
@@ -64,7 +64,7 @@
     },
     "index.html": {
       "bytes": 792,
-      "sha256": "3d9dba9e1ed9227f5c31c7df91b061d6949ff17f4f07f04b92b9aad0aa65b699"
+      "sha256": "c96fc8c5629e51943397bd8e0c1538121eab4d87109829a8b5a85da6caf7fa9f"
     },
     "site.webmanifest": {
       "bytes": 369,
