@@ -70,6 +70,28 @@ async function inspect(p, name) {
       stats.failures.push(name + ' unstable')
   }
 }
+// Снимок и ручное нажатие нужны именно на игровом экране. Если между
+// кадрами сработала защитная пауза, возвращаемся через штатную кнопку.
+async function inspectAndPause(p, name) {
+  const active = by(p, 'pause'),
+    resume = by(p, 'resume')
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await active.or(resume).waitFor()
+    if (await resume.isVisible()) await tap(p, 'resume')
+    await active.waitFor()
+    await inspect(p, name)
+    if (await resume.isVisible()) continue
+    try {
+      await active.tap()
+    } catch (error) {
+      if (error.name !== 'TimeoutError' || !(await resume.isVisible())) throw error
+      continue
+    }
+    await resume.waitFor()
+    return
+  }
+  assert.fail(name + ' не удерживает активную поездку до ручного нажатия паузы')
+}
 const setup = async (ctx, width, height) => {
   const p = await ctx.newPage()
   p.setDefaultTimeout(4500)
@@ -116,9 +138,13 @@ async function matrix(engine, browser, w, h) {
     await tap(p, 'serega')
     await tap(p, 'pick')
     await tap(p, 'go')
-    await inspect(p, name + 'play-street')
-    await tap(p, 'pause')
-    await by(p, 'resume').waitFor()
+    // Смена фокуса может остановить игру до первого касания HUD (WebKit в CI).
+    if (!visual && w === 390) {
+      await by(p, 'pause').waitFor()
+      await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+      await by(p, 'resume').waitFor()
+    }
+    await inspectAndPause(p, name + 'play-street')
     await inspect(p, name + 'pause')
     await tap(p, 'leave')
     assert.match(await by(p, 'go').innerText(), /Продолжить/)
@@ -127,8 +153,7 @@ async function matrix(engine, browser, w, h) {
     assert.match(await by(p, 'go').innerText(), /Продолжить/)
     await tap(p, 'back')
     await tap(p, 'quick')
-    await inspect(p, name + 'play-quick')
-    await tap(p, 'pause')
+    await inspectAndPause(p, name + 'play-quick')
     await tap(p, 'leave')
     await tap(p, 'prefs')
     await inspect(p, name + 'settings')
