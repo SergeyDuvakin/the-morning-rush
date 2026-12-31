@@ -111,6 +111,27 @@ for (const browserType of [chromium, webkit]) {
     await tap('back')
     await p.setViewportSize({ width: 844, height: 390 })
     await p.addStyleTag({ content: '#app{padding:0 44px 21px}' })
+    // Ранний выход выбирается уже после посадки, когда табло видимо.
+    profile.route = 'R04'
+    const ride = createRun('ranked', 89, 20, 1, profile.hero, profile.wallet, '', 'R04')
+    arrive(ride, journeys.R04.indexOf('bus'))
+    ride.extra.busStart = 1
+    ride.tick = ride.elapsed = 12
+    profile.run = ride
+    await inject(profile)
+    await tap('start')
+    await tap('go')
+    const destination = p.locator('.rail-info span')
+    const yard = p.locator('[data-control=forkB]')
+    await yard.waitFor()
+    assert.equal(await destination.textContent(), '→ Метро')
+    await yard.tap()
+    await yard.waitFor({ state: 'hidden' })
+    await shot('play-early-stop')
+    assert.equal(await destination.textContent(), '→ Двор')
+    await tap('pause')
+    await tap('leave')
+    await tap('back')
     for (const [i, zone] of [
       'street1',
       'bus',

@@ -45,7 +45,7 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     track = get('.rail-info i'),
     counter = get('.rail-info strong')
   let lastStage = -1,
-    lastLeg = -1,
+    lastLeg: number | string = -1,
     wasOpen = false,
     missed = false
   function updateBoard(r: Run, bus: boolean, visible: boolean) {
@@ -55,7 +55,8 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
       lastStage = -1
     }
     if (!visible) return
-    const leg = bus ? 0 : legIndex(r)
+    // На автобусе выбранная остановка может поменяться уже во время движения.
+    const leg = bus ? busDestination(r) : legIndex(r)
     const open = bus ? busArrived(r) : inStation(r) || doorOpen(r)
     if (r.index === lastStage && lastLeg === leg && wasOpen === open && missed === r.missed) return
     lastStage = r.index
@@ -64,7 +65,7 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     missed = r.missed
     const prev = r.plan[r.index - 1]
     const stop = bus ? null : lineStop(r)
-    const to = bus ? busDestination(r) : (stop?.destination ?? station(r.plan, r.index))
+    const to = typeof leg === 'string' ? leg : (stop?.destination ?? station(r.plan, r.index))
     const count = stop?.names.length ?? 1
     const left = stop?.left ?? Number(!open)
     set(line, bus ? '№ 42' : prev === 'mcd' ? 'МЦД' : prev === 'mck' ? 'МЦК' : 'Метро')
