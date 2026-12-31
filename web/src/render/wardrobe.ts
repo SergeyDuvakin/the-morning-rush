@@ -11,13 +11,13 @@ type Fit = { eyes: number; hat: number; offset: number; sleeve: string; skin: st
 // Строка глаз и точка посадки головного убора в исходном кадре. Варе оставляем наушники.
 export const fit: Record<HeroId, Fit> = {
   serega: { eyes: 15, hat: 9, offset: 0, sleeve: '#7a4fbf', skin: '#f2b48a' },
-  baba: { eyes: 18, hat: 11, offset: 0, sleeve: '#d75a89', skin: '#ffd0a8' },
-  varya: { eyes: 15, hat: 9, offset: 1, sleeve: '#ffca44', skin: '#ffd0a8' },
-  rustam: { eyes: 15, hat: 9, offset: 1, sleeve: '#e84382', skin: '#a8714a' },
+  baba: { eyes: 18, hat: 11, offset: 0, sleeve: '#e87aa8', skin: '#ffd0a8' },
+  varya: { eyes: 15, hat: 9, offset: 1, sleeve: '#ffd23f', skin: '#ffd0a8' },
+  rustam: { eyes: 15, hat: 9, offset: 1, sleeve: '#ff4fa3', skin: '#a8714a' },
   lena: { eyes: 15, hat: 9, offset: 0, sleeve: '#fffaf0', skin: '#ffd0a8' },
   gena: { eyes: 15, hat: 10, offset: 0, sleeve: '#ff4a4a', skin: '#f2b48a' },
   kostya: { eyes: 15, hat: 9, offset: 0, sleeve: '#7e8494', skin: '#ffd0a8' },
-  tima: { eyes: 21, hat: 14, offset: 0, sleeve: '#64a5d9', skin: '#f2b48a' }
+  tima: { eyes: 21, hat: 14, offset: 0, sleeve: '#6aa8e8', skin: '#f2b48a' }
 }
 export function bob(phase: number) {
   return phase < 0 ? 0 : -((phase >> 1) & 1)

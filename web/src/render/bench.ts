@@ -45,7 +45,7 @@ export function seating(b: Brush, r: Run, active = false) {
   b.c.drawImage(layer, 0, 47)
   if (leaving) {
     const progress = (r.elapsed - 330) / 30
-    stride(b, 'seed', seat.x + progress * 24, 111 + progress * 22, false, phase(progress * 32, true), true)
+    stride(b, 'seed', seat.x + progress * 24, 111 + progress * 22, false, phase(progress * 32, true))
   }
 }
 function seats(b: Brush, middle: string) {

@@ -1,8 +1,9 @@
 import { type Brush, frame } from './art'
 import { type Run, type Passenger } from '../sim/model'
 import { spriteName } from '../content/catalog'
+import { standingFrame } from './baggage'
 import { gear } from './gear'
-import { passengers, phase, stride } from './gait'
+import { passengers, phase, stride, rearPose, type WalkView } from './gait'
 import { bob, fit, seasonal, luggage } from './wardrobe'
 import { grip, seatedFeet } from './bench'
 
@@ -21,7 +22,7 @@ export function rider(
   const name = passengers[a.kind]!
   const step = (a.gait ?? 0) >= 3 ? phase(a.stride ?? 0, true) : -1
   const rest = t && !a.told ? Math.floor((t + a.id * 7) / 37) % 3 : 0
-  if (step >= 0) stride(b, name, x, y, d < 0, step, true)
+  if (step >= 0) stride(b, name, x, y, d < 0, step)
   else b.draw('ch', name + '_' + (a.told ? 'surprised' : idle[rest]), x - 16, y - 44, d < 0)
   const base = y + (step >= 0 ? bob(step) : rest === 1 ? 1 : 0)
   if (street && a.kind !== 1 && a.kind !== 11)
@@ -37,14 +38,14 @@ export function protagonist(
   t: number,
   street: boolean,
   equipped: readonly number[],
-  stairs = false
+  view: WalkView = 'side'
 ) {
   const name = spriteName(r.hero),
     sit = r.comfort === 3,
     holding = r.comfort === 1
   const pushing = !r.comfort && r.cool > 15
   const moving = !r.comfort && !r.asleep && !pushing && r.extra.walking > 0
-  const fast = moving && !stairs && Math.hypot(r.player.vx, r.player.vy) > 57
+  const fast = moving && view === 'side' && Math.hypot(r.player.vx, r.player.vy) > 57
   const step = moving ? phase(r.extra.stride) : -1
   let lean = 0,
     top = y - 44
@@ -67,7 +68,7 @@ export function protagonist(
     }
     top--
   } else if (moving) {
-    stride(b, name, x, y, d < 0, step, false, fast)
+    stride(b, name, x, y, d < 0, step, fast, view)
     top += bob(step)
     lean = fast ? 1 : 0
   } else {
@@ -84,10 +85,14 @@ export function protagonist(
       pose = idle[k]!
       if (k === 1) top++
     }
-    b.draw('heroes', name + '_' + pose, x - 16, y - 44, d < 0)
+    const source = frame('heroes', name + '_' + pose)
+    const lift = top - (y - 44)
+    if (view === 'up') rearPose(b, source, r.hero, x, y, lean, lift)
+    else
+      b.drawFrame(pose.startsWith('idle') ? standingFrame(source, r.hero, lift) : source, x - 16, y - 44, d < 0)
     if (holding) grip(b, x, y, r.hero)
   }
-  gear(b, r, equipped, x, top, d, lean, t ? step : -1, fast, street)
+  gear(b, r, equipped, x, top, d, lean, step, fast, street, view === 'up', !t)
   if (sit && r.asleep && !equipped.includes(5)) {
     const eye = top + fit[r.hero].eyes + 1
     b.rect(x - 1, eye, 2, 1, dark)

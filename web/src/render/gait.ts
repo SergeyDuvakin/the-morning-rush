@@ -1,4 +1,10 @@
 import { frame, type Brush } from './art'
+import { drawRear } from './turnaround'
+import { bob } from './wardrobe'
+import { baggage } from './baggage'
+import { heroIds, spriteName, type HeroId } from '../content/catalog'
+
+export type WalkView = 'side' | 'slope' | 'down' | 'up'
 
 // Координаты в исходном кадре 32 × 46. Четыре фазы корпуса и восемь рисунков ног.
 // Подошва опорной ноги идёт назад на длину пройденного шага. Её край всегда на строке 43.
@@ -77,9 +83,71 @@ function leg(c: CanvasRenderingContext2D, style: Legs, i: number, near: boolean,
   c.fillStyle = near ? light : dark
   c.fillRect(x - 1, y - 2, 3, 1)
 }
+// Один цикл переноса веса. На ступенях свободная стопа проходит выше опорной,
+// при подъёме видна пятка, при спуске носок. Короткий шаг не уходит под подол.
+const height = [0, 0, 0, 0, 1, 3, 5, 2]
+const spread = [0, 0, 0, 0, 0, 1, 1, 0]
+function verticalLeg(c: CanvasRenderingContext2D, id: HeroId, style: Legs, i: number, d: number, up: boolean) {
+  const [cut, shade, fabric, sole] = style
+  const raised = Math.min(height[i] ?? 0, 40 - cut)
+  const foot = 43 - raised
+  const hip = 15 + d * 3,
+    toe = hip + d * (spread[i] ?? 0)
+  const shadeSide = up ? d > 0 : d < 0
+  for (let y = cut - 1; y <= foot - 2; y++) {
+    const knee = y >= foot - 4 ? toe : hip
+    c.fillStyle = ink
+    c.fillRect(knee - 2, y, 5, 1)
+    c.fillStyle = shadeSide ? shade : fabric
+    c.fillRect(knee - 1, y, 3, 1)
+    if (y === foot - 3 && i === 1) c.fillStyle = shadeSide ? fabric : shade
+    else if (id === 'gena') c.fillStyle = shadeSide ? '#97917f' : '#fffaf0'
+    else continue
+    c.fillRect(knee + d, y, 1, 1)
+  }
+  c.fillStyle = ink
+  c.fillRect(toe - 2, foot - 2, 5, 3)
+  c.fillStyle = up && raised ? '#97917f' : sole
+  c.fillRect(toe - 1, foot - 1, 3, 1)
+  if (i === 2 || raised) {
+    c.fillStyle = raised && up ? '#525660' : shadeSide ? fabric : shade
+    c.fillRect(toe - 1, foot - 2, 3, 1)
+  }
+  if (i === 3) {
+    c.fillStyle = sole
+    c.fillRect(toe + d, foot - 2, 1, 1)
+  }
+}
+const standing = new WeakMap<ReturnType<typeof frame>, HTMLCanvasElement>()
+export function rearPose(
+  b: Brush,
+  source: ReturnType<typeof frame>,
+  id: HeroId,
+  x: number,
+  y: number,
+  lean: number,
+  lift: number
+) {
+  let img = standing.get(source)
+  if (!img) {
+    img = document.createElement('canvas')
+    img.width = source.w
+    img.height = source.h
+    const c = img.getContext('2d')!
+    const style = styles[spriteName(id)]!
+    verticalLeg(c, id, style, -1, -1, true)
+    verticalLeg(c, id, style, -1, 1, true)
+    drawRear(c, id, lean, lift)
+    standing.set(source, img)
+  }
+  b.c.drawImage(img, x - 16, y - 44)
+}
 const cache = new Map<string, HTMLCanvasElement>()
 // Создаём компактную ленту один раз на тип. Вторая половина зеркальна вплоть до носка.
-function strip(name: string, npc: boolean, fast: boolean) {
+const playerSprites = new Map<string, HeroId>(heroIds.map((id) => [spriteName(id), id]))
+function strip(name: string, fast: boolean, view: WalkView) {
+  const id = playerSprites.get(name)
+  const npc = !id
   const surface = document.createElement('canvas')
   surface.width = 8 * 34
   surface.height = 96
@@ -88,10 +156,19 @@ function strip(name: string, npc: boolean, fast: boolean) {
   const style = styles[name]!
   for (let i = 0; i < 8; i++) {
     const pose = i >> 1
-    const f = frame(npc ? 'ch' : 'heroes', name + (fast ? '_run_' : '_walk_') + pose)
     c.setTransform(1, 0, 0, 1, i * 34, 0)
-    leg(c, style, (i + 4) % 8, false, fast, npc)
-    leg(c, style, i, true, fast, npc)
+    if (id && (view === 'down' || view === 'up')) {
+      verticalLeg(c, id, style, i, -1, view === 'up')
+      verticalLeg(c, id, style, (i + 4) % 8, 1, view === 'up')
+    } else {
+      leg(c, style, (i + 4) % 8, false, fast, npc)
+      leg(c, style, i, true, fast, npc)
+    }
+    if (view === 'up' && id) {
+      drawRear(c, id, 0, bob(i), pose)
+      continue
+    }
+    const f = frame(npc ? 'ch' : 'heroes', name + (fast ? '_run_' : '_walk_') + pose)
     const cut = style[0]
     c.drawImage(f.img, f.x, f.y, 32, cut, 0, 0, 32, cut)
     // Нижний край длинных предметов находится перед коленом.
@@ -103,30 +180,17 @@ function strip(name: string, npc: boolean, fast: boolean) {
       c.fillStyle = '#b69254'
       c.fillRect(tip, 35, 1, 8)
     }
-    if (name === 'zina') {
-      const center = (fast ? [16, 19, 22, 19] : [15, 16, 17, 16])[pose]!
-      const y = fast ? 30 - (pose % 2) : 34 - (pose % 2)
-      c.fillStyle = ink
-      c.fillRect(center - 3, y + 1, 7, 7)
-      c.fillStyle = '#f8eaca'
-      c.fillRect(center - 2, y + 2, 5, 5)
-      c.fillStyle = '#c63950'
-      c.fillRect(center - 1, y + 2, 1, 5)
-      c.fillRect(center - 2, y + 4, 5, 1)
-      c.fillStyle = '#f2b48a'
-      c.fillRect(center - 1, y, 2, 2)
-    }
-    if (name === 'tima') {
-      const x = (fast ? [17, 21, 23, 21] : [15, 17, 19, 17])[pose]!
-      const y = (fast ? 34 : 37) - (pose % 2)
-      c.fillStyle = ink
-      c.fillRect(x - 2, y - 2, 5, 8)
-      c.fillStyle = '#5b72bd'
-      c.fillRect(x - 1, y, 3, 5)
-      c.fillStyle = '#eeecbf'
-      c.fillRect(x - 1, y - 1, 3, 1)
-      c.fillStyle = '#2c3a6e'
-      c.fillRect(x - 1, y + 3, 3, 2)
+    if (id === 'baba' || id === 'tima') {
+      const bag = id === 'baba'
+      const center = bag
+        ? fast
+          ? [16, 19, 22, 19]
+          : [15, 16, 17, 16]
+        : fast
+          ? [16, 19, 22, 19]
+          : [14, 16, 18, 16]
+      const y = (bag ? (fast ? 30 : 34) : fast ? 34 : 36) + bob(i)
+      baggage(c, id, center[pose]!, y)
     }
   }
   c.setTransform(-1, 0, 0, 1, surface.width, 48)
@@ -143,13 +207,13 @@ export function stride(
   y: number,
   left: boolean,
   i: number,
-  npc: boolean,
-  fast = false
+  fast = false,
+  view: WalkView = 'side'
 ) {
-  const key = fast ? name + 'Run' : name
+  const key = fast ? name + 'Run' : view === 'up' || view === 'down' ? name + view : name
   let img = cache.get(key)
   if (!img) {
-    img = strip(name, npc, fast)
+    img = strip(name, fast, view)
     cache.set(key, img)
   }
   const sx = i * 34

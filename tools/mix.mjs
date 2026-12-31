@@ -1,7 +1,9 @@
 import { build } from 'vite'
-import { chromium, webkit } from 'playwright'
+import path from 'node:path'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+if (fs.existsSync('.playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.playwright')
+const { chromium, webkit } = await import('playwright')
 const bundle = await build({
   configFile: false,
   logLevel: 'error',

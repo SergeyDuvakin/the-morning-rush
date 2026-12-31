@@ -6,7 +6,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 if (fs.existsSync('.playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.playwright')
 const { chromium } = await import('playwright')
-// Публичные сборки из истории main в порядке версий α1…α10.
+// Публичные сборки из истории main в порядке версий α1…α11.
 const releases = [
   '9237a4117b03f43c601638d219cb27b91065920b',
   '8c8587bd73823ea691d24176658036c32fc6e709',
@@ -17,7 +17,8 @@ const releases = [
   '21e3a664954cd57af52851ecb0783f8c241c7486',
   '864219f6a93259bcdc5d77f2c66ce10484a79755',
   '021140db9edc0ddb3327ed04dd96a3025cbe04ce',
-  '63658a27f5c8e92078bc0f481b0929efcfe567a9'
+  '63658a27f5c8e92078bc0f481b0929efcfe567a9',
+  '463fb0f07bc926e7f99ffdbbd3c8d9e1b6608f25'
 ]
 const alpha = Number(process.argv.find((arg) => arg.startsWith('--alpha'))?.slice(7) ?? 2)
 const old = releases[alpha - 1]

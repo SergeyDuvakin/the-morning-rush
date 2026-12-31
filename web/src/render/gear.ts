@@ -1,6 +1,7 @@
 import type { Brush } from './art'
 import type { Run } from '../sim/model'
 import { fit, scarf, seasonal } from './wardrobe'
+import { wristX, wristY } from './back'
 import { shoppingBag } from './city'
 
 const ink = '#21192c'
@@ -57,14 +58,15 @@ export function gear(
   phase: number,
   fast: boolean,
   street: boolean,
-  stairs: 0 | 1 | -1 = 0,
-  wrist = 0
+  rear = false,
+  calm = false
 ) {
   const { rect, c } = b,
     body = fit[r.hero]
   const neck = top + body.eyes + 6
   const custom = list.includes(8)
-  if (street && !custom) seasonal(b, r, x + d * lean, neck, d, 3, phase, fast)
+  const swayPhase = calm ? -1 : phase
+  if (street && !custom) seasonal(b, r, x + d * lean, neck, d, 3, swayPhase, fast)
   const purchase = r.extra.taken && (r.zone === 'shop' || r.zone === 'garden')
   if (!list.length && !purchase) return
   if (d < 0) {
@@ -89,20 +91,17 @@ export function gear(
       !r.asleep &&
       r.crush < 30 &&
       (r.hero === 'serega' || r.hero === 'rustam' || r.hero === 'varya')
-    // На спуске собственный багаж слева на экране, на подъёме справа.
-    const u = stairs
-      ? head + (free ? 8 * stairs : Math.max(r.hero === 'gena' ? 12 : 10, pack) * stairs)
-      : free
-        ? head + 7 + swing
-        : left - pack + 4 - swing
+    const u = free ? head + (rear ? wristX(r.hero) : 7 + swing) : left - pack + 4 - swing
     const v =
-      neck + (stairs && free ? 8 + wrist * stairs : r.hero === 'tima' ? 5 : seated ? 6 : free && fast ? 6 : 8)
-    if (free && !stairs) {
+      rear && free
+        ? top + wristY(r.hero, phase >> 1)
+        : neck + (r.hero === 'tima' ? 5 : seated ? 6 : free && fast ? 6 : 8)
+    if (free && !rear) {
       rect(head + 2, v - 4, u - head, 5, ink)
       rect(head + 2, v - 3, u - head - 2, 3, body.sleeve)
     } else if (!free) {
-      const start = Math.min(u, stairs > 0 ? head + 4 : left)
-      const length = Math.abs(u - (stairs > 0 ? head + 4 : left)) + (stairs ? 1 : 0)
+      const start = Math.min(u, left)
+      const length = Math.abs(u - left)
       rect(start - 1, v - 2, length + 2, 3, ink)
       rect(start, v - 1, length, 1, '#ddad68')
     }
@@ -112,7 +111,7 @@ export function gear(
       rect(u - 2, v - 1, 3, 2, body.skin)
     } else rect(u - 1, v, 2, 1, '#ffdf89')
   }
-  if (custom) scarf(b, head, neck, 1, '#ed4a4b', phase, fast)
+  if (custom) scarf(b, head, neck, 1, '#ed4a4b', swayPhase, fast)
   if (list.includes(2)) {
     rect(head + 1, neck + 5, 5, 2, ink)
     rect(head + 1, neck + 4, 2, 2, '#ff4972')
@@ -125,7 +124,7 @@ export function gear(
     rect(head + 2, neck + 5, 2, 1, '#fffac9')
   }
   const eyes = head + body.offset
-  if (stairs === -1 && list.includes(5)) {
+  if (rear && list.includes(5)) {
     rect(eyes - 8, top + body.eyes, 2, 2, ink)
     rect(eyes + 6, top + body.eyes, 2, 2, ink)
   } else if (list.includes(5)) {

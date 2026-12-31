@@ -328,7 +328,7 @@ async function start() {
     return
   }
   if (ride === 'up' || ride === 'down') {
-    escalators(ride === 'up', search.get('view') === 'side')
+    escalators(ride === 'up', search.get('view') === 'side', search.get('hero'))
     return
   }
   try {

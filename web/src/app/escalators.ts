@@ -1,3 +1,4 @@
+import { heroIds, heroes } from '../content/catalog'
 import { brush } from '../render/art'
 import { tunnel } from '../render/tunnel'
 import { createRun, arrive } from '../sim/plan'
@@ -5,20 +6,24 @@ import { idle } from '../sim/model'
 import { step } from '../sim/step'
 
 // Отдельный просмотр без открытия хранилища и записи результата. Оба ракурса используют тот же такт игры.
-export function escalators(up: boolean, side: boolean) {
+export function escalators(up: boolean, side: boolean, requested: string | null) {
   const view = document.createElement('main')
   view.className = 'demo'
-  view.innerHTML = `<header><strong>Эскалатор</strong><a href="./">К игре →</a></header>
+  view.innerHTML = `<header><strong>Эскалатор</strong><select aria-label="Герой"></select><a href="./">К игре →</a></header>
   <canvas width="448" height="207"></canvas>
   <div><button id="front">А · Сверху</button><button id="side">Б · Сбоку</button>
   <button id="down">↓ Спуск</button><button id="up">↑ Подъём</button>
   <button id="walk">Идти слева</button><button id="stop">Пауза</button></div>`
   document.body.replaceChildren(view)
+  const picker = view.querySelector('select')!
+  for (const id of heroIds) picker.add(new Option(heroes[id].name, id))
+  picker.value = heroIds.find((id) => id === requested) ?? heroIds[0]
   const b = brush(view.querySelector('canvas')!.getContext('2d')!)
   let stopped = false,
     walk = false
   function begin() {
-    const r = createRun('practice', 25, 8, 1, 'serega', undefined, '', 'R02')
+    const hero = heroIds[picker.selectedIndex] ?? heroIds[0]
+    const r = createRun('practice', 25, 8, 1, hero, undefined, '', 'R02')
     arrive(r, r.plan.indexOf(up ? 'exit' : 'escalator'))
     if (walk) r.player.x = 192
     return r
@@ -31,6 +36,10 @@ export function escalators(up: boolean, side: boolean) {
     key('walk').textContent = walk ? 'Стать справа' : 'Идти слева'
     key('stop').textContent = stopped ? 'Смотреть' : 'Пауза'
     tunnel(b, run, run.tick, side)
+  }
+  picker.onchange = () => {
+    run = begin()
+    show()
   }
   view.onclick = (e) => {
     if (!(e.target instanceof HTMLButtonElement)) return

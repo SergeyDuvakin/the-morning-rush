@@ -82,7 +82,7 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
       sign(r.extra.charged ? '100%' : 'USB', 249, 67, 38, '#155248')
       if (r.extra.risk && r.elapsed > 220 && r.elapsed < 460) {
         const travel = Math.min(243, r.elapsed * 0.55)
-        if (travel < 243) stride(b, 'ctrlM', 54 + travel, 128, false, phase(travel, true), true)
+        if (travel < 243) stride(b, 'ctrlM', 54 + travel, 128, false, phase(travel, true))
         else draw('ch', 'ctrlM_idle_0', 281, 84)
       }
     }

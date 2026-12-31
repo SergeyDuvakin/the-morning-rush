@@ -1,5 +1,13 @@
 import { lettering } from './letters'
+export type Frame = {
+  img: HTMLImageElement | HTMLCanvasElement
+  x: number
+  y: number
+  w: number
+  h: number
+}
 type Sheet = {
+  frames: Record<string, Frame>
   mirror?: HTMLCanvasElement
   url: string
   map: Record<string, [number, number, number, number]>
@@ -15,15 +23,16 @@ export async function loadArt() {
       const img = new Image()
       img.src = './' + s.url
       await img.decode()
-      sheets[name] = { ...s, img }
+      const frames: Record<string, Frame> = {}
+      for (const [key, [x, y, w, h]] of Object.entries(s.map)) frames[key] = { img, x, y, w, h }
+      sheets[name] = { ...s, img, frames }
     })
   )
 }
 export function frame(sheet: string, key: string) {
-  const s = sheets[sheet],
-    b = s?.map[key]
-  if (!s || !b) throw Error('Неизвестный кадр ' + key)
-  return { img: s.img, x: b[0], y: b[1], w: b[2], h: b[3] }
+  const f = sheets[sheet]?.frames[key]
+  if (!f) throw Error('Неизвестный кадр ' + key)
+  return f
 }
 export function portrait(hero: string, pose = 'idle_0') {
   const f = frame('heroes', hero + '_' + pose)
@@ -36,11 +45,12 @@ export function brush(c: CanvasRenderingContext2D) {
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
   }
   function draw(sheet: string, key: string, x: number, y: number, flip = false, scale = 1) {
-    const f = frame(sheet, key)
+    drawFrame(frame(sheet, key), x, y, flip, scale, sheet === 'ch' ? sheets.ch : undefined)
+  }
+  function drawFrame(f: Frame, x: number, y: number, flip = false, scale = 1, src?: Sheet) {
     x = Math.round(x)
     y = Math.round(y)
-    if (flip && sheet === 'ch' && scale === 1) {
-      const src = sheets[sheet]!
+    if (flip && src && scale === 1) {
       if (!src.mirror) {
         const surface = (src.mirror = document.createElement('canvas'))
         surface.width = f.img.width
@@ -67,6 +77,6 @@ export function brush(c: CanvasRenderingContext2D) {
     rect(x, y, w, 12, color)
     lettering(c, text, x + 2, y + 2, w - 4, fg)
   }
-  return { c, draw, sign, rect }
+  return { c, draw, drawFrame, sign, rect }
 }
 export type Brush = ReturnType<typeof brush>

@@ -1,7 +1,7 @@
 import type { Brush } from './art'
 import { clamp, type Run, type Passenger } from '../sim/model'
 import { incline } from '../sim/space'
-import { stairActor } from './stair-actors'
+import { stairPassenger } from './stair-actors'
 import { laneFree, rightLane, riseRate } from '../sim/steps'
 import { protagonist, rider } from './actors'
 import { speech } from './speech'
@@ -177,16 +177,16 @@ export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: read
     rect(x - 12, y - 1, 24, 4, '#1b132b99')
     rect(x - 9, y, 18, 4, ink)
     if (!a) rect(x - 11, y + 3, 22, 2, gold)
-    if (!side) stairActor(b, r, a, x, y, up, t, equipped)
-    else if (a) rider(b, r, a, x, y, 1, t, false)
-    else protagonist(b, r, x, y, 1, t, false, equipped, true)
+    if (!a) protagonist(b, r, x, y, 1, t, false, equipped, side ? 'slope' : up ? 'up' : 'down')
+    else if (side) rider(b, r, a, x, y, 1, t, false)
+    else stairPassenger(b, a, x, y, up, t)
     if (a && r.extra.speaker?.id === a.id) line = pos
   }
   if (side) nearRail(b, d)
   const right = rightLane(p.x)
   if (!side) {
     // Направление рядом с фигурой, вне очереди. Жёлтая черта остаётся у ног.
-    const tip = right ? 278 : 170
+    const tip = right ? 282 : 165
     const base = hero.y - 19
     rect(tip - 8, base - 10, 17, 21, ink)
     rect(tip - 2, base - 6, 5, 12, gold)

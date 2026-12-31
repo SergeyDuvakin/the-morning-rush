@@ -1,3 +1,4 @@
+import { checkHeroViews } from './hero-views'
 import { protagonist, rider } from '../web/src/render/actors'
 import { loadArt, brush } from '../web/src/render/art'
 import { paint } from '../web/src/render/world'
@@ -19,6 +20,7 @@ export async function inspect() {
   const b = brush(surface(448, 207))
   const result: Record<string, string> = {}
   const failures: string[] = []
+  checkHeroViews(failures)
   const kits = [
     [1, 2, 5, 8, 9],
     [3, 7, 5, 8, 0],
@@ -85,6 +87,7 @@ export async function inspect() {
     setup('escalator')
     r.hero = h
     r.extra.walking = 0
+    r.tick = 420 // неподвижный кадр idle_0, как в карточке
     r.player.x = 192
     portrait.c.clearRect(0, 0, 32, 46)
     portrait.draw('heroes', spriteName(h) + '_idle_0', 0, 0)
@@ -97,8 +100,9 @@ export async function inspect() {
     for (const z of ['escalator', 'exit'] as const) {
       setup(z)
       r.player.x = 192
+      r.tick = 420
       paint(b, r, false)
-      const shoulder = b.c.getImageData(174, z === 'exit' ? 130 : 83, 32, 5).data
+      const shoulder = b.c.getImageData(174, z === 'exit' ? 127 : 80, 32, 10).data
       if (
         h === 'gena' &&
         shoulder.filter((v, i) => i % 4 === 0 && v > 230 && shoulder[i + 1]! < 130).length < 60
@@ -199,6 +203,25 @@ export async function inspect() {
       seen.add(String(h))
     }
     if (seen.size !== 192) failures.push(id + ' distinct kits ' + seen.size)
+    for (const view of ['down', 'up'] as const) {
+      seen.clear()
+      for (const list of outfits) {
+        const pose = (items: number[]) => {
+          body.c.clearRect(0, 0, 56, 58)
+          protagonist(body, r, 28, 50, 1, r.tick, false, items, view)
+          return readPixels()
+        }
+        const image = pose(list)
+        const reversed = pose([...list].reverse())
+        let code = 0
+        for (let j = 0; j < image.length; j++) {
+          if (image[j] !== reversed[j]) throw Error('Order ' + view + ' ' + id + ' ' + list)
+          code = (Math.imul(code, 31) + image[j]!) | 0
+        }
+        seen.add(String(code))
+      }
+      if (seen.size !== 192) failures.push(view + ' ' + id + ' distinct kits ' + seen.size)
+    }
   }
   // Никакой плавающей кисти или оторванного портфеля между людьми.
   // Шарф движется вместе с шеей. Двойного сезонного воротника быть не должно.
@@ -277,7 +300,7 @@ export async function inspect() {
     const belt = region(230, 60, 8, 90)
     const a = region(252, y - 30, 8, 4)
     // Жёлтая стрелка расширяется у острия, с обратной стороны остаётся тонкий стержень.
-    const tip = (offset: number) => b.c.getImageData(282, y - 19 + offset, 1, 1).data[0] === 255
+    const tip = (offset: number) => b.c.getImageData(286, y - 19 + offset, 1, 1).data[0] === 255
     if (tip(up ? 3 : -3) || !tip(up ? -1 : 1)) failures.push('Wrong direction ' + z)
     r.elapsed = 16
     r.player.y += ((up ? -1 : 1) * 16 * 75) / 1024
@@ -303,9 +326,9 @@ export async function inspect() {
   r.hero = 'baba'
   Object.assign(r.player, { x: 192, y: 132 })
   paint(b, r, false)
-  const bag = b.c.getImageData(176, 92, 9, 10).data
+  const bag = b.c.getImageData(187, 94, 7, 9).data
   paint(b, r, false, [9])
-  const withFlask = b.c.getImageData(176, 92, 9, 10).data
+  const withFlask = b.c.getImageData(187, 94, 7, 9).data
   if (bag.some((v, i) => v !== withFlask[i])) failures.push('Zina lost her bag')
   const saved = JSON.stringify(r)
   for (const d of [-1, 1])

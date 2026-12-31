@@ -60,7 +60,7 @@ export function visitor(b: Brush, r: Run) {
   if (sit < 1) {
     b.rect(x - 8, y - 1, 18, 3, '#21152b88')
     const moving = advance < 1 || accepted >= 0
-    if (moving) stride(b, 'baba', x, y, true, phase(advance * 39.45 + sit * 27.78, true), true)
+    if (moving) stride(b, 'baba', x, y, true, phase(advance * 39.45 + sit * 27.78, true))
     else b.draw('ch', 'baba_idle_0', x - 16, y - 44, true)
   }
   if (accepted >= 0 && accepted < 104) speech(b, r, x, y - 46, 7)
