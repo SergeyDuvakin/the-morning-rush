@@ -2,9 +2,10 @@ import { protagonist, rider } from '../web/src/render/actors'
 import { loadArt, brush } from '../web/src/render/art'
 import { paint } from '../web/src/render/world'
 import { createRun, arrive } from '../web/src/sim/plan'
-import { heroIds, type Zone } from '../web/src/content/catalog'
+import { fit } from '../web/src/render/wardrobe'
+import { heroIds, spriteName, type Zone } from '../web/src/content/catalog'
 import { pole, seat } from '../web/src/sim/model'
-import { streetY } from '../web/src/render/street'
+import { streetBase, streetY } from '../web/src/render/street'
 
 // Берём срезы настоящей сцены. Разные шаги сравниваются в системе координат ступней.
 export async function inspect() {
@@ -78,6 +79,60 @@ export async function inspect() {
   capture('idle', 'gate', 0, 1, 0, 'idle')
   capture('sit', 'car', 1, 1, 0, 'sit')
   capture('grip', 'car', 2, 1, 0, 'grip')
+  // Сравниваем с лицом из карточки героя, а не с другими кадрами того же эскалатора.
+  const portrait = brush(surface(32, 46))
+  for (const h of heroIds) {
+    setup('escalator')
+    r.hero = h
+    r.extra.walking = 0
+    r.player.x = 192
+    portrait.c.clearRect(0, 0, 32, 46)
+    portrait.draw('heroes', spriteName(h) + '_idle_0', 0, 0)
+    paint(b, r, false)
+    const top = fit[h].eyes - 4
+    const reference = portrait.c.getImageData(10, top, 12, 8).data
+    const actual = b.c.getImageData(184, 60 + top, 12, 8).data
+    if (reference.some((v, i) => reference[i | 3] === 255 && v !== actual[i]))
+      failures.push('Wrong face on descent ' + h)
+    for (const z of ['escalator', 'exit'] as const) {
+      setup(z)
+      r.player.x = 192
+      paint(b, r, false)
+      const shoulder = b.c.getImageData(174, z === 'exit' ? 130 : 83, 32, 5).data
+      if (
+        h === 'gena' &&
+        shoulder.filter((v, i) => i % 4 === 0 && v > 230 && shoulder[i + 1]! < 130).length < 60
+      )
+        failures.push('Gena lost his red shoulders ' + z)
+    }
+  }
+  for (const z of ['street1', 'street2', 'bus'] as const) {
+    setup(z)
+    // Сравниваем саму мостовую. Крыша движущегося автомобиля может заслонять бордюр.
+    for (const day of [16, 6, 11, 1, 19, 17]) {
+      r.dayId = day
+      for (const view of z === 'bus' ? [0] : [0, -180]) {
+        r.extra.view = view
+        b.c.save()
+        b.c.translate(-view, 0)
+        streetBase(b, r)
+        b.c.restore()
+        const edge = b.c.getImageData(0, 154, 448, 1).data
+        for (let x = 0; x < 448; x++) {
+          // У съезда своя окантовка. Внутри нужен асфальт, снаружи сплошной тротуар.
+          const distance = Math.abs(x + view - 218)
+          if (z === 'street1' && distance >= 38 && distance <= 42) continue
+          const road = z === 'street1' && distance < 38
+          const snowy = edge[4 * x + 2]! > 205
+          if (snowy !== (day >= 16 && !road)) {
+            failures.push('Season gap ' + z + ' day ' + day + ' at ' + (x + view))
+            break
+          }
+        }
+      }
+    }
+  }
+  r.dayId = 16
   capture('shop', 'shop', 0, -1, 45)
   capture('garden', 'garden', 1, 1, 45)
   for (const z of ['escalator', 'exit'] as const) {

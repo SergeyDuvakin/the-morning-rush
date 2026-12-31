@@ -91,7 +91,7 @@ export function gear(
       (r.hero === 'serega' || r.hero === 'rustam' || r.hero === 'varya')
     // На спуске собственный багаж слева на экране, на подъёме справа.
     const u = stairs
-      ? head + (free ? 8 * stairs : Math.max(10, pack) * stairs)
+      ? head + (free ? 8 * stairs : Math.max(r.hero === 'gena' ? 12 : 10, pack) * stairs)
       : free
         ? head + 7 + swing
         : left - pack + 4 - swing

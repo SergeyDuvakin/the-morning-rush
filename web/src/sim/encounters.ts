@@ -1,4 +1,5 @@
 import { type Run, distance, doors, pole, byDoor, seat } from './model'
+import { inStation, intermediateLeg } from './space'
 // Небольшие просьбы на перегоне с паузой перед предупреждением о выходе.
 const stories = [
   { ask: 'ГДЕ ПОРУЧЕНЬ?', action: 'Показать', hint: 'Подведи к поручню', reply: 'Вот он! Спасибо!' },
@@ -24,6 +25,7 @@ export function encounter(r: Run) {
   let leg = 0
   for (let i = 0; i < r.index; i++) if (r.plan[i] === 'car') leg++
   const kind = (Number(r.route.slice(-1)) - 1 + leg + ((r.dayId - 1) % 4)) % 4
+  if (kind === 1 && !intermediateLeg(r)) return
   const request = stories[kind]!
   const actor = r.people.find((a) => a.id === 1)
   if (!actor) return
@@ -41,7 +43,7 @@ export function interaction(r: Run) {
     distance(r.player, seat) < 19
   )
     return ''
-  if (story.kind === 1 && r.elapsed % 720 < 570) return ''
+  if (story.kind === 1 && !inStation(r)) return ''
   return story.request.action
 }
 export function encounterStep(r: Run, action: string, note: (text: string) => void) {

@@ -34,9 +34,10 @@ const climate = [
   'Гололёд',
   'Снег'
 ] as const
+const dailyForecast = (day: number) => climate[dayIndex(day)]!
+const seasons = ['Весна', 'Лето', 'Осень', 'Зима'] as const
 const dayIndex = (day: number) => Math.max(0, day - 1) % climate.length
-export const season = (day: number) =>
-  (['Весна', 'Лето', 'Осень', 'Зима'] as const)[Math.floor(dayIndex(day) / 5)]!
+export const season = (day: number) => seasons[Math.floor(dayIndex(day) / 5)]!
 const stops = [
   'Будильная',
   'Подушечная',
@@ -108,7 +109,7 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
   const n = routeNumber(route),
     path = journeys[route],
     budget = routes[route]
-  const forecast = version >= 5 ? climate[dayIndex(day)]! : weatherFor(day)
+  const forecast = version >= 5 ? dailyForecast(day) : weatherFor(day)
   const news =
     day < 2
       ? 'clear'
@@ -162,7 +163,11 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
         for (let i = 0; i < count; i++) line.push(stops[(first + i) % 4]!)
         line.push(stopSchema.parse(station(path, index)))
       }
-      const wait = rail ? 18 + count * 12 : zone === 'platform' && n > 1 ? delay + choice(4) : delay
+      const wait = rail
+        ? 18 + (count * stopInterval) / 60
+        : zone === 'platform' && n > 1
+          ? delay + choice(4)
+          : delay
       const doorAt = rail ? wait * 60 : zone === 'platform' ? (reference + wait) * 60 : 0
       return { minimum, reference, wait, rush, doorAt, stops: line }
     })
@@ -185,34 +190,39 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
   }
   throw Error('Нет подходящего плана')
 }
+// Интервал включает посадку. До открытия дверей отсчитываем только ход поезда.
+export const stopInterval = 12 * 60
+export const stopOpens = 570
+export const legIndex = (r: Run) => Math.floor(r.elapsed / stopInterval)
 export function lineStop(r: Run) {
   const service = r.schedule?.service[r.index]
   if (!service?.stops.length) return null
-  const index = Math.min(service.stops.length - 1, Math.floor(r.elapsed / 720))
+  const index = Math.min(service.stops.length - 1, legIndex(r))
+  const final = index === service.stops.length - 1
+  const opens = final ? service.doorAt : index * stopInterval + stopOpens
   return {
     index,
     names: service.stops,
     current: service.stops[index]!,
-    final: index === service.stops.length - 1,
-    remaining: Math.ceil(
-      ((index === service.stops.length - 1 ? service.doorAt : (index + 1) * 720) - r.elapsed) / 60
-    )
+    final,
+    destination: service.stops[service.stops.length - 1]!,
+    left: service.stops.length - index - Number(r.elapsed >= opens),
+    remaining: Math.max(0, Math.ceil((opens - r.elapsed) / 60))
   }
 }
-export const asForecast = (r: Run) => r.schedule?.forecast ?? weatherFor(r.dayId)
+export const asForecast = (r: Run) =>
+  r.schedule?.forecast ?? (r.mode === 'weekend' ? dailyForecast(r.dayId) : weatherFor(r.dayId))
 export const laneY = (r: Run & { planVersion: number; route: RouteId; extra: { fork: number } }) =>
   (r.planVersion >= 6 && r.route === 'R03' ? r.extra.fork === 2 : r.schedule?.fastLane === 'lower') ? 157 : 110
 export function nextBeat(r: Run) {
   if (r.mode === 'quick' || r.mode === 'tutorial' || r.zone !== 'car') return false
-  return r.elapsed % 720 === 570
+  return r.elapsed % stopInterval === stopOpens
 }
 export function serviceHint(r: Run) {
   const current = lineStop(r)
   if (!current || current.final) return ''
-  const time = r.elapsed % 720
-  if (time >= 510 && time < 570) return '! Качка · держись'
-  if (time >= 570) return '«' + current.current + '» · пропусти выходящих'
-  if (time < 152 && current.index > 0)
-    return 'Едем дальше · ещё ' + (current.names.length - current.index) + ' ост.'
+  const time = r.elapsed % stopInterval
+  if (time >= stopOpens) return '«' + current.current + '» · дай выйти'
+  if (time < 152 && current.index > 0) return 'Дальше «' + current.current + '» · ' + current.remaining + ' с'
   return ''
 }

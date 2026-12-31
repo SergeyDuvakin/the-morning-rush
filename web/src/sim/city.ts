@@ -1,9 +1,8 @@
 import { via } from './forks'
 import { interaction, encounterStep, encounter } from './encounters'
-import { onBus, busAge, rideLength, extension, aroundWorks, outdoors } from './space'
+import { shortRide, onBus, busAge, rideLength, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
 import { type Run, distance, clamp, pole, localPoint } from './model'
-import { station } from '../content/catalog'
 const mark = (x: number, y = 117) => ({ x, y })
 const stop = mark(306),
   validator = mark(172, 127),
@@ -110,7 +109,7 @@ export function otherHint(r: Run) {
         const t = busAge(r)
         return (
           (r.comfort ? 'Держишься' : 'К поручню') +
-          (via(r, 'R04') ? ' · двор через ' : ' · метро через ') +
+          (shortRide(r) ? ' · двор через ' : ' · метро через ') +
           Math.ceil((rideLength(r) - t) / 60) +
           ' с'
         )
@@ -147,9 +146,7 @@ export function otherHint(r: Run) {
       return near(r, kiosk) && otherAction(r) ? 'Кофе · 3 монеты, ускорение 6 с' : ''
     case 'car':
       if (e.escort) return encounter(r)?.request.hint ?? ''
-      return railTrip(r) && !e.charged && r.elapsed < 290
-        ? 'Зарядка у окна · к станции «' + station(r.plan, r.index) + '»'
-        : ''
+      return railTrip(r) && !e.charged && r.elapsed < 290 ? 'Зарядка у окна с табличкой USB' : ''
     case 'shop':
     case 'garden':
     case 'park':

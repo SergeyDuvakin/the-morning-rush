@@ -3,7 +3,7 @@ import { riseRate, rightLane, stairStride } from './steps'
 import { follow, incline, onBus, inStation, busAge, rideLength } from './space'
 import { brace } from './approach'
 import { keepClear } from './traffic'
-import { nextBeat } from './timetable'
+import { nextBeat, stopInterval, stopOpens } from './timetable'
 import {
   type Input,
   localPoint,
@@ -285,7 +285,7 @@ export function step(r: Run, input: Input): Event[] {
       note(r, 'Уступил место · +20', 48)
     }
     if (r.comfort !== 3 && !r.seatGiven) r.extra.offer = null
-    if (t % 720 === 510 && t < doors(r)) emit('alarm')
+    if (t % stopInterval === stopOpens - 60 && t < doors(r)) emit('alarm')
     if (nextBeat(r) && t < doors(r) && !r.comfort && r.hero !== 'gena') {
       if (!r.selectedDoor) r.focus = null
       r.nerves = Math.max(0, r.nerves - 8)
@@ -302,7 +302,7 @@ export function step(r: Run, input: Input): Event[] {
     }
   }
   if (zone === 'street2' && (action === 'В офис' || action === 'Войти в БЦ')) next = true
-  if (inStation(r) && t % 720 === 570) emit('door')
+  if (inStation(r) && nextBeat(r)) emit('door')
   if (!r.left && r.mode !== 'weekend') r.status = 'late'
   if (next && r.status === 'active') {
     advance(r)

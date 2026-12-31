@@ -139,6 +139,16 @@ for (const browserType of [chromium, webkit]) {
       await tap('go')
       await by('pause').waitFor()
       await shot('play-' + zone)
+      if (zone === 'car') {
+        const board = p.locator('.rail-info')
+        assert(await board.isVisible(), 'Табло должно быть в верхней панели вне движущихся вагонов')
+        const stops = r.schedule.service[r.index].stops
+        assert.equal(await board.locator('span').textContent(), '→ ' + stops.at(-1))
+        assert.equal(await board.locator('strong').textContent(), 'Ещё ' + stops.length + ' ост.')
+        const bounds = await p.locator('.travel').boundingBox()
+        const canvas = await p.locator('.play canvas').boundingBox()
+        assert(bounds.y + bounds.height <= canvas.y + (36 * canvas.height) / 207, 'Табло опустилось на окна')
+      }
       await tap('pause')
       await tap('leave')
       await tap('back')

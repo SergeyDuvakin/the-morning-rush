@@ -1,7 +1,8 @@
 import { camera } from '../sim/space'
 import { tracks, park } from './depth'
 import { streetY } from './street'
-import { asForecast, laneY } from '../sim/timetable'
+import { frost } from './season'
+import { asForecast, laneY, season } from '../sim/timetable'
 import { frame, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { riskZone } from '../sim/pressure'
@@ -89,7 +90,13 @@ export function otherScene(b: Brush, r: Run, t: number) {
   if (z === 'mck' || z === 'mcd') {
     const { open: here, shift: offset } = railMotion(r)
     const car = z === 'mck' ? 'lastochka_ext' : 'mcd_ext'
-    tracks(b, true)
+    const s = season(r.dayId)
+    tracks(b, s)
+    if (s === 'Зима') {
+      rect(0, 108, 448, 99, '#c7e2ff40')
+      rect(0, 104, 448, 2, frost)
+      for (let x = 0; x < 448; x += 13) rect(x, 108, 8 + (x % 5), 2 + (x % 4), frost)
+    }
     const front = (z === 'mck' ? 264 : 274) + offset
     draw('tr', car, front, 41)
     for (let i = 1; i <= 3; i++) {
@@ -181,7 +188,7 @@ export function otherScene(b: Brush, r: Run, t: number) {
     sign('ХЛЕБ   И   СОЛЬ', 165, 40, 114, '#a22f4b')
     if (!e.taken) shoppingBag(b, 210, 159)
   } else if (z === 'park' || z === 'garden') {
-    park(b, z === 'garden')
+    park(b, z === 'garden', season(r.dayId))
     if (z === 'park') {
       draw('ch', 'nastya_idle_' + (Math.floor(t / 24) % 3), 151, 75)
       sign('ПАРК   МАЯ', 177, 59, 86)

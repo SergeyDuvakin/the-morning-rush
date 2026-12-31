@@ -4,15 +4,17 @@ import { brush, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { green, lightTime } from '../sim/traffic'
 import { boulevard } from './traffic'
-import { asForecast } from '../sim/timetable'
+import { pavement, rooftop, frost, type Season } from './season'
+import { asForecast, season } from '../sim/timetable'
 
 const ink = '#201d38',
   cream = '#ffe5ad'
 export const streetY = (y: number) => Math.round(98 + (y - 100) * 0.79)
-const backdrops = new Map<string, HTMLCanvasElement>()
+const backdrops = new Map<number, HTMLCanvasElement>()
+let cachedSeason: Season | undefined
 
 // Здания, проулок и швы мостовой строятся один раз на вариант освещения.
-function backdrop(b: Brush, first: boolean, rain: boolean) {
+function backdrop(b: Brush, first: boolean, rain: boolean, s: Season) {
   const { rect, sign } = b
   const sky = rain ? ['#737da3', '#97afc4', '#d9d3ca'] : ['#ed9180', '#ffb77d', '#ffdc99']
   rect(0, 0, 448, 207, sky[0]!)
@@ -73,6 +75,7 @@ function backdrop(b: Brush, first: boolean, rain: boolean) {
     rect(x + w - 8, top + 3, 6, 95 - top, '#24173847')
     rect(x + 10, top - 5, 16, 5, ink)
     rect(x + 11, top - 5, 14, 2, '#e1a280')
+    rooftop(rect, s, x, top, w)
     for (let j = 0; j < Math.floor((w - 10) / 18); j++) {
       const k = x + 9 + j * 18,
         h = 57 - top
@@ -112,6 +115,7 @@ function backdrop(b: Brush, first: boolean, rain: boolean) {
   }
   for (let j = 0; j < 12; j++) rect(0, 100 + j, 448, 1, j < 4 ? '#42244272' : '#54355039')
   for (let i = 0; i < 30; i++) rect((i * 71) % 448, 117 + ((i * 13) % 38), (i % 5) + 1, 1, '#ffd197')
+  pavement(rect, s)
   if (first) {
     rect(199, 46, 39, 20, ink)
     rect(195, 51, 46, 15, ink)
@@ -123,7 +127,7 @@ function backdrop(b: Brush, first: boolean, rain: boolean) {
       for (const d of [-1, 1]) {
         const x = 218 + d * hw
         rect(x - 2, y, 4, 1, ink)
-        rect(x - 1, y, 2, 1, '#edc399')
+        rect(x - 1, y, 2, 1, s === 'Зима' ? frost : '#edc399')
         rect(x - d * 4, y, 1, 1, '#b59283')
         rect(218 + d * hw * 0.52 - 2, y, 5, 1, '#302b452e')
       }
@@ -177,7 +181,7 @@ function entrance({ rect, sign }: Brush, r: Run) {
 }
 
 // Первый квартал. Отдельные фасады и непрерывная мостовая с переходом на главную улицу.
-function block({ rect, sign }: Brush, first: boolean, rain: boolean) {
+function block({ rect, sign }: Brush, first: boolean, rain: boolean, s: Season) {
   rect(0, 0, 448, 163, rain ? '#7b849e' : '#ffb083')
   rect(0, 28, 448, 45, rain ? '#b3b0ae' : '#ffdc9d')
   for (let i = 0; i < 19; i++) {
@@ -197,6 +201,7 @@ function block({ rect, sign }: Brush, first: boolean, rain: boolean) {
     rect(x + 3, top + 3, w - 7, 97 - top, wall)
     rect(x, top, w, 2, cream)
     rect(x + 4, top + 4, w - 9, 3, '#0e122a60')
+    rooftop(rect, s, x, top, w)
     for (let i = 0; i < w - 17; i += 18) {
       const u = x + i + 7
       rect(u, top + 9, 13, 56 - top, ink)
@@ -230,6 +235,7 @@ function block({ rect, sign }: Brush, first: boolean, rain: boolean) {
       for (let x = -16; x < 449; x += 34) rect(x + 15 * (j % 2) - i * 0.68, y + i, 1, 1, '#ad7f70')
   }
   rect(0, 100, 448, 11, '#54355039')
+  pavement(rect, s)
   for (const x of [88, 310]) {
     rect(x - 12, 103, 32, 3, '#40203955')
     rect(x, 52, 4, 52, ink)
@@ -244,6 +250,10 @@ function block({ rect, sign }: Brush, first: boolean, rain: boolean) {
     rect(x - 1, 102, 31, 3, '#341d3a77')
     rect(x, 93, 26, 10, ink)
     rect(x + 2, 95, 22, 6, '#a05442')
+    if (s === 'Зима') {
+      rooftop(rect, s, x, 93, 26)
+      continue
+    }
     for (let j = 0; j < 5; j++) {
       rect(x + j * 5, 86 + (j % 2) * 4, 6, 9, '#26504a')
       rect(x + j * 5, 86 + (j % 2) * 4, 5, 4, '#779954')
@@ -271,32 +281,34 @@ function works(b: Brush, r: Run) {
   for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) rect(x - 22 + j * 11 + i, y - 12 + i, 5, 1, '#d04636')
   rect(x - 3, y - 17, 6, 4, '#ff9b37')
 }
+export function streetBase(b: Brush, r: Run) {
+  const first = r.zone === 'street1',
+    rain = asForecast(r) === 'Дождь',
+    s = season(r.dayId)
+  if (s !== cachedSeason) {
+    backdrops.clear()
+    cachedSeason = s
+  }
+  for (let tile = camera(r) < 0 ? 1 : 0; tile >= 0; tile--) {
+    const key = Number(first) + 2 * Number(rain) + 4 * tile
+    let bg = backdrops.get(key)
+    if (!bg) {
+      bg = document.createElement('canvas')
+      bg.width = 448
+      bg.height = 207
+      const drawTile = tile ? block : backdrop
+      drawTile(brush(bg.getContext('2d')!), first, rain, s)
+      backdrops.set(key, bg)
+    }
+    b.c.drawImage(bg, -448 * tile, 0)
+  }
+}
+
 export function outside(b: Brush, r: Run, time: number) {
+  const { rect, sign, draw } = b
   const first = r.zone === 'street1',
     rain = asForecast(r) === 'Дождь'
-  const { rect, sign, draw } = b
-  const key = Number(first) + '/' + Number(rain)
-  let bg = backdrops.get(key)
-  if (!bg) {
-    bg = document.createElement('canvas')
-    bg.width = 448
-    bg.height = 207
-    backdrop(brush(bg.getContext('2d')!), first, rain)
-    backdrops.set(key, bg)
-  }
-  if (camera(r) < 0) {
-    const blockKey = 'block' + key
-    let row = backdrops.get(blockKey)
-    if (!row) {
-      row = document.createElement('canvas')
-      row.width = 448
-      row.height = 207
-      block(brush(row.getContext('2d')!), first, rain)
-      backdrops.set(blockKey, row)
-    }
-    b.c.drawImage(row, -448, 0)
-  }
-  b.c.drawImage(bg, 0, 0)
+  streetBase(b, r)
   const shops = ['ШАУРМА', 'ПРИЧАЛ', 'ОВОЩИ', 'ДЕПО', 'ПРЕССА', 'ЦВЕТЫ', 'БИЛЕТЫ', 'ЯРМАРКА']
   const shop = Number(r.route.slice(1)) - 1
   const tone = ['#a72e43', '#205279', '#ae4a3b', '#276659', '#264f78', '#42743b', '#99374c', '#764593'][shop]!

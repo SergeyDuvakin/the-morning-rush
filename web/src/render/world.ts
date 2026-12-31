@@ -1,11 +1,11 @@
 import { protagonist, rider as passenger } from './actors'
 import { encounter } from '../sim/encounters'
 import { particles } from './neighbourhood'
-import { camera, incline, outdoors, onBus, sway, exchanging, doorway } from '../sim/space'
+import { camera, incline, outdoors, onBus, inStation, sway, exchanging, doorway } from '../sim/space'
 import { carOrigin } from '../sim/model'
 import { visitor, speech } from './speech'
 import { rainfall } from './street'
-import { asForecast } from '../sim/timetable'
+import { asForecast, stopInterval } from '../sim/timetable'
 import { riskZone } from '../sim/pressure'
 import { busHere, trainHere } from '../sim/city'
 import { streetY } from './street'
@@ -50,6 +50,7 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   const mark = rail && target.x === 331 + carOrigin(r)
   const signal = highlight(r, context(r))
   const street = outdoors(r)
+  const outsideAir = street || r.zone === 'park' || r.zone === 'garden' || r.zone === 'mcd' || r.zone === 'mck'
   const px = p.x
   const tx = target.x
   const targetX = Math.max(view + 18, Math.min(view + 429, tx))
@@ -118,12 +119,12 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     }
     if (a) {
       const face = a.facing ?? (a.lane < 0 || (!a.lane && a.id % 2 === 0) ? -1 : 1)
-      passenger(b, r, a, x, y, face, t, street)
+      passenger(b, r, a, x, y, face, t, outsideAir)
       if (boarding) c.restore()
       if (a.told || a.yielding > 45) marker(b, x, y - 46, '#68f3bc')
     } else {
       if (!r.comfort && signal === 'away') glow(b, x, y, 9, '#fff6db')
-      protagonist(b, r, x, y, p.dir < 0 ? -1 : 1, t, street, equipped)
+      protagonist(b, r, x, y, p.dir < 0 ? -1 : 1, t, outsideAir, equipped)
     }
   }
   if (crowded) {
@@ -152,13 +153,10 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   const story = encounter(r)
   if (story && !voice && !r.extra.escort && !r.extra.offer && !r.comfort && !r.selectedDoor) {
     const { actor, request, kind } = story
-    const age = r.elapsed % 720
-    if (
-      (kind === 1 && age > 564) ||
-      (age >= 160 && age <= 330) ||
-      Math.hypot(p.x - actor.x, p.y - actor.y) < 30
-    )
-      speech(b, r, actor.x, actor.y - 47, kind === 1 && age > 564 ? 'МОЯ СТАНЦИЯ!' : request.ask)
+    const age = r.elapsed % stopInterval
+    const wake = kind === 1 && inStation(r)
+    if (wake || (age >= 160 && age <= 330) || Math.hypot(p.x - actor.x, p.y - actor.y) < 30)
+      speech(b, r, actor.x, actor.y - 47, wake ? 'МОЯ СТАНЦИЯ!' : request.ask)
   }
   if (r.anger > 10 || r.nerves < 50) {
     rect(px - 14, py + 6, 28, 5, '#182034')
@@ -167,8 +165,8 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   if (!calm && r.cool > 20)
     for (let j = 0; j < 4; j++) rect(px + p.dir * (26 - r.cool + 14 + j), py - 30 + j * 5, 3, 3, '#ffff94')
   c.restore()
-  if (street && !calm) particles(b, r, t)
-  if (street && !calm && asForecast(r) === 'Дождь') rainfall(b, t)
+  if (outsideAir && !calm) particles(b, r, t)
+  if (outsideAir && !calm && asForecast(r) === 'Дождь') rainfall(b, t)
 }
 export function renderer(canvas: HTMLCanvasElement) {
   const b = brush(canvas.getContext('2d', { alpha: false })!)

@@ -1,6 +1,8 @@
+import { onBus, busArrived, busDestination, inStation } from '../sim/space'
+import { legIndex, lineStop } from '../sim/timetable'
 import { fork } from '../sim/forks'
-import { cityTime, timeText } from '../content/catalog'
-import { type Run } from '../sim/model'
+import { cityTime, timeText, station } from '../content/catalog'
+import { doorOpen, type Run } from '../sim/model'
 import { context, instruction, highlight } from '../sim/goals'
 import { stageAt } from './itinerary'
 import { btn } from './cards'
@@ -8,7 +10,8 @@ import { bedroom } from '../render/intro'
 import { renderer } from '../render/world'
 export function mount(root: HTMLElement, run: Run, equipped: number[]) {
   root.innerHTML =
-    '<section class="play"><canvas width="448" height="207" aria-label="Игровое поле"></canvas><div class="hud"><div class="clock"><small></small><b></b><span></span></div><b class="task"></b>' +
+    '<section class="play"><canvas width="448" height="207" aria-label="Игровое поле"></canvas><div class="hud"><div class="clock"><small></small><b></b><span></span></div>' +
+    '<div class="travel"><div class="rail-info" hidden><b></b><span></span><i aria-hidden="true"></i><strong></strong></div><b class="task"></b></div>' +
     btn('pause', 'Ⅱ', 'pause', 'aria-label="Пауза"') +
     '</div>' +
     '<div class="stick" data-control="stick" aria-label="Движение"><i></i></div><div class="ctrl"><button data-control="push">Толкнуть</button><button data-control="use" class="main"></button></div>' +
@@ -33,6 +36,41 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     button = get('[data-control=use]')
   const set = (node: HTMLElement, v: string) => {
     if (node.textContent !== v) node.textContent = v
+  }
+  // Панель принадлежит поездке. Позиция пассажира и смещение камеры её не меняют.
+  const travel = get('.travel'),
+    board = get('.rail-info'),
+    line = get('.rail-info b'),
+    destination = get('.rail-info span'),
+    track = get('.rail-info i'),
+    counter = get('.rail-info strong')
+  let lastStage = -1,
+    lastLeg = -1,
+    wasOpen = false,
+    missed = false
+  function updateBoard(r: Run, bus: boolean, visible: boolean) {
+    if (board.hidden === visible) {
+      board.hidden = !visible
+      travel.classList.toggle('aboard', visible)
+      lastStage = -1
+    }
+    if (!visible) return
+    const leg = bus ? 0 : legIndex(r)
+    const open = bus ? busArrived(r) : inStation(r) || doorOpen(r)
+    if (r.index === lastStage && lastLeg === leg && wasOpen === open && missed === r.missed) return
+    lastStage = r.index
+    lastLeg = leg
+    wasOpen = open
+    missed = r.missed
+    const prev = r.plan[r.index - 1]
+    const stop = bus ? null : lineStop(r)
+    const to = bus ? busDestination(r) : (stop?.destination ?? station(r.plan, r.index))
+    const count = stop?.names.length ?? 1
+    const left = stop?.left ?? Number(!open)
+    set(line, bus ? '№ 42' : prev === 'mcd' ? 'МЦД' : prev === 'mck' ? 'МЦК' : 'Метро')
+    set(destination, '→ ' + to)
+    set(track, '●'.repeat(count - left) + '○'.repeat(left))
+    set(counter, missed ? 'Назад' : !left ? (bus ? 'Выход' : 'Выход № 2') : 'Ещё ' + left + ' ост.')
   }
   return (r: Run, calm: boolean) => {
     const quick = r.mode === 'quick',
@@ -66,6 +104,8 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
       set(first, offer.options[0])
       set(second, offer.options[1])
     }
+    const bus = onBus(r)
+    updateBoard(r, bus, bus || (r.zone === 'car' && !quick && !intro))
     set(goal, instruction(r))
     const action = context(r)
     set(button, action)

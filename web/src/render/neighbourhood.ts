@@ -2,9 +2,9 @@ import { type Brush } from './art'
 import { season, asForecast } from '../sim/timetable'
 import { camera } from '../sim/space'
 import { type Run } from '../sim/model'
+import { frost, seasons } from './season'
 const ink = '#201d38',
-  gold = '#ffd483',
-  frost = '#e1f3fc'
+  gold = '#ffd483'
 export function district({ rect, sign }: Brush, r: Run) {
   const n = Number(r.route.slice(-1)),
     winter = season(r.dayId) === 'Зима'
@@ -121,16 +121,10 @@ export function outdoorsLight(b: Brush, r: Run, t: number) {
     view = camera(r)
   const winter = s === 'Зима',
     autumn = s === 'Осень'
-  const palettes = winter
-    ? ['#394c65', '#7c9aaf', frost]
-    : autumn
-      ? ['#883d37', '#db6830', '#ffb43f']
-      : s === 'Весна'
-        ? ['#854668', '#e68494', '#ffd7c7']
-        : ['#235753', '#499264', '#9ed666']
+  const palette = seasons[s]
   if (view < 0) district(b, r)
   if (r.zone !== 'bus')
-    for (const x of [-352, -125, 31, 415]) {
+    for (const x of [-352, -125, -5, 415]) {
       if (x < view - 23 || x > view + 471) continue
       rect(x - 17, 100, 38, 4, '#341d3a66')
       rect(x - 4, 56, 7, 46, ink)
@@ -142,28 +136,13 @@ export function outdoorsLight(b: Brush, r: Run, t: number) {
         [-13, 39, 26],
         [-15, 60, 24]
       ] as const) {
-        rect(x + a - 2, y + 4, w + 4, 13, palettes[0]!)
-        rect(x + a, y, w, 16, palettes[1]!)
-        rect(x + a + 3, y - 3, w - 7, 7, palettes[2]!)
-        rect(x + a + 2, y + 4, 5, 4, palettes[2]!)
-        rect(x + a + w - 6, y + 11, 6, 5, palettes[0]!)
+        rect(x + a - 2, y + 4, w + 4, 13, palette.shadow)
+        rect(x + a, y, w, 16, palette.leaves)
+        rect(x + a + 3, y - 3, w - 7, 7, palette.tips)
+        rect(x + a + 2, y + 4, 5, 4, palette.tips)
+        rect(x + a + w - 6, y + 11, 6, 5, palette.shadow)
       }
     }
-  if (winter) {
-    for (const [x, w] of [
-      [-448, 610],
-      [272, 176]
-    ] as const) {
-      rect(x, 154, w, 6, '#bdd4e0')
-      rect(x, 153, w, 3, frost)
-      rect(x, 102, w, 50, '#d7eaff50')
-    }
-    for (let i = 0; i < 38; i++) {
-      const x = view + ((i * 71) % 448)
-      const world = Math.floor(x / 26) * 26
-      if (world < 148 || world > 265) rect(world, 150 + Math.abs(world % 3), 17, 4, frost)
-    }
-  }
   // Дальний слой облаков отстаёт от фасадов. Координаты не участвуют в столкновениях.
   for (let i = 0; i < 5; i++) {
     const x = view + ((i * 141 + 601 - Math.round(view * 0.22)) % 600) - 80

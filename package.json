@@ -1,7 +1,7 @@
 {
   "name": "the-morning-rush",
   "private": true,
-  "version": "5.0.0-alpha.10",
+  "version": "5.0.0-alpha.11",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -22,7 +22,7 @@
     "test:visual": "node tools/browser.mjs --visual",
     "test:balance": "node tools/balance.mjs",
     "test:matrix": "node tools/matrix.mjs",
-    "test:upgrade": "node tools/upgrade.mjs && node tools/upgrade.mjs --alpha1 && node tools/upgrade.mjs --alpha3 && node tools/upgrade.mjs --alpha4 && node tools/upgrade.mjs --alpha5 && node tools/upgrade.mjs --alpha6 && node tools/upgrade.mjs --alpha7 && node tools/upgrade.mjs --alpha8 && node tools/upgrade.mjs --alpha9",
+    "test:upgrade": "node tools/upgrade.mjs && node tools/upgrade.mjs --alpha1 && node tools/upgrade.mjs --alpha3 && node tools/upgrade.mjs --alpha4 && node tools/upgrade.mjs --alpha5 && node tools/upgrade.mjs --alpha6 && node tools/upgrade.mjs --alpha7 && node tools/upgrade.mjs --alpha8 && node tools/upgrade.mjs --alpha9 && node tools/upgrade.mjs --alpha10",
     "test:offline": "node tools/offline.mjs",
     "test:pages": "node tools/pages.mjs",
     "test:touch": "node tools/touch.mjs",

@@ -1,14 +1,12 @@
 import { stride, phase } from './gait'
 import { brush } from './art'
-import { busInterior, railDoors, stairway, stopLabel } from './transit'
+import { busInterior, railDoors, stairway } from './transit'
 import { camera, inStation, onBus, incline } from '../sim/space'
 import { needsDesk } from '../sim/goals'
 import { tracks } from './depth'
 import { seating } from './bench'
 import { outside } from './street'
-import { lineStop } from '../sim/timetable'
 import { railTrip, serviceMotion } from '../sim/city'
-import { station } from '../content/catalog'
 import { otherScene, roadside } from './city'
 import type { Brush } from './art'
 import { type Run, doorOpen, boardingTicks, doors } from '../sim/model'
@@ -68,16 +66,19 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
       ? serviceMotion(r.elapsed, first + 600, first, 480, 502, 800)
       : serviceMotion(((r.elapsed - first) % 720) + 120, 720, 120, boardingTicks(r), 502, 800)
   if (car) {
-    for (let x = -55; x < 448; x += 100)
-      draw(
-        'gtr',
-        x === 245 || x === 45 ? (open ? 'mi_door_s' : 'mi_door_t') : open ? 'mi_wall_s' : 'mi_wall_t',
-        x,
-        38
-      )
-    if (railTrip(r)) {
-      for (let x = -55; x < 448; x += 100)
-        draw('tr', r.plan[r.index - 1] === 'mcd' ? 'mcd_int' : 'lastochka_int', x, 38)
+    const regional = railTrip(r)
+    const lineColor = r.plan[r.index - 1] === 'mcd' ? '#259079' : '#b83458'
+    for (let x = -55; x < 448; x += 100) {
+      if (regional) draw('tr', r.plan[r.index - 1] === 'mcd' ? 'mcd_int' : 'lastochka_int', x, 38)
+      else
+        draw(
+          'gtr',
+          x === 245 || x === 45 ? (open ? 'mi_door_s' : 'mi_door_t') : open ? 'mi_wall_s' : 'mi_wall_t',
+          x,
+          38
+        )
+    }
+    if (regional) {
       sign(r.extra.charged ? '100%' : 'USB', 249, 67, 38, '#155248')
       if (r.extra.risk && r.elapsed > 220 && r.elapsed < 460) {
         const travel = Math.min(243, r.elapsed * 0.55)
@@ -89,22 +90,20 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
       rect(x, 38, 2, 68, '#372e3e')
       rect(x + 1, 38, 2, 68, '#fae3bb')
     }
-    // Скрываем повторяющиеся фрагменты рекламного растра по линии окон.
-    if (!railTrip(r)) {
-      rect(0, 39, 448, 20, '#ddc9ae')
-      rect(0, 57, 448, 2, '#947986')
-      for (let x = 14; x < 448; x += 90) {
-        rect(x, 40, 52, 5, night)
-        rect(x + 1, 41, 50, 3, lamp)
-      }
+    // Одинаковая высота светильников над окнами на всех линиях.
+    rect(0, 38, 448, regional ? 16 : 21, regional ? '#e1dace' : '#ddc9ae')
+    rect(0, regional ? 50 : 57, 448, regional ? 3 : 2, regional ? lineColor : '#947986')
+    for (let x = 14; x < 448; x += 90) {
+      rect(x, 41, 52, 5, night)
+      rect(x + 1, 42, 50, 3, lamp)
     }
     // Стыкуем только облицовку стены. У исходного атласа МЦД/МЦК на срезе были две половины двери.
-    if (railTrip(r) && r.planVersion >= 4) {
+    if (regional && r.planVersion >= 4) {
       const edge = previous ? 448 : 0
       rect(edge - 44, 38, 88, 59, '#bebdc5')
       rect(edge - 44, 39, 88, 3, '#f1e9d8')
       rect(edge - 44, 44, 88, 2, '#645a72')
-      rect(edge - 44, 48, 88, 4, r.plan[r.index - 1] === 'mcd' ? '#259079' : '#b83458')
+      rect(edge - 44, 50, 88, 3, lineColor)
       rect(edge - 20, 55, 40, 22, night)
       rect(edge - 18, 57, 36, 17, '#37405c')
       rect(edge - 18, 57, 36, 3, '#607286')
@@ -113,14 +112,14 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
       rect(edge - 44, 94, 88, 4, night)
     }
     seating(b, r, (r.extra.offer ? r.extra.offer.origin < 0 : r.player.x < 0) === previous)
-    if (!open && !railTrip(r)) {
+    if (!open && !regional) {
       for (let x = 0; x < 448; x += 100) {
         const slide = (Math.floor(time / 2) + x) % 37
         rect(x + 2 + slide, 66, 2, 7, '#ffffff33')
       }
     }
   } else {
-    tracks(b, false)
+    tracks(b, null)
     for (let x = 279; x > -350; x -= 166) draw('tr', 'metro_ext', x + train.shift, 38)
     rect(0, 97, 448, 6, night)
     rect(0, 104, 448, 3, gold)
@@ -132,38 +131,7 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
     rect(x, 36, 49, 2, '#ffe9a3')
     rect(x, 38, 49, 9, '#fff18023')
   }
-  sign(
-    r.mode === 'quick'
-      ? 'ВЫХОД  →'
-      : car
-        ? stopLabel(r) || station(r.plan, r.index).toUpperCase()
-        : 'ПРОСПАЛЬНАЯ',
-    car ? 171 : 188,
-    32,
-    104,
-    '#a1264b'
-  )
-
-  if (car && r.mode !== 'quick' && r.mode !== 'tutorial') {
-    const stop = lineStop(r)
-    if (stop) {
-      const size = stop.names.length
-      rect(172, 47, 38, 12, night)
-      rect(176, 52, 29, 2, '#597085')
-      for (let i = 0; i < size; i++) {
-        const x = 176 + (i * 26) / Math.max(size - 1, 1)
-        rect(x, 51, 4, 4, i < stop.index ? '#72ffd0' : i === stop.index ? gold : lamp)
-      }
-      sign(
-        stop.final ? 'К № 2 →' : 'ЕЩЁ ' + (size - stop.index) + ' ОСТ.',
-        210,
-        47,
-        65,
-        night,
-        stop.final ? gold : lamp
-      )
-    }
-  }
+  if (!car) sign('ПРОСПАЛЬНАЯ', 188, 32, 104, '#a1264b')
 
   if (!car && Math.abs(train.shift) > 0.5) {
     sign('№ 2', 311, 33, 40, night, gold)

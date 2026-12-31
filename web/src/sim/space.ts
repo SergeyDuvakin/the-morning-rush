@@ -1,3 +1,4 @@
+import { legIndex, stopInterval, stopOpens } from './timetable'
 import { clamp, doors, type Run, type Passenger, type Point } from './model'
 
 // Вся геометрия в координатах мира. Камера никогда не меняет столкновения или запись повтора.
@@ -47,21 +48,25 @@ export function incline(r: Run) {
   return 0
 }
 export const inclineGoal = (r: Run) => ({ x: r.player.x < 224 ? 192 : 256, y: incline(r) > 0 ? 173 : 100 })
-export function inStation(r: Run) {
+// У последнего перегона своя длительность. Его нельзя делить на фиктивные остановки.
+export function intermediateLeg(r: Run) {
   if (r.zone !== 'car' || r.mode === 'quick' || r.mode === 'tutorial') return false
-  const local = r.elapsed % 720
-  return local >= 570 && r.elapsed - local + 720 < doors(r)
+  const stops = r.schedule?.service[r.index]?.stops
+  return stops?.length ? legIndex(r) < stops.length - 1 : (legIndex(r) + 1) * stopInterval < doors(r)
+}
+export function inStation(r: Run) {
+  return r.elapsed % stopInterval >= stopOpens && intermediateLeg(r)
 }
 // Для каждой двери один слот толпы освобождается, затем его занимает другой пассажир.
 export function doorway(r: Run, a: Passenger) {
-  if (r.zone !== 'car' || !r.schedule) return 0
+  if (!r.schedule || !intermediateLeg(r)) return 0
   const side = a.id === 5 || a.id === 6 ? 0 : r.planVersion >= 4 && (a.id === 7 || a.id === 8) ? -448 : null
-  if (side === null || r.elapsed - (r.elapsed % 720) + 720 >= doors(r)) return 0
+  if (side === null) return 0
   return side + (a.id % 2 ? 131 : 331)
 }
 export function exchange(r: Run, a: Passenger) {
   const x = doorway(r, a)
-  const t = r.elapsed % 720
+  const t = r.elapsed % stopInterval
   if (!x || t < 382) return false
   const start = t < 582
   const leaving = t < 646
@@ -86,16 +91,19 @@ export function exchange(r: Run, a: Passenger) {
   a.home.y = ty
   a.x += clamp(tx - a.x, -1.45, 1.45)
   a.y += clamp(ty - a.y, -1.12, 1.12)
-  if (t === 719) {
+  if (t === stopInterval - 1) {
     a.home.x = x + (a.id % 2 ? -32 : 27)
     a.home.y = 149
   }
   return true
 }
-export const exchanging = (r: Run, a: Passenger) => r.elapsed % 720 >= 382 && !!doorway(r, a)
+export const exchanging = (r: Run, a: Passenger) => r.elapsed % stopInterval >= 382 && !!doorway(r, a)
 export const busAge = (r: Run) => r.elapsed - r.extra.busStart
 export const BUS_RIDE = 420
-export const rideLength = (r: Run) => (r.route === 'R04' && r.extra.fork === 2 ? 300 : BUS_RIDE)
+export const shortRide = (r: Run) => r.route === 'R04' && r.extra.fork === 2
+export const busDestination = (r: Run) => (shortRide(r) ? 'Двор' : 'Метро')
+export const rideLength = (r: Run) => (shortRide(r) ? 300 : BUS_RIDE)
+export const busArrived = (r: Run) => busAge(r) >= rideLength(r) - 60
 export const onBus = (r: Run) => r.zone === 'bus' && !!r.extra.busStart
 export function sway(r: Run) {
   if (onBus(r)) {
@@ -107,9 +115,9 @@ export function sway(r: Run) {
         : 0
   }
   if (r.zone !== 'car' || r.mode === 'quick' || r.mode === 'tutorial' || r.elapsed >= doors(r)) return 0
-  const t = r.elapsed % 720
-  return t >= 570 && t < 600
-    ? -Math.sin(((t - 570) * Math.PI) / 30)
+  const t = r.elapsed % stopInterval
+  return t >= stopOpens && t < stopOpens + 30
+    ? -Math.sin(((t - stopOpens) * Math.PI) / 30)
     : t >= 600 && t < 624
       ? 0.38 * Math.sin(((t - 600) * Math.PI) / 24)
       : 0

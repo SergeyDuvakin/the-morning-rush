@@ -1,6 +1,6 @@
-import { extension, exchanging, barrier, passY } from './space'
+import { extension, exchanging, intermediateLeg, barrier, passY } from './space'
 import { type Run, clamp, distance, doors } from './model'
-import { planDay } from './timetable'
+import { planDay, stopInterval, stopOpens } from './timetable'
 export function dailyNews(route: Run['route'], day: number, seed: number) {
   if (day === 1) return ''
   const plan = planDay(route, day, seed)
@@ -39,7 +39,7 @@ export function riskZone(r: Run) {
 }
 export function expressCrowd(r: Run) {
   if (r.zone !== 'car' || r.mode === 'quick' || r.mode === 'tutorial' || r.route === 'R01') return
-  const local = r.elapsed % 720,
+  const local = r.elapsed % stopInterval,
     before = doors(r) - r.elapsed,
     elapsed = r.elapsed
   for (const a of r.people) {
@@ -54,10 +54,10 @@ export function expressCrowd(r: Run) {
       }
     }
     if (a.id >= 5 && a.id < (r.schedule?.service[r.index]?.rush ? 15 : 12)) {
-      if (before > 360 && local >= 440) {
+      if (local >= 440 && intermediateLeg(r)) {
         a.home.x = 251 + ((a.id * 31) % 122)
-        a.home.y = local >= 570 ? 135 + (a.id % 3) * 16 : 145
-      } else if (elapsed > 720 && local < 200 && before > 850) {
+        a.home.y = local >= stopOpens ? 135 + (a.id % 3) * 16 : 145
+      } else if (elapsed > stopInterval && local < 200 && before > 850) {
         a.home.x = 120 + ((a.id * 47) % 180)
         a.home.y = 137 + (a.id % 3) * 13
       } else if (before <= 370) {

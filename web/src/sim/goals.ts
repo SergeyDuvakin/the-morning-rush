@@ -1,7 +1,7 @@
-import { rideLength, busAge } from './space'
+import { rideLength, busAge, busArrived, shortRide } from './space'
 import { canRequest, stairHint } from './steps'
 import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, onBus } from './space'
-import { serviceHint, lineStop } from './timetable'
+import { serviceHint, lineStop, stopInterval, stopOpens } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
 import { askedHint } from './pressure'
 import { station } from '../content/catalog'
@@ -137,10 +137,17 @@ export function instruction(r: Run) {
   if (r.asleep) return 'Проснись! Скоро депо'
   if (onBus(r)) {
     const left = rideLength(r) - busAge(r)
-    if (left <= 60) return r.extra.fork === 2 ? 'Двор · выходим раньше' : 'Метро · выходим'
+    if (busArrived(r)) return shortRide(r) ? 'Двор · выходим раньше' : 'Метро · выходим'
     if (left <= 180 && left > 120) return r.comfort ? 'Тормозим · держишься' : 'Тормозим · держись!'
   }
-  if (r.zone === 'car' && r.mode !== 'quick' && !isLesson(r) && t % 720 >= 510 && t % 720 < 570 && t < doors(r))
+  if (
+    r.zone === 'car' &&
+    r.mode !== 'quick' &&
+    !isLesson(r) &&
+    t % stopInterval >= stopOpens - 60 &&
+    t % stopInterval < stopOpens &&
+    t < doors(r)
+  )
     return r.comfort ? 'Качка · есть опора' : 'Качка · держись!'
   if (needsDesk(r)) {
     if (r.extra.issuing) return 'Кассир выдаёт жетон · ' + Math.ceil((r.extra.issuing - r.elapsed) / 60) + ' с'
@@ -206,9 +213,7 @@ export function instruction(r: Run) {
           : 'Протиснись к двери № 2'
       if (r.missed) return 'Проехали! Возвращаемся обратно'
       if (r.comfort && r.hold >= 30 && r.hold < 200 && t < doors(r) - 300)
-        return r.comfort === 3
-          ? 'Уступи место или двинь стик ещё раз'
-          : 'Для движения отпусти стик и веди снова'
+        return r.comfort === 3 ? 'Уступи место или двинь стик ещё раз' : 'Отпусти стик и веди снова'
       if (doorOpen(r))
         return byDoor(r) ? 'Нажми «Выйти»' : 'Выход · ' + Math.ceil((doors(r) + 480 - t) / 60) + ' с'
       if (t >= doors(r) - (r.hero === 'varya' ? 120 : 180))
@@ -221,7 +226,7 @@ export function instruction(r: Run) {
       if (stop && !stop.final && t >= 270) return 'Дальше «' + stop.current + '» · ' + stop.remaining + ' с'
       return t < 270
         ? extension(r)
-          ? 'Выход у двери № 2 в обоих вагонах'
+          ? 'Дверь № 2 в любом вагоне'
           : 'Поручень слева · выход у двери № 2'
         : 'Скоро «' + station(r.plan, r.index) + '» · дверь № 2'
     case 'exit':

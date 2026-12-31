@@ -1,9 +1,10 @@
 import { tunnel } from './tunnel'
 import { brush, type Brush } from './art'
 import { type Run, clamp, door, opening, boardingTicks, doorOpen } from '../sim/model'
-import { rideLength, busAge, inStation, incline } from '../sim/space'
+import { frost, seasons } from './season'
+import { stopInterval, stopOpens, season } from '../sim/timetable'
+import { rideLength, busAge, busArrived, inStation, incline } from '../sim/space'
 import { seating } from './bench'
-import { lineStop } from '../sim/timetable'
 const ink = '#1b1b32',
   cream = '#fff1bc',
   mint = '#7affc3',
@@ -66,9 +67,11 @@ export function railDoors(b: Brush, r: Run) {
   const final = doorOpen(r),
     yielding = inStation(r)
   const signal = final ? mint : yielding ? '#ff8b67' : r.elapsed >= opening(r) - 180 ? gold : '#c6bef0'
-  const dt = yielding ? (r.elapsed % 720) - 570 : r.elapsed - opening(r)
+  const dt = yielding ? (r.elapsed % stopInterval) - stopOpens : r.elapsed - opening(r)
   const progress =
-    yielding || final ? clamp(Math.min(dt + 1, (yielding ? 150 : boardingTicks(r)) - dt) / 12, 0, 1) : 0
+    yielding || final
+      ? clamp(Math.min(dt + 1, (yielding ? stopInterval - stopOpens : boardingTicks(r)) - dt) / 12, 0, 1)
+      : 0
   const first = r.zone === 'platform' ? 165 : 131
   panels(b, first, progress, yielding ? signal : '#c6bef0')
   panels(b, door.x, progress, signal)
@@ -81,13 +84,14 @@ export function railDoors(b: Brush, r: Run) {
     }
     b.rect(door.x - 10, door.y + 3, 20, 2, color)
   }
-  b.sign('№ 1', first - 19, 32, 38, ink, cream)
-  if (yielding) b.sign('ПРОПУСТИ', 300, 32, 62, '#923651')
+  const top = 32
+  b.sign('№ 1', first - 19, top, 38, ink, cream)
+  if (yielding) b.sign('ПРОПУСТИ', 300, top, 62, '#923651')
   else
     b.sign(
       final ? (r.zone === 'car' ? 'ВЫХОД' : 'ВХОД') : '№ 2',
       309,
-      32,
+      top,
       44,
       final ? '#106148' : ink,
       final ? cream : gold
@@ -95,6 +99,7 @@ export function railDoors(b: Brush, r: Run) {
 }
 export function busInterior(b: Brush, r: Run, t: number) {
   const { rect, sign } = b
+  const s = season(r.dayId)
   const local = Math.max(0, busAge(r)),
     brake = rideLength(r) - 120
   const age = local < brake ? (local * 300) / brake : 300 + local - brake
@@ -104,14 +109,15 @@ export function busInterior(b: Brush, r: Run, t: number) {
   for (let i = 0; i < 6; i++) {
     const x = 4 + i * 75
     rect(x, 44, 69, 42, ink)
-    rect(x + 2, 46, 65, 37, '#ffb779')
+    rect(x + 2, 46, 65, 37, seasons[s].horizon)
     b.c.save()
     b.c.beginPath()
     b.c.rect(x + 2, 46, 65, 37)
     b.c.clip()
     for (let j = 0; j < 4; j++) {
       const left = x - 39 + j * 39 - ((t ? dist * 1.35 : 0) % 39)
-      rect(left, 52, 36, 31, '#815872')
+      rect(left, 52, 36, 31, s === 'Зима' ? '#596c8e' : '#815872')
+      if (s === 'Зима') rect(left, 50, 36, 3, frost)
       for (let k = 0; k < 4; k++) rect(left + 4 + k * 8, 57, 6, 12, k === 0 ? '#ffdd8d' : '#3e445d')
       rect(left, 75, 35, 3, cream)
     }
@@ -128,8 +134,7 @@ export function busInterior(b: Brush, r: Run, t: number) {
   }
   seating(b, r)
   panels(b, 331, clamp((age - 360) / 12, 0, 1), age >= 360 ? mint : gold, '#648b8a')
-  sign('№ 42  •  МЕТРО', 181, 32, 98, '#136553')
-  sign(age >= 360 ? 'ВЫХОД' : 'ДВЕРЬ', 307, 32, 48, ink, age >= 360 ? mint : cream)
+  sign(busArrived(r) ? 'ВЫХОД' : 'ДВЕРЬ', 307, 32, 48, ink, busArrived(r) ? mint : cream)
 }
 
 export function stairway(b: Brush, r: Run, t: number, equipped: readonly number[]) {
@@ -170,8 +175,4 @@ export function stairway(b: Brush, r: Run, t: number, equipped: readonly number[
     return
   }
   tunnel(b, r, t, false, equipped)
-}
-export function stopLabel(r: Run) {
-  const stop = lineStop(r)
-  return inStation(r) && stop ? stop.current.toUpperCase() : ''
 }
