@@ -1,0 +1,89 @@
+{
+  "palette": {
+    "ink": "#17243a",
+    "night": "#101522",
+    "paper": "#fff6db",
+    "sun": "#ffca45",
+    "green": "#107758",
+    "steel": "#354866",
+    "pink": "#d5325b",
+    "stroke": "#0a101e",
+    "risk": "#a82d43",
+    "light": "#e8f4ec",
+    "focus": "#ff7b32",
+    "hud-bg": "#111d35f7",
+    "hud-edge": "#081427",
+    "wait": "#ffdc76",
+    "ready-text": "#10213a",
+    "stick-cross": "#dde6f377",
+    "stick-bg": "#10213abc",
+    "stick-cap": "#ffcf62",
+    "stick-edge": "#fff9",
+    "stick-light": "#ffe19c",
+    "stick-shade": "#dc942b"
+  },
+  "signal": {
+    "ready": "#78ffb5",
+    "target": "#ffce38",
+    "hero": "#ffcf35",
+    "outline": "#ffe584",
+    "reply": "#68f3bc",
+    "contact": "#ff944a"
+  },
+  "base": {
+    "font": "700 16px/1.2 'Segoe UI', Arial, sans-serif",
+    "pad": "16px",
+    "gap": "10px",
+    "foot": "56px",
+    "cta": "230px",
+    "body": "16px",
+    "small": "14px",
+    "headline": "28px",
+    "hit": "44px",
+    "stick": "92px",
+    "knob": "44px",
+    "ctrl-height": "48px",
+    "ctrl-width": "124px",
+    "action-height": "52px",
+    "action-wide": "150px",
+    "press-filter": "brightness(0.93)",
+    "hover-filter": "brightness(1.13)"
+  },
+  "compact": {
+    "pad": "10px",
+    "gap": "8px",
+    "foot": "48px",
+    "cta": "168px",
+    "body": "14px",
+    "small": "12px",
+    "headline": "21px",
+    "stick": "80px",
+    "ctrl-height": "44px",
+    "ctrl-width": "112px",
+    "action-height": "48px"
+  },
+  "large": {
+    "body": "20px",
+    "small": "17.5px",
+    "headline": "32px"
+  },
+  "largeCompact": {
+    "body": "17.5px",
+    "small": "15px",
+    "headline": "26px"
+  },
+  "safe": {
+    "normal": [
+      "top",
+      "right",
+      "bottom",
+      "left"
+    ],
+    "rotated": [
+      "right",
+      "bottom",
+      "left",
+      "top"
+    ]
+  }
+}

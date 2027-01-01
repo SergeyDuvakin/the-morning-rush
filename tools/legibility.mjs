@@ -11,7 +11,7 @@ const buildout = await build({
 const code = buildout[0].output.find((f) => f.type === 'chunk').code
 const dir = 'reports/legibility'
 fs.mkdirSync(dir, { recursive: true })
-const css = ['style', 'menu', 'play'].map((f) => fs.readFileSync('web/src/ui/' + f + '.css', 'utf8')).join('\n')
+const css = buildout[0].output.find((f) => f.type === 'asset' && f.fileName.endsWith('.css')).source
 
 const file = 'http://127.0.0.1:49126/'
 for (const engine of [chromium, webkit]) {
@@ -40,6 +40,21 @@ for (const engine of [chromium, webkit]) {
     await p.addStyleTag({ content: css })
     await p.addScriptTag({ content: code })
     await p.evaluate(() => QA.loadArt())
+    for (const [width, height] of [
+      [844, 390],
+      [896, 414]
+    ]) {
+      await p.setViewportSize({ width, height })
+      for (const stage of ['street1', 'platform', 'escalator', 'car']) {
+        for (const calm of [false, true]) {
+          await p.evaluate(([stage, calm]) => QA.motionShot(stage, calm), [stage, calm])
+          await p.screenshot({
+            path: dir + '/motion-' + engine.name() + '-' + stage + '-' + width + (calm ? '-calm' : '') + '.png',
+            scale: 'css'
+          })
+        }
+      }
+    }
 
     for (const [w, h] of [
       [568, 320],

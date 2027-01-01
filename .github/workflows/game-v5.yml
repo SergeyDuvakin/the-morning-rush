@@ -20,15 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run check
-      - run: npm run test:journey
-      - run: npm run test:touch
-      - run: npm run test:offline
-      - run: npm run test:upgrade
-      - run: npm run test:pages
-      - run: npm run test:renderer
-      - run: npm run test:balance
-      - run: npm run test:balance -- 100 100
+      - run: npm run check:full
       - uses: actions/upload-artifact@v4
         if: always()
         with:

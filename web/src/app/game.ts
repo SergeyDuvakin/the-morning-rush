@@ -5,7 +5,9 @@ import { step } from '../sim/step'
 import type { Sound } from '../fx/audio'
 import type { Controller } from '../input/controller'
 import { mount } from '../ui/hud'
+import { Motion } from '../render/motion'
 export class Game {
+  private readonly motion = new Motion()
   private last = 0
   private debt = 0
   private prepare = 0
@@ -26,6 +28,7 @@ export class Game {
   ) {}
   private r: Run | null = null
   start(run: Run) {
+    this.motion.reset()
     this.diagnostics?.begin(run)
     this.recorder?.reset(run)
     this.r = run
@@ -37,6 +40,7 @@ export class Game {
     this.show(run, this.calm())
   }
   stop() {
+    this.motion.reset()
     this.active = false
     this.input.clear()
     if (this.r) this.r.buffer = 0
@@ -46,7 +50,7 @@ export class Game {
     if (!r || !this.active) return
     const dt = Math.max(0, now - this.last)
     this.last = now
-    this.diagnostics?.frames.add(dt, dt > 250 && r.started && !this.writing())
+    this.diagnostics?.frame(dt, dt > 250 && r.started && !this.writing())
     if (this.writing()) return
     if (dt > 250 && r.started) {
       this.paused()
@@ -65,8 +69,10 @@ export class Game {
       }
       this.prepare = 0
       const prev = r.zone
+      this.motion.capture(r)
       const events = step(r, i)
       for (const e of events) {
+        this.motion.observe(e, r)
         this.sound.cue(e.cue)
         if (['hold', 'ticket', 'farewell', 'go'].includes(e.cue)) checkpoint = true
       }
@@ -83,7 +89,8 @@ export class Game {
       }
       if (r.tick > 0 && r.tick % 300 === 0) checkpoint = true
     }
-    this.show?.(r, this.calm())
+    if (boundary) this.motion.reset()
+    this.show?.(r, this.calm(), this.motion.sample(r, (this.debt * 60) / 1000))
     if ((boundary || checkpoint) && ['ranked', 'tutorial', 'weekend'].includes(r.mode)) {
       this.save(boundary)
       return

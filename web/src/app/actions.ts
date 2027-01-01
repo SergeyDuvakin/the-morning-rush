@@ -4,7 +4,7 @@ import { bonus, selectRoute, buyHero, fresh } from '../domain/profile'
 import { settle } from '../domain/result'
 import { equip, closeWeekend, weekendPending } from '../domain/week'
 import { heroIds, routeIds, supported, outings } from '../content/catalog'
-import { download } from '../storage/store'
+import { download, exportProfile } from '../storage/store'
 type Hooks = {
   s: Session
   choice: Choice
@@ -234,7 +234,12 @@ export function menuAction(id: string, { s, choice, nav, render, play, requestWr
       break
     }
     case 'export':
-      download(p)
+      try {
+        download(exportProfile(p))
+      } catch {
+        s.failure = 'Не удалось подготовить проверенную копию прогресса'
+        render('storage')
+      }
       break
     case 'damaged':
       download(s.store.raw)

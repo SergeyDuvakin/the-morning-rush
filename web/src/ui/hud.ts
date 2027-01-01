@@ -8,6 +8,7 @@ import { stageAt } from './itinerary'
 import { btn } from './cards'
 import { bedroom } from '../render/intro'
 import { renderer } from '../render/world'
+import type { Motion } from '../render/motion'
 export function mount(root: HTMLElement, run: Run, equipped: number[]) {
   root.innerHTML =
     '<section class="play"><canvas width="448" height="207" aria-label="Игровое поле"></canvas><div class="hud"><div class="clock"><small></small><b></b><span></span></div>' +
@@ -73,7 +74,7 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
     set(track, '●'.repeat(count - left) + '○'.repeat(left))
     set(counter, missed ? 'Назад' : !left ? (bus ? 'Выход' : 'Выход № 2') : 'Ещё ' + left + ' ост.')
   }
-  return (r: Run, calm: boolean) => {
+  return (r: Run, calm: boolean, frame?: Motion) => {
     const quick = r.mode === 'quick',
       intro = r.mode === 'tutorial',
       off = r.mode === 'weekend'
@@ -117,7 +118,7 @@ export function mount(root: HTMLElement, run: Run, equipped: number[]) {
       bedroom(canvas, waiting * 0.06)
       set(goal, 'Коснись экрана · в метро!')
     } else {
-      paint(r, calm, equipped)
+      paint(r, calm, equipped, frame)
       if (intro && !r.started && waiting > 4500) set(goal, 'Веди стик к жёлтой метке')
     }
   }

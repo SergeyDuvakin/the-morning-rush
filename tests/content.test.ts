@@ -111,3 +111,57 @@ it('T22 • migrate older builds, protect unknown, retain exact source', () => {
   p.run.zone = 'car'
   expect(() => parseProfile(p)).toThrow()
 })
+
+import { catalog, catalogSchema } from './contracts/catalog'
+import { scheduledPlans, currentPlan } from '../web/src/sim/rules'
+import { timetableSchema, planDay } from '../web/src/sim/timetable'
+import { exportProfile } from '../web/src/storage/store'
+it('build catalog covers every route, outfit and valid branch', () => {
+  expect(catalogSchema.parse(catalog)).toEqual(catalog)
+  for (const damage of [
+    (x: typeof catalog) => {
+      x.routes.R02.idx = x.routes.R01.idx
+    },
+    (x: typeof catalog) => {
+      x.routes.R03.min = x.routes.R03.max + 1
+    },
+    (x: typeof catalog) => {
+      x.heroes.tima.price = -1
+    },
+    (x: typeof catalog) => {
+      x.fit.gena.sleeve = 'blue'
+    },
+    (x: typeof catalog) => {
+      x.journeys.R07.splice(1, 1)
+    },
+    (x: typeof catalog) => {
+      x.choices.R01.zone = 'mck'
+    },
+    (x: typeof catalog) => {
+      Object.assign(x.choices, { R07: x.choices.R01 })
+    }
+  ]) {
+    const broken = structuredClone(catalog)
+    damage(broken)
+    expect(catalogSchema.safeParse(broken).success).toBe(false)
+  }
+})
+it('each timetable covers every segment in every scheduled plan and season', () => {
+  expect(currentPlan).toBe(scheduledPlans.at(-1))
+  for (const route of routeIds)
+    for (const version of scheduledPlans)
+      for (const day of [1, 6, 11, 16]) {
+        const schedule = timetableSchema.parse(planDay(route, day, 149, version))
+        expect(schedule.service).toHaveLength(catalog.journeys[route].length)
+        expect(schedule.seconds).toBeGreaterThan(0)
+        for (const [i, leg] of schedule.service.entries())
+          expect(leg.stops.length > 0).toBe(catalog.journeys[route][i] === 'car')
+      }
+})
+it('export only a profile that can be imported, including an active trip', () => {
+  const p = fresh()
+  p.run = createRun('ranked', 11, 1, 1)
+  expect(parseProfile(JSON.parse(exportProfile(p)))).toEqual(parseProfile(p))
+  p.run.zone = 'car'
+  expect(() => exportProfile(p)).toThrow()
+})

@@ -20,7 +20,8 @@ function finish(r: Run) {
   }
   return r.status
 }
-it('T02 T25 • all zones of eight journeys with checkpoints, every hero', () => {
+// Один профиль проходит всю неделю и выходные последовательно, без разрыва цепочки наград.
+it('T02 T25 • all zones of eight journeys with checkpoints, every hero', { timeout: 20000 }, () => {
   const p = fresh()
   p.career = 50000
   p.weekendDone = true

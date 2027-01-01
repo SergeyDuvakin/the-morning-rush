@@ -120,6 +120,9 @@ export class Store {
     state.updatedAt = next.updatedAt
   }
 }
+export function exportProfile(profile: Profile) {
+  return JSON.stringify(parseProfile(profile))
+}
 export function download(data: unknown) {
   const blob = new Blob([typeof data === 'string' ? data : JSON.stringify(data)], { type: 'application/json' })
   const a = document.createElement('a')

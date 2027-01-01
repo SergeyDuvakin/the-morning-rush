@@ -3,7 +3,7 @@ import { controlPreview } from './rail-entry'
 import type { Run } from './model'
 import type { RouteId, Zone } from '../content/catalog'
 type Fork = { zone: Zone; preview: string; options: [string, string]; result: [string, string] }
-const choices: Record<Exclude<RouteId, 'R07'>, Fork> = {
+export const choices: Record<Exclude<RouteId, 'R07'>, Fork> = {
   R01: {
     preview: 'У поручня или в хвосте',
     zone: 'platform',

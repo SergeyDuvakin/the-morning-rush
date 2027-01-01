@@ -27,8 +27,8 @@
 }
 .clock,
 .task {
-  background: #111d35f7;
-  border: 2px solid #081427;
+  background: var(--hud-bg);
+  border: 2px solid var(--hud-edge);
   border-radius: 4px;
   box-shadow: 0 2px #01081759;
   padding: 5px 12px;
@@ -150,13 +150,13 @@
   place-items: center;
   cursor: grab;
   left: var(--pad);
-  width: 92px;
-  height: 92px;
+  width: var(--stick);
+  height: var(--stick);
   border-radius: 50%;
   background:
-    linear-gradient(#dde6f377, #dde6f377) center / 2px 82% no-repeat,
-    #10213abc;
-  border: 2px solid #fff9;
+    linear-gradient(var(--stick-cross), var(--stick-cross)) center / 2px 82% no-repeat,
+    var(--stick-bg);
+  border: 2px solid var(--stick-edge);
   box-shadow: inset 0 0 0 6px #131c3052;
 }
 .stick:after {
@@ -164,20 +164,20 @@
   position: absolute;
   width: 82%;
   height: 2px;
-  background: #dde6f377;
+  background: var(--stick-cross);
 }
 .stick:after {
   box-shadow: none;
 }
 .stick i {
-  width: 44px;
-  height: 44px;
+  width: var(--knob);
+  height: var(--knob);
   border-radius: 50%;
-  background: #ffcf62;
+  background: var(--stick-cap);
   border: 3px solid var(--ink);
   box-shadow:
-    inset 0 4px #ffe19c,
-    inset 0 -5px #dc942b,
+    inset 0 4px var(--stick-light),
+    inset 0 -5px var(--stick-shade),
     0 3px 4px #0f112c66;
   z-index: 1;
   pointer-events: none;
@@ -190,15 +190,15 @@
 }
 .ctrl button {
   padding: 0 3px;
-  height: 48px;
-  width: 124px;
+  height: var(--ctrl-height);
+  width: var(--ctrl-width);
 }
 .ctrl button.main {
   font-size: var(--body);
-  height: 52px;
+  height: var(--action-height);
 }
 .large:not(.compact) .ctrl button {
-  width: 150px;
+  width: var(--action-wide);
 }
 .left .stick {
   left: auto;
@@ -221,18 +221,6 @@
   touch-action: none;
   -webkit-touch-callout: none;
 }
-.compact .stick {
-  width: 80px;
-  height: 80px;
-}
-.compact .ctrl button {
-  height: 44px;
-  width: 112px;
-}
-.compact .ctrl button.main {
-  width: 112px;
-  height: 48px;
-}
 .compact .clock {
   min-width: 96px;
   padding: 4px 6px;
@@ -244,13 +232,13 @@
   font-size: 17px;
 }
 .ctrl button[data-signal='ready'] {
-  background: #78ffb5;
-  color: #10213a;
+  background: var(--ready);
+  color: var(--ready-text);
 }
 .ctrl button[data-signal='wait'] {
-  background: #17243a;
-  color: #ffdc76;
-  border-color: #ffdc76;
+  background: var(--ink);
+  color: var(--wait);
+  border-color: var(--wait);
 }
 .demo {
   position: fixed;

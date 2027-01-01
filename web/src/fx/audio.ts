@@ -15,6 +15,9 @@ const notes = {
   click: [450]
 }
 type Bus = 'voice' | 'music' | 'sfx'
+export function pitch(cue: keyof typeof notes, random = Math.random) {
+  return cue === 'step' || cue === 'push' ? 1 + (random() - 0.5) * 0.1 : 1
+}
 export class Sound {
   private ctx?: AudioContext
   private last = new Map<string, number>()
@@ -78,9 +81,10 @@ export class Sound {
     const voice = ['please', 'farewell'].includes(id)
     const urgent = id === 'door' || id === 'alarm'
     if (voice || urgent) this.duck = now + 0.65
+    const ratio = pitch(id)
     notes[id].forEach((n, i) =>
       this.tone(
-        n,
+        n * ratio,
         id === 'step' ? 0.046 : id === 'click' ? 0.064 : 0.18,
         voice ? 'voice' : 'sfx',
         now + i * 0.09,

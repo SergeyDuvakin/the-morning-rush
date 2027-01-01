@@ -1,4 +1,5 @@
 import { tunnel } from './tunnel'
+import type { Motion } from './motion'
 import type { Brush } from './art'
 import { panels } from './panels'
 import { type Run, clamp, door, opening, boardingTicks, doorOpen } from '../sim/model'
@@ -85,7 +86,7 @@ export function busInterior(b: Brush, r: Run, t: number) {
   sign(busArrived(r) ? 'ВЫХОД' : 'ДВЕРЬ', 307, 32, 48, ink, busArrived(r) ? mint : cream)
 }
 
-export function stairway(b: Brush, r: Run, t: number, equipped: readonly number[]) {
+export function stairway(b: Brush, r: Run, t: number, equipped: readonly number[], frame?: Motion) {
   const { rect, sign } = b
   const d = incline(r)
   rect(0, 0, 448, 207, ink)
@@ -122,5 +123,5 @@ export function stairway(b: Brush, r: Run, t: number, equipped: readonly number[
     sign('ЛЕНТА →', 288, 53, 64, '#953d54')
     return
   }
-  tunnel(b, r, t, false, equipped)
+  tunnel(b, r, t, false, equipped, frame)
 }

@@ -1,3 +1,4 @@
+import type { Motion } from './motion'
 import { stride, phase } from './gait'
 import { brush } from './art'
 import { busInterior, railDoors, stairway } from './transit'
@@ -140,7 +141,7 @@ function rail(b: Brush, r: Run, time: number, previous = false) {
   }
   railDoors(b, r)
 }
-export function scene(b: Brush, r: Run, t: number, equipped: readonly number[] = []) {
+export function scene(b: Brush, r: Run, t: number, equipped: readonly number[] = [], frame?: Motion) {
   const { rect, sign, draw } = b
   if (onBus(r)) {
     tiles(b, false)
@@ -166,7 +167,7 @@ export function scene(b: Brush, r: Run, t: number, equipped: readonly number[] =
     }
     return
   }
-  if (r.zone === 'escalator' || incline(r)) return stairway(b, r, t, equipped)
+  if (r.zone === 'escalator' || incline(r)) return stairway(b, r, t, equipped, frame)
   tiles(b)
   if (r.zone !== 'gate' && r.zone !== 'exit') return otherScene(b, r, t)
   if (r.zone === 'gate') {

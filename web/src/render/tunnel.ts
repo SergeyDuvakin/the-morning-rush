@@ -1,3 +1,5 @@
+import type { Motion } from './motion'
+import { arc } from './contact'
 import type { Brush } from './art'
 import { clamp, type Run, type Passenger } from '../sim/model'
 import { incline } from '../sim/space'
@@ -146,15 +148,22 @@ type Position = { x: number; y: number; a: Passenger | null }
 const slots = Array.from({ length: 49 }, (): Position => ({ x: 0, y: 0, a: null }))
 const people: Position[] = []
 const byHeight = (a: Position, b: Position) => a.y - b.y
-export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: readonly number[] = []) {
+export function tunnel(
+  b: Brush,
+  r: Run,
+  t: number,
+  side = false,
+  equipped: readonly number[] = [],
+  frame?: Motion
+) {
   const { rect, sign } = b,
-    p = r.player,
+    p = frame?.hero ?? r.player,
     d = incline(r),
     up = d < 0
   const progress = clamp((up ? 172 - p.y : p.y - 101) / 71, 0, 1)
   const speed = riseRate(r)
   const scroll = side ? (p.y - (up ? 172 : 101)) * d * 6.6 : (p.y - (up ? 172 : 101)) * 5.3
-  const belt = t ? r.elapsed * speed * (side ? 6.6 : d * 5.3) - scroll : 0
+  const belt = t ? (r.elapsed - 1 + (frame?.fraction ?? 1)) * speed * (side ? 6.6 : d * 5.3) - scroll : 0
   wall(b, up, t ? scroll * 0.42 : 0)
   if (side) diagonal(b, d, t ? scroll : 0, belt)
   else upright(b, up, t ? scroll : 0, belt)
@@ -162,7 +171,7 @@ export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: read
   for (let i = 0; i <= r.people.length; i++) {
     const slot = slots[i]!
     const a = (slot.a = r.people[i] ?? null)
-    const from = a ?? p
+    const from = a ? (frame?.people[i] ?? a) : p
     const lane = (from.x - 224) / 32
     const travel = (from.y - p.y) * d
     slot.x = Math.round(side ? 198 + travel * 6.6 : 224 + lane * 34)
@@ -183,6 +192,7 @@ export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: read
     if (a && r.extra.speaker?.id === a.id) line = pos
   }
   if (side) nearRail(b, d)
+  if (frame?.contact()) arc(b, hero.x + 10, hero.y - 18 + 8 * d, 0, d)
   const right = rightLane(p.x)
   if (!side) {
     // Направление рядом с фигурой, вне очереди. Жёлтая черта остаётся у ног.

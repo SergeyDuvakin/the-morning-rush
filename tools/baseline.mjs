@@ -1,7 +1,15 @@
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { Script } from 'node:vm'
 import assert from 'node:assert/strict'
+const full = JSON.parse(readFileSync('package.json', 'utf8')).scripts['check:full'].split(' && ')
+assert.equal(full[0], 'npm run check')
+assert.deepEqual(full.filter((cmd) => cmd.startsWith('npm run test:balance')), [
+  'npm run test:balance',
+  'npm run test:balance -- 100 100'
+])
+assert.match(readFileSync('.github/workflows/game-v5.yml', 'utf8'), /^\s*- run: npm run check:full\s*$/m)
 const source = '504a1d420eee8b62a158f2db5ba6e0743bd055a3'
 const read = (f) =>
   execFileSync(

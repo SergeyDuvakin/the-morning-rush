@@ -7,6 +7,14 @@ import { statuses, type Run } from '../sim/model'
 // Проверка применяется и к старому содержимому localStorage.
 const n = z.number().finite().min(0).max(1e12)
 const zone = z.enum(zones)
+const metrics = z.object({
+  fps_p50: n,
+  frame_ms_p95: n,
+  frame_ms_p99: n,
+  long_frames: n,
+  auto_pause: n,
+  frames: n
+})
 const fields = {
   app_boot: z.object({
     boot_ms: n,
@@ -25,7 +33,7 @@ const fields = {
     resumed: z.boolean()
   }),
   zone_enter: z.object({ zone, t_left_s: n }),
-  zone_exit: z.object({ zone, duration_s: n, t_left_s: n, scandal: n }),
+  zone_exit: z.object({ zone, duration_s: n, t_left_s: n, scandal: n, perf: metrics.optional() }),
   tutorial_step: z.object({ step_id: n, elapsed_s: n, skipped: z.boolean() }),
   trip_end: z.object({
     outcome: z.enum(statuses).or(z.enum(['skip', 'replaced'])),
@@ -41,14 +49,7 @@ const fields = {
     zone: zone.nullable()
   }),
   storage_event: z.object({ kind: z.enum(['migrate', 'rollback', 'quota', 'temporary', 'read', 'write']) }),
-  perf_sample: z.object({
-    fps_p50: n,
-    frame_ms_p95: n,
-    frame_ms_p99: n,
-    long_frames: n,
-    auto_pause: n,
-    frames: n
-  })
+  perf_sample: metrics.extend({ route_id: z.enum(routeIds).optional() })
 }
 type Kind = keyof typeof fields
 type Entry = { event: Kind; ver: string; sid: number; at_s: number; origin_day: number; data: object }
@@ -128,6 +129,11 @@ export class Diagnostics {
   private zoneTick = 0
   private active: Run | null = null
   readonly frames = new FrameTimes()
+  private readonly section = new FrameTimes()
+  frame(dt: number, pause: boolean) {
+    this.frames.add(dt, pause)
+    this.section.add(dt, pause)
+  }
   memoryOnly = false
   constructor(private scope: string) {
     let raw: string | null = null
@@ -213,6 +219,7 @@ export class Diagnostics {
     this.enter(r)
   }
   private enter(r: Run) {
+    this.section.reset()
     this.zoneTick = r.tick
     this.record('zone_enter', { zone: r.zone, t_left_s: Math.ceil(r.left / 60) })
   }
@@ -225,7 +232,8 @@ export class Diagnostics {
       zone: prev,
       duration_s: Math.max(0, (r.tick - this.zoneTick) / 60),
       t_left_s: Math.ceil(r.left / 60),
-      scandal: r.tally.scandals
+      scandal: r.tally.scandals,
+      perf: this.section.snapshot()
     })
   }
   finish(stars: number, reason?: 'skip' | 'replaced') {
@@ -245,13 +253,13 @@ export class Diagnostics {
       last_zone: r.zone,
       elapsed_s: r.tick / 60
     })
-    this.record('perf_sample', this.frames.snapshot())
+    this.record('perf_sample', { ...this.frames.snapshot(), route_id: r.route })
     this.active = null
   }
   hide() {
     if (this.ended) return
     this.ended = true
-    if (this.active) this.record('perf_sample', this.frames.snapshot())
+    if (this.active) this.record('perf_sample', { ...this.frames.snapshot(), route_id: this.active.route })
     this.record('session_end', {
       total_s: this.seconds(),
       trips_count: this.trips,

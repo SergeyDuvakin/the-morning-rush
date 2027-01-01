@@ -8,6 +8,7 @@ function visit(file, chain = []) {
   if (done.has(file)) return
   const layer = path.relative(root, file).split(path.sep)[0]
   const data = fs.readFileSync(file, 'utf8')
+  assert(data.trimEnd().split('\n').length <= 400, file + ' exceeds 400 lines')
   for (const [, name] of data.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g)) {
     if (name.endsWith('.css')) continue
     const target = path.resolve(path.dirname(file), name + '.ts'),

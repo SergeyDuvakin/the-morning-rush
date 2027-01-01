@@ -8,15 +8,16 @@
   },
   "scripts": {
     "baseline": "node tools/baseline.mjs",
-    "dev": "npm run art:pack && vite --host 127.0.0.1",
+    "theme": "node tools/theme.mjs --write",
+    "dev": "npm run theme && npm run art:pack && vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
     "art:pack": "node tools/art.mjs",
     "check:content": "vitest run tests/content.test.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint web/src tests && node tools/boundaries.mjs",
+    "lint": "node tools/theme.mjs && eslint web/src tests && node tools/boundaries.mjs",
     "test": "vitest run",
     "test:replay": "vitest run tests/replay.test.ts",
-    "build": "npm run art:pack -- --strict && vite build && node tools/licenses.mjs --write && node tools/release.mjs",
+    "build": "npm run theme && npm run art:pack -- --strict && vite build && node tools/licenses.mjs --write && node tools/release.mjs",
     "check:budget": "node tools/licenses.mjs && node tools/release.mjs --check",
     "test:e2e": "node tools/browser.mjs",
     "test:visual": "node tools/browser.mjs --visual",
@@ -35,6 +36,7 @@
     "test:legibility": "node tools/legibility.mjs",
     "test:renderer": "node tools/compare.mjs && node tools/scenes.mjs && node tools/mix.mjs",
     "test:storage": "node tools/storage.mjs && node tools/privacy.mjs",
+    "check:full": "npm run check && npm run test:journey && npm run test:touch && npm run test:offline && npm run test:upgrade && npm run test:pages && npm run test:renderer && npm run test:balance && npm run test:balance -- 100 100",
     "check": "npm run baseline && npm run art:pack -- --strict && npm run typecheck && npm run lint && npm test && npm run build && npm run check:budget && npm run test:e2e && npm run test:visual && npm run test:cast && npm run test:matrix && npm run test:storage && npm run test:legibility && npm run test:visibility && npm run test:career"
   },
   "dependencies": {
