@@ -1,5 +1,7 @@
 import { type Run, distance, doors, pole, byDoor, seat } from './model'
 import { inStation, intermediateLeg } from './space'
+import { stopInterval, stopOpens, laneY } from './timetable'
+import { hasConnections, passengerMass, encounterBonus, replyLead } from './rules'
 // Небольшие просьбы на перегоне с паузой перед предупреждением о выходе.
 const stories = [
   { ask: 'ГДЕ ПОРУЧЕНЬ?', action: 'Показать', hint: 'Подведи к поручню', reply: 'Вот он! Спасибо!' },
@@ -47,6 +49,23 @@ export function interaction(r: Run) {
   return story.request.action
 }
 export function encounterStep(r: Run, action: string, note: (text: string) => void) {
+  const contact = r.extra.contact
+  if (
+    contact &&
+    contact.scene === r.index &&
+    contact.replyAt &&
+    r.elapsed >= contact.replyAt &&
+    hasConnections(r.planVersion)
+  ) {
+    const friend = r.people.find((a) => a.id === 1)
+    contact.replyAt = 0
+    if (friend && friend.kind === contact.kind && !friend.told) {
+      friend.yielding = 108
+      friend.offset = friend.y > 137 ? -21 : 21
+      if (!r.extra.speaker && !r.extra.offer && !r.selectedDoor && r.elapsed < doors(r) - 90)
+        r.extra.speaker = { id: friend.id, line: 8 + contact.story, until: r.tick + 84 }
+    }
+  }
   const story = encounter(r)
   if (!story) {
     r.extra.escort = false
@@ -64,7 +83,33 @@ export function encounterStep(r: Run, action: string, note: (text: string) => vo
   if (!done || (kind !== 1 && Math.abs(actor.x - r.player.x) > 44)) return
   r.extra.escort = false
   r.extra.helped = true
+  if (hasConnections(r.planVersion)) {
+    const segment = Math.ceil((r.elapsed + 96 - stopOpens) / stopInterval)
+    const arrival = segment * stopInterval + stopOpens
+    const stops = r.schedule?.service[r.index]?.stops.length ?? 0
+    // Завершить реплику до предупреждения о своей станции.
+    const replyAt = segment < stops - 1 ? arrival : doors(r) - replyLead
+    r.extra.contact = { scene: r.index, kind: actor.kind, story: kind, replyAt }
+  }
   r.extra.speaker = { id: actor.id, line: 7, until: r.tick + 90 }
-  r.tally.score += 15
-  note(request.reply + ' +15')
+  r.tally.score += encounterBonus
+  note(request.reply + ' +' + encounterBonus)
+}
+// Попутчик занимает существующее место в потоке. Состав и PRNG не растут.
+export function meetAgain(r: Run) {
+  const link = r.extra.contact
+  if (!link) return
+  delete r.extra.contact
+  if (!hasConnections(r.planVersion) || link.scene + 1 !== r.index || r.zone !== 'transfer') return
+  const friend = r.people.find((a) => a.id === 1)
+  if (!friend) return
+  const lane = laneY(r)
+  friend.kind = link.kind
+  friend.mass = passengerMass(friend.kind)
+  friend.lane = 0
+  friend.x = friend.home.x = 148
+  friend.y = friend.home.y = lane
+  friend.yielding = 150
+  friend.offset = lane < 130 ? -10 : 11
+  r.extra.speaker = { id: friend.id, line: lane < 130 ? 12 : 13, until: r.tick + 137 }
 }

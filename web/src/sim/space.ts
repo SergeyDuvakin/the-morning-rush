@@ -1,3 +1,4 @@
+import { passengerMass } from './rules'
 import { legIndex, stopInterval, stopOpens } from './timetable'
 import { clamp, doors, type Run, type Passenger, type Point } from './model'
 
@@ -82,7 +83,7 @@ export function exchange(r: Run, a: Passenger) {
       : Math.min(149, 83 + (t - 650) * 0.93)
   if (t === 646) {
     a.kind = (a.kind + 3 + (a.id % 5)) % 12
-    a.mass = a.kind === 10 ? 1.6 : a.kind === 11 ? 0.8 : 1
+    a.mass = passengerMass(a.kind)
     a.offset = a.yielding = a.told = 0
     a.gait = a.turn = a.stride = 0
     a.facing = a.id % 2 ? 1 : -1

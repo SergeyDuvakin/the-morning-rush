@@ -27,6 +27,49 @@ export function checkHeroViews(failures: string[]) {
     reference = surface(32, 46),
     sprite = surface(48, 50)
   const r = createRun('ranked', 25, 8, 1, 'serega', undefined, '', 'R02')
+  arrive(r, r.plan.indexOf('car'))
+  for (const id of heroIds) {
+    r.hero = id
+    for (const support of [1, 3] as const) {
+      r.comfort = support
+      function pose(dir: number, kit: number[] = []) {
+        sprite.c.clearRect(0, 0, 48, 50)
+        protagonist(sprite, r, 24, 46, dir, 420, false, kit)
+        return sprite.c.getImageData(0, 0, 48, 50).data
+      }
+      const state = JSON.stringify(r)
+      const right = pose(1, [1, 7, 9]),
+        left = pose(-1, [1, 7, 9])
+      if (right.some((v, i) => v !== left[i])) failures.push(id + ' pose depends on approach ' + support)
+      if (JSON.stringify(r) !== state) throw Error('Pose modified the run')
+      pose(1)
+      const pixels = sprite.c.getImageData(0, 0, 48, 50).data
+      for (const color of details[id]) {
+        if (
+          !pixels.some(
+            (_, i) => !(i % 4) && pixels[i]! * 65536 + pixels[i + 1]! * 256 + pixels[i + 2] === color
+          )
+        )
+          failures.push(id + ' lost ' + color.toString(16) + ' at support ' + support)
+      }
+      if (support === 3) {
+        pose(1)
+        const eyes = () => sprite.c.getImageData(22, fit[id].eyes + 1, 8, 2).data
+        const awake = eyes()
+        r.asleep = true
+        pose(1)
+        if (eyes().every((v, i) => v === awake[i])) failures.push(id + ' eyes open while asleep')
+        r.asleep = false
+      } else {
+        pose(1)
+        const hand = sprite.c.getImageData(34, fit[id].eyes + 2, 2, 10).data
+        const skin = parseInt(fit[id].skin.slice(1), 16)
+        if (!hand.some((_, i) => !(i % 4) && hand[i]! * 65536 + hand[i + 1]! * 256 + hand[i + 2] === skin))
+          failures.push(id + ' missing grip')
+      }
+    }
+  }
+  r.comfort = 0
   for (const up of [false, true]) {
     arrive(r, r.plan.indexOf(up ? 'exit' : 'escalator'))
     r.people = []

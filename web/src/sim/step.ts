@@ -1,4 +1,6 @@
 import { choose, via } from './forks'
+import { inputWindow, scooterPenalty, scandalPenalty, bridgeSeconds, passageBonus } from './rules'
+import { giveWay } from './passage'
 import { riseRate, rightLane, stairStride } from './steps'
 import { follow, incline, onBus, inStation, busAge, rideLength } from './space'
 import { brace } from './approach'
@@ -65,13 +67,13 @@ function advance(r: Run) {
   }
   if (r.zone === 'car' && via(r, 'R06')) r.extra.shortExit = r.player.x < 0
   if (via(r, 'R08') && r.zone === 'transfer' && r.index === r.plan.indexOf('transfer')) {
-    r.left = Math.max(0, r.left - 35 * 60)
+    r.left = Math.max(0, r.left - bridgeSeconds * 60)
     if (!r.left) {
       r.status = 'late'
       return
     }
     arrive(r, r.plan.indexOf('mck'))
-    note(r, 'По мосту к МЦК · −35 с', 96)
+    note(r, 'По мосту к МЦК · −' + bridgeSeconds + ' с', 96)
     return
   }
   arrive(r, r.index + 1)
@@ -117,7 +119,7 @@ export function step(r: Run, input: Input): Event[] {
     r.extra.walking = 6
   } else if (r.extra.walking) r.extra.walking--
   if (hazard(r)) {
-    const loss = r.planVersion >= 6 ? 3 : 2
+    const loss = scooterPenalty(r.planVersion)
     note(r, 'Чуть не сбил! −' + loss + ' с')
     penalty(r, loss)
     emit('alarm')
@@ -128,7 +130,7 @@ export function step(r: Run, input: Input): Event[] {
       r.anger = 0
       r.immune = 120
       r.tally.scandals++
-      const loss = r.planVersion >= 6 ? Math.min(7, 3 + r.tally.scandals) : 3
+      const loss = scandalPenalty(r.planVersion, r.tally.scandals)
       penalty(r, loss)
       note(r, 'Скандал! −' + loss + ' с')
       emit('alarm')
@@ -222,7 +224,7 @@ export function step(r: Run, input: Input): Event[] {
       if (action === 'Войти' || action === 'Выйти') {
         const nextOpening =
           zone === 'platform' && t >= opening(r) + boardingTicks(r) ? opening(r) + 720 : opening(r)
-        if (t >= nextOpening - 6) r.buffer = nextOpening + 1
+        if (t >= nextOpening - inputWindow(r.planVersion)) r.buffer = nextOpening + 1
         else note(r, 'Дождись открытия', 42)
       }
       if (doorOpen(r) && (r.buffer > t || action === 'Войти' || action === 'Выйти') && !r.asleep) {
@@ -286,6 +288,7 @@ export function step(r: Run, input: Input): Event[] {
     }
     if (r.comfort !== 3 && !r.seatGiven) r.extra.offer = null
     if (t % stopInterval === stopOpens - 60 && t < doors(r)) emit('alarm')
+    if (giveWay(r, input) && r.noticeUntil <= r.tick) note(r, 'Дал пассажирам выйти · +' + passageBonus, 78)
     if (nextBeat(r) && t < doors(r) && !r.comfort && r.hero !== 'gena') {
       if (!r.selectedDoor) r.focus = null
       r.nerves = Math.max(0, r.nerves - 8)

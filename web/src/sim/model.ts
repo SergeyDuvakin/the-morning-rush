@@ -1,4 +1,5 @@
-import { timetableSchema, planDay } from './timetable'
+import { timetableSchema, planDay, stopInterval, stopOpens } from './timetable'
+import { scheduledPlans, hasConnections, passageLead, replyLead } from './rules'
 import { z } from 'zod'
 import { heroIds, journeys, lessons, outings, routeIds, zones, tasks } from '../content/catalog'
 export const nat = z.int().min(0).max(1e12)
@@ -75,9 +76,13 @@ const extraSchema = z.object({
   stride: z.number().min(0).max(20).default(0),
   walking: nat.lte(6).default(0),
   helped: z.boolean().default(false),
+  passage: z
+    .object({ stop: nat.lte(12), door: z.literal([331, -117]), moved: z.boolean(), paid: z.boolean() })
+    .optional(),
+  contact: z.object({ scene: nat.lte(20), kind: nat.lte(11), story: nat.lte(3), replyAt: seconds }).optional(),
   escort: z.boolean().default(false),
   speaker: z
-    .object({ id: nat, until: nat, line: nat.lte(7) })
+    .object({ id: nat, until: nat, line: nat.lte(13) })
     .nullable()
     .default(null),
   offer: z
@@ -119,112 +124,138 @@ export const walletSchema = z.object({
 })
 export type Wallet = z.infer<typeof walletSchema>
 export const statuses = ['active', 'office', 'late', 'depot', 'escaped', 'missed', 'learned'] as const
-export const runSchema = z
-  .object({
-    extra: extraSchema.default(extras),
-    planVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
-    schedule: timetableSchema.optional(),
-    route: z.enum(routeIds),
-    hero: z.enum(heroIds),
-    mode: z.enum(['ranked', 'quick', 'practice', 'tutorial', 'weekend']),
-    dayId: nat,
-    attempt: nat,
-    seed: nat,
-    random: nat,
-    task: nat.lte(tasks.length - 1),
-    plan: z.array(z.enum(zones)).min(1).max(30),
-    index: nat,
-    zone: z.enum(zones),
-    tick: nat,
-    elapsed: nat,
-    left: seconds,
-    total: seconds.gte(1),
-    penalties: nat,
-    lastPush: nat,
-    status: z.enum(statuses),
-    focus: point
-      .extend({ dx: velocity, dy: velocity, bypass: z.boolean(), holding: z.boolean() })
-      .nullable()
-      .default(null),
-    player: point.extend({ vx: velocity, vy: velocity, dir: z.int().min(-1).max(1) }),
-    people: z.array(passenger).max(48),
-    spent: walletSchema,
-    paid: z.boolean(),
-    passDate: z.string().max(10),
-    initial: walletSchema,
-    tally: z.object({
-      score: nat,
-      pushHits: nat,
-      scandals: nat,
-      courtesy: nat,
-      bestComfort: nat.lte(3),
-      asked: nat,
-      gripped: z.boolean(),
-      assisted: z.boolean()
-    }),
-    nerves: z.number().min(0).max(115),
-    anger: z.number().min(0).max(100),
-    crush: nat,
-    tired: z.boolean(),
-    cool: nat,
-    askCool: nat,
-    immune: nat,
-    comfort: nat.lte(3),
-    hold: nat,
-    seatGiven: z.boolean(),
-    asleep: z.boolean(),
-    missed: z.boolean(),
-    nearDoor: z.boolean(),
-    selectedDoor: z.boolean().default(false),
-    buffer: nat,
-    stall: nat,
-    nearest: z.number().nonnegative(),
-    rest: nat,
-    crossed: z.boolean(),
-    asked: z.boolean(),
-    granted: nat,
-    notice: z.string().max(100),
-    noticeUntil: nat,
-    zoneStart: nat,
-    started: z.boolean(),
-    imperfect: z.boolean()
-  })
-  .refine(
-    (r) =>
-      r.plan[r.index] === r.zone &&
-      r.left <= r.total &&
-      (r.player.x >= 0 || (r.planVersion >= 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
-      (!r.extra.busStart ||
-        (r.planVersion >= 4 &&
-          r.zone === 'bus' &&
-          r.extra.busStart <= r.elapsed &&
-          r.elapsed - r.extra.busStart <= 480)) &&
-      (r.planVersion < 3 || r.extra.counter) &&
-      (!r.extra.issuing ||
-        (r.zone === 'gate' &&
-          !r.extra.issued &&
-          !r.paid &&
-          r.extra.issuing > r.elapsed &&
-          r.extra.issuing <= r.elapsed + 108)) &&
-      (!r.extra.issued || r.initial.tokens > 0 || r.spent.coins >= 5) &&
-      (r.planVersion === 1
-        ? !r.schedule
-        : (r.mode === 'ranked' || r.mode === 'practice') &&
-          !!r.schedule &&
-          r.total === r.schedule.seconds * 60 &&
-          JSON.stringify(r.schedule) ===
-            JSON.stringify(timetableSchema.parse(planDay(r.route, r.dayId, r.seed, r.planVersion)))) &&
-      r.plan.join('/') ===
-        (r.mode === 'quick'
-          ? 'car'
-          : r.mode === 'tutorial'
-            ? lessons[r.extra.chapter]?.join('/')
-            : r.mode === 'weekend'
-              ? outings[r.extra.chapter]
-              : journeys[r.route].join('/')) &&
-      new Set(r.people.map((p) => p.id)).size === r.people.length,
-    'Invalid checkpoint'
+const checkpoint = z.object({
+  extra: extraSchema.default(extras),
+  planVersion: z.literal([1, ...scheduledPlans] as const),
+  schedule: timetableSchema.optional(),
+  route: z.enum(routeIds),
+  hero: z.enum(heroIds),
+  mode: z.enum(['ranked', 'quick', 'practice', 'tutorial', 'weekend']),
+  dayId: nat,
+  attempt: nat,
+  seed: nat,
+  random: nat,
+  task: nat.lte(tasks.length - 1),
+  plan: z.array(z.enum(zones)).min(1).max(30),
+  index: nat,
+  zone: z.enum(zones),
+  tick: nat,
+  elapsed: nat,
+  left: seconds,
+  total: seconds.gte(1),
+  penalties: nat,
+  lastPush: nat,
+  status: z.enum(statuses),
+  focus: point
+    .extend({ dx: velocity, dy: velocity, bypass: z.boolean(), holding: z.boolean() })
+    .nullable()
+    .default(null),
+  player: point.extend({ vx: velocity, vy: velocity, dir: z.int().min(-1).max(1) }),
+  people: z.array(passenger).max(48),
+  spent: walletSchema,
+  paid: z.boolean(),
+  passDate: z.string().max(10),
+  initial: walletSchema,
+  tally: z.object({
+    score: nat,
+    pushHits: nat,
+    scandals: nat,
+    courtesy: nat,
+    bestComfort: nat.lte(3),
+    asked: nat,
+    gripped: z.boolean(),
+    assisted: z.boolean()
+  }),
+  nerves: z.number().min(0).max(115),
+  anger: z.number().min(0).max(100),
+  crush: nat,
+  tired: z.boolean(),
+  cool: nat,
+  askCool: nat,
+  immune: nat,
+  comfort: nat.lte(3),
+  hold: nat,
+  seatGiven: z.boolean(),
+  asleep: z.boolean(),
+  missed: z.boolean(),
+  nearDoor: z.boolean(),
+  selectedDoor: z.boolean().default(false),
+  buffer: nat,
+  stall: nat,
+  nearest: z.number().nonnegative(),
+  rest: nat,
+  crossed: z.boolean(),
+  asked: z.boolean(),
+  granted: nat,
+  notice: z.string().max(100),
+  noticeUntil: nat,
+  zoneStart: nat,
+  started: z.boolean(),
+  imperfect: z.boolean()
+})
+// Только при чтении сохранения. Проход может относиться к уже пройденной остановке.
+function validEvents(r: z.infer<typeof checkpoint>) {
+  const { contact, passage, helped } = r.extra
+  if (!contact && !passage) return true
+  const service = r.schedule?.service[r.index]
+  if (!hasConnections(r.planVersion) || r.zone !== 'car' || !service) return false
+  const intermediate = service.stops.length - 1
+  if (passage) {
+    const opens = passage.stop * stopInterval + stopOpens
+    if (
+      passage.stop >= intermediate ||
+      r.elapsed < opens - passageLead ||
+      (passage.paid && (!passage.moved || r.elapsed < opens))
+    )
+      return false
+  }
+  if (!contact) return true
+  if (!helped || contact.scene !== r.index || !r.people.some((p) => p.id === 1 && p.kind === contact.kind))
+    return false
+  const at = contact.replyAt
+  return (
+    at === 0 ||
+    at === service.doorAt - replyLead ||
+    (at % stopInterval === stopOpens && at < intermediate * stopInterval)
   )
+}
+export const runSchema = checkpoint.refine(
+  (r) =>
+    validEvents(r) &&
+    r.plan[r.index] === r.zone &&
+    r.left <= r.total &&
+    (r.player.x >= 0 || (r.planVersion >= 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
+    (!r.extra.busStart ||
+      (r.planVersion >= 4 &&
+        r.zone === 'bus' &&
+        r.extra.busStart <= r.elapsed &&
+        r.elapsed - r.extra.busStart <= 480)) &&
+    (r.planVersion < 3 || r.extra.counter) &&
+    (!r.extra.issuing ||
+      (r.zone === 'gate' &&
+        !r.extra.issued &&
+        !r.paid &&
+        r.extra.issuing > r.elapsed &&
+        r.extra.issuing <= r.elapsed + 108)) &&
+    (!r.extra.issued || r.initial.tokens > 0 || r.spent.coins >= 5) &&
+    (r.planVersion === 1
+      ? !r.schedule
+      : (r.mode === 'ranked' || r.mode === 'practice') &&
+        !!r.schedule &&
+        r.total === r.schedule.seconds * 60 &&
+        JSON.stringify(r.schedule) ===
+          JSON.stringify(timetableSchema.parse(planDay(r.route, r.dayId, r.seed, r.planVersion)))) &&
+    r.plan.join('/') ===
+      (r.mode === 'quick'
+        ? 'car'
+        : r.mode === 'tutorial'
+          ? lessons[r.extra.chapter]?.join('/')
+          : r.mode === 'weekend'
+            ? outings[r.extra.chapter]
+            : journeys[r.route].join('/')) &&
+    new Set(r.people.map((p) => p.id)).size === r.people.length,
+  'Invalid checkpoint'
+)
 export type Run = z.infer<typeof runSchema>
 export type Mode = Run['mode']
 export type Input = { x: number; y: number; action?: string; push?: boolean }

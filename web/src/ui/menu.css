@@ -351,6 +351,10 @@ button.stars {
 .row small {
   margin-top: 3px;
 }
+.compact .range,
+.large .range {
+  display: none;
+}
 .row.selected {
   background: #ffdb78;
 }

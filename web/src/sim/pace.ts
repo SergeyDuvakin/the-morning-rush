@@ -1,6 +1,7 @@
 import type { RouteId } from '../content/catalog'
 import type { Timetable } from './timetable'
 import type { Run } from './model'
+import { currentPlan, bridgeSeconds } from './rules'
 
 // Время на пересадки и действия. Вынужденную поездку до своей станции прибавляем отдельно.
 const previous: Record<RouteId, number> = {
@@ -45,7 +46,7 @@ const rush: Record<RouteId, number> = {
   R07: 85,
   R08: 117
 }
-export function paceLimit(id: RouteId, schedule: Timetable, version = 6) {
+export function paceLimit(id: RouteId, schedule: Timetable, version: number = currentPlan) {
   const ride = schedule.service.reduce((s, stage) => s + (stage.stops.length ? stage.doorAt / 60 : 0), 0)
   if (version >= 6) return Math.min(schedule.seconds - 1, ride + rush[id])
   const limits = version >= 5 ? commute : version === 4 ? activeSeconds : previous
@@ -57,7 +58,9 @@ export function paceResult(r: Run) {
   const time = Math.ceil(
     (r.tick +
       r.penalties +
-      (r.route === 'R08' && r.extra.fork === 2 && r.index > r.plan.indexOf('transfer') ? 2100 : 0)) /
+      (r.route === 'R08' && r.extra.fork === 2 && r.index > r.plan.indexOf('transfer')
+        ? bridgeSeconds * 60
+        : 0)) /
       60
   )
   return { time, limit, met: time <= limit }

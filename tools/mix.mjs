@@ -40,12 +40,14 @@ for (const engine of [chromium, webkit]) {
         sound.ctx = {
           state: 'running',
           currentTime: 0,
+          suspend: async () => {},
           createGain: () => ctx.createGain(),
           createOscillator: () => ctx.createOscillator(),
           destination: ctx.destination
         }
         for (const cue of cues)
-          if (cue === 'music') sound.music(true)
+          if (cue === 'pause') sound.suspend()
+          else if (cue === 'music') sound.music(true)
           else sound.cue(cue)
         const pcm = (await ctx.startRendering()).getChannelData(0)
         let peak = 0
@@ -54,6 +56,7 @@ for (const engine of [chromium, webkit]) {
       }
       const all = ['alarm', 'door', 'please', 'music', 'push', 'ticket', 'step', 'click']
       return {
+        paused: await play([...all, 'pause']),
         mute: await play(all, { mute: true }),
         musicOff: await play(['music'], { music: 0 }),
         voiceOff: await play(['please'], { voice: 0 }),
@@ -74,6 +77,7 @@ for (const engine of [chromium, webkit]) {
       continue
     }
     assert.equal(levels.mute + levels.musicOff + levels.voiceOff + levels.fxOff, 0)
+    assert.equal(levels.paused, 0)
     assert(levels.mix < 0.85 && levels.mix > 0 && levels.music > 0 && levels.voice > 0 && levels.step > 0)
     assert(
       levels.alarm > levels.step * 2 &&

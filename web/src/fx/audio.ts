@@ -18,7 +18,7 @@ type Bus = 'voice' | 'music' | 'sfx'
 export class Sound {
   private ctx?: AudioContext
   private last = new Map<string, number>()
-  private playing = 0
+  private active = new Map<OscillatorNode, GainNode>()
   private voices = 0
   private duck = 0
   private beat = 0
@@ -30,12 +30,23 @@ export class Sound {
     if (c.state === 'suspended') void c.resume()
   }
   suspend() {
+    // Время AudioContext на паузе не идёт. Убираем также отложенные ноты.
+    for (const [source, gain] of this.active) {
+      source.onended = null
+      source.stop()
+      source.disconnect()
+      gain.disconnect()
+    }
+    this.active.clear()
+    this.voices = 0
+    this.last.clear()
+    this.duck = this.next = 0
     if (this.ctx?.state === 'running') void this.ctx.suspend()
   }
   private tone(freq: number, duration: number, bus: Bus, start: number, level = 1) {
     const c = this.ctx,
       v = this.prefs()
-    if (!c || v.mute || !v[bus] || this.playing >= 10 || (bus === 'voice' && this.voices >= 2)) return
+    if (!c || v.mute || !v[bus] || this.active.size >= 10 || (bus === 'voice' && this.voices >= 2)) return
     const o = c.createOscillator(),
       g = c.createGain()
     o.type = bus === 'music' ? 'sine' : 'triangle'
@@ -45,12 +56,12 @@ export class Sound {
     g.gain.linearRampToValueAtTime(gain, start + 0.009)
     g.gain.exponentialRampToValueAtTime(0.0001, start + duration)
     o.connect(g).connect(c.destination)
-    this.playing++
+    this.active.set(o, g)
     if (bus === 'voice') this.voices++
     o.onended = () => {
       o.disconnect()
       g.disconnect()
-      this.playing--
+      this.active.delete(o)
       if (bus === 'voice') this.voices--
     }
     o.start(start)

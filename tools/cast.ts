@@ -121,6 +121,10 @@ export async function inspect() {
         b.c.translate(-view, 0)
         streetBase(b, r)
         b.c.restore()
+        if (view < 0) {
+          const sky = b.c.getImageData(-view - 1, 1, 2, 1).data
+          if (sky.slice(0, 3).some((v, i) => v !== sky[i + 4])) failures.push('Sky seam ' + z + ' ' + day)
+        }
         const edge = b.c.getImageData(0, 154, 448, 1).data
         for (let x = 0; x < 448; x++) {
           // У съезда своя окантовка. Внутри нужен асфальт, снаружи сплошной тротуар.
@@ -278,6 +282,26 @@ export async function inspect() {
   paint(b, r, true)
   const overlap = b.c.getImageData(211, 126, 8, 6).data
   if (face.some((v, i) => v !== overlap[i])) failures.push('Player over a nearer face')
+  function outline() {
+    const data = b.c.getImageData(198, 133, 35, 23).data
+    let rows = 0
+    for (let i = 0; i < 23; i++) {
+      for (let j = 0; j < 35; j++) {
+        const k = (i * 35 + j) * 4
+        if (data[k] === 255 && data[k + 1] === 229 && data[k + 2] === 132) {
+          rows++
+          break
+        }
+      }
+    }
+    return rows
+  }
+  r.player.y = 147
+  paint(b, r, true)
+  if (outline() < 11) failures.push('Missing body contour behind the front row')
+  r.people = []
+  paint(b, r, true)
+  if (outline()) failures.push('Stale crowd outline')
   // Стрелка остаётся видна и с высокими ушами в спокойном режиме.
   setup('escalator')
   Object.assign(r.player, { x: 224, y: 132 })

@@ -15,8 +15,32 @@ import { goal, ready, context, highlight } from '../sim/goals'
 import { brush, type Brush } from './art'
 import { scene } from './scene'
 const actors: Passenger[] = []
+const sides = [-1, 1] as const
 const byFeet = (a: Passenger, b: Passenger) => Math.round(a.y) - Math.round(b.y) || a.id - b.id
 const shadow = '#15112d88'
+// Одна локальная маска на кадр тесного контакта. Пиксели спрайта берутся
+// из того же прохода, что и обычная фигура. Прозрачность соседей не меняется.
+function layer() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  return brush(canvas.getContext('2d')!)
+}
+let figure: Brush | undefined, border: Brush | undefined
+function contour(c: CanvasRenderingContext2D, img: HTMLCanvasElement, x: number, y: number) {
+  const dst = (border ??= layer()).c
+  dst.clearRect(0, 0, 64, 64)
+  dst.drawImage(img, -1, 0)
+  dst.drawImage(img, 1, 0)
+  dst.drawImage(img, 0, -1)
+  dst.drawImage(img, 0, 1)
+  dst.globalCompositeOperation = 'destination-out'
+  dst.drawImage(img, 0, 0)
+  dst.globalCompositeOperation = 'source-in'
+  dst.fillStyle = '#ffe584'
+  dst.fillRect(0, 0, 64, 64)
+  dst.globalCompositeOperation = 'source-over'
+  c.drawImage(dst.canvas, Math.round(x) - 32, y - 55)
+}
 function marker({ rect }: Brush, x: number, y: number, color: string) {
   rect(x - 7, y, 15, 4, '#13162d')
   for (let j = 0; j < 4; j++) {
@@ -28,7 +52,7 @@ function glow({ rect }: Brush, x: number, y: number, w: number, color: string) {
   rect(x - w, y - 2, w * 2 + 1, 5, shadow)
   rect(x - w + 3, y - 4, w * 2 - 5, 2, color)
   rect(x - w + 3, y + 3, w * 2 - 5, 2, color)
-  for (const i of [-1, 1]) rect(x + i * w - 1, y - 2, 3, 5, color)
+  for (const i of sides) rect(x + i * w - 1, y - 2, 3, 5, color)
 }
 export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) {
   const { rect, draw, c } = b,
@@ -51,10 +75,10 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   const signal = highlight(r, context(r))
   const street = outdoors(r)
   const outsideAir = street || r.zone === 'park' || r.zone === 'garden' || r.zone === 'mcd' || r.zone === 'mck'
-  const px = p.x
+  const px = Math.round(p.x)
   const tx = target.x
   const targetX = Math.max(view + 18, Math.min(view + 429, tx))
-  const project = (y: number) => (street ? streetY(y) : Math.round(y))
+  const project = street ? streetY : Math.round
   const py = project(p.y)
   const ty = project(target.y)
   const available = signal === 'ready'
@@ -63,7 +87,7 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
   const open = mark ? doorOpen(r) : r.zone === 'bus' ? busHere(r) : vehicle && trainHere(r)
   const shade = available || open ? '#78ffb5' : '#ffce38'
   if (vehicle && r.zone !== 'car') {
-    for (const i of [-1, 1]) {
+    for (const i of sides) {
       rect(targetX + i * 13 - 3, ty - 1, 7, 3, '#201c37')
       rect(targetX + i * 13 - 2, ty, 5, 1, shade)
     }
@@ -76,13 +100,20 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     marker(b, seat.x + carOrigin(r), 62 + bob, '#78ffb5')
   const bike = riskZone(r)
   actors.length = 0
-  for (const person of r.people) if (person.x > view - 22 && person.x < view + 470) actors.push(person)
+  let crowded = false
+  for (const person of r.people)
+    if (person.x > view - 22 && person.x < view + 470) {
+      actors.push(person)
+      if (Math.abs(person.x - px) < 14) {
+        const gap = project(person.y) - py
+        if (gap > 0 && gap < 17) crowded = true
+      }
+    }
   actors.sort(byFeet)
   // Подмешиваем героя и самокатчика в порядок по ступням без записи в объекты поездки.
   let k = 0,
     heroY = py,
     scooterY = bike && !bike.warning ? streetY(bike.y) : Infinity
-  let crowded = false
   while (k < actors.length || heroY !== Infinity || scooterY !== Infinity) {
     const next = actors[k]
     const nextY = next ? project(next.y) : Infinity
@@ -91,7 +122,6 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
     const rider = !a && scooterY === y
     if (a) {
       k++
-      if (y > py && y - py < 16 && Math.abs(a.x - px) < 14) crowded = true
     } else if (rider) scooterY = Infinity
     else heroY = Infinity
     const x = Math.round(a ? a.x : rider ? bike!.x : px)
@@ -124,17 +154,13 @@ export function paint(b: Brush, r: Run, calm: boolean, equipped: number[] = []) 
       if (a.told || a.yielding > 45) marker(b, x, y - 46, '#68f3bc')
     } else {
       if (!r.comfort && signal === 'away') glow(b, x, y, 9, '#fff6db')
-      protagonist(b, r, x, y, p.dir < 0 ? -1 : 1, t, outsideAir, equipped)
+      const target = crowded ? (figure ??= layer()) : b
+      if (crowded) target.c.clearRect(0, 0, 64, 64)
+      protagonist(target, r, crowded ? 32 : x, crowded ? 55 : y, p.dir < 0 ? -1 : 1, t, outsideAir, equipped)
+      if (crowded) c.drawImage(target.c.canvas, x - 32, y - 55)
     }
   }
-  if (crowded) {
-    const line = py - (r.hero === 'tima' ? 33 : 39)
-    for (let d = -1; d <= 1; d += 2) {
-      rect(px + d * 10 - 1, line, 3, 7, '#21192c')
-      rect(px + d * 10, line, 1, 6, '#ffe584')
-      rect(px + d * 8 - 2, line, 5, 1, '#ffe584')
-    }
-  }
+  if (crowded && figure) contour(c, figure.c.canvas, px, py)
   marker(
     b,
     px,

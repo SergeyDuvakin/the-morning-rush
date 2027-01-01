@@ -5,7 +5,7 @@ import { standingFrame } from './baggage'
 import { gear } from './gear'
 import { passengers, phase, stride, rearPose, type WalkView } from './gait'
 import { bob, fit, seasonal, luggage } from './wardrobe'
-import { grip, seatedFeet } from './bench'
+import { grip, seated } from './bench'
 
 const idle = ['idle_0', 'idle_1', 'idle_2'] as const
 const dark = '#1a1626'
@@ -49,23 +49,10 @@ export function protagonist(
   const step = moving ? phase(r.extra.stride) : -1
   let lean = 0,
     top = y - 44
+  // Направление контакта задано сиденьем и поручнем, включая вещи и лицо.
+  if (sit || holding) d = 1
   if (sit) {
-    const f = frame('heroes', name + '_sit_0')
-    // Таз на подушке. Убираем стоячие ступни и сохраняем родной предмет на коленях.
-    const height = r.hero === 'tima' ? 41 : 38
-    b.c.drawImage(f.img, f.x, f.y, 32, height, x - 16, top - 7, 32, height)
-    seatedFeet(b, x, y - 4, r.hero)
-    if (
-      r.hero === 'baba' ||
-      r.hero === 'kostya' ||
-      r.hero === 'tima' ||
-      r.hero === 'lena' ||
-      r.hero === 'gena'
-    ) {
-      const from = r.hero === 'baba' ? 13 : r.hero === 'tima' ? 12 : r.hero === 'lena' ? 14 : 15
-      const w = r.hero === 'kostya' ? 11 : 7
-      b.c.drawImage(f.img, f.x + from, f.y + 34, w, 10, x + from - 16, top + 27, w, 10)
-    }
+    seated(b, x, y, r.hero)
     top--
   } else if (moving) {
     stride(b, name, x, y, d < 0, step, fast, view)
@@ -88,14 +75,24 @@ export function protagonist(
     const source = frame('heroes', name + '_' + pose)
     const lift = top - (y - 44)
     if (view === 'up') rearPose(b, source, r.hero, x, y, lean, lift)
+    else if (holding) grip(b, x, y, r.hero, standingFrame(source, r.hero, lift))
     else
       b.drawFrame(pose.startsWith('idle') ? standingFrame(source, r.hero, lift) : source, x - 16, y - 44, d < 0)
-    if (holding) grip(b, x, y, r.hero)
+  }
+  if (view !== 'up' && !equipped.includes(5) && (sit || holding || (!moving && !pushing && r.crush < 30))) {
+    const body = fit[r.hero]
+    const blink = t > 0 && (t + body.hat * 13 + body.eyes) % 237 < 6
+    if (r.asleep || blink) {
+      // Закрываются обе строки глаза. Оправа Кости и наушники Вари остаются на месте.
+      const eye = top + body.eyes,
+        first = r.hero === 'kostya' ? -2 : body.offset - 1
+      for (let i = 0; i < 2; i++) {
+        const u = first + i * (r.hero === 'kostya' ? 4 : 3)
+        const left = x + (d < 0 ? -u - 2 : u)
+        if (r.hero !== 'kostya') b.rect(left, eye, 2, 1, body.skin)
+        b.rect(left, eye + 1, 2, 1, dark)
+      }
+    }
   }
   gear(b, r, equipped, x, top, d, lean, step, fast, street, view === 'up', !t)
-  if (sit && r.asleep && !equipped.includes(5)) {
-    const eye = top + fit[r.hero].eyes + 1
-    b.rect(x - 1, eye, 2, 1, dark)
-    b.rect(x + 2, eye, 2, 1, dark)
-  }
 }

@@ -6,7 +6,7 @@ import { asForecast, laneY, season } from '../sim/timetable'
 import { frame, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { riskZone } from '../sim/pressure'
-import { busMotion, liftHere, railMotion } from '../sim/city'
+import { busMotion, liftStatus, railMotion } from '../sim/city'
 const navy = '#1b243d',
   mint = '#71ffbd',
   gold = '#ffd25d',
@@ -166,9 +166,16 @@ export function otherScene(b: Brush, r: Run, t: number) {
     }
     for (let j = 0; j < 7; j++) for (let i = 0; i < 29; i++) rect(j * 66 - i, 94 + i * 2, 43, 2, '#aee7e718')
     rect(268, 37, 67, 62, navy)
-    rect(271, 52, 61, 44, liftHere(r) ? '#f6c68b' : '#9fafc2')
-    if (!liftHere(r)) rect(301, 52, 2, 44, navy)
-    sign(liftHere(r) ? 'ЛИФТ  ↑' : 'ЛИФТ', 274, 38, 53, navy, liftHere(r) ? mint : gold)
+    const lift = liftStatus(r)
+    rect(271, 52, 61, 44, lift.open ? '#f6c68b' : '#9fafc2')
+    if (!lift.open) {
+      rect(301, 52, 2, 44, navy)
+      rect(273, 52, 2, 43, '#daeaf5')
+      rect(304, 52, 2, 43, '#daeaf5')
+      rect(329, 52, 3, 44, '#526079')
+      for (let i = 0; i < 14; i++) rect(335, 92 - i * 3, 4, 2, i === lift.floor - 1 ? gold : navy)
+    }
+    sign(lift.open ? 'ЛИФТ ↑' : 'ЛИФТ ' + lift.floor + '↓', 269, 38, 64, navy, lift.open ? mint : gold)
     for (let j = 0; j < 7; j++) rect(350 + j * 8, 162 - j * 6, 56 - j * 8, 6, j % 2 ? '#435067' : '#727f92')
     sign(e.stairs ? 'ЭТАЖ  ' + e.floor : 'ЛЕСТНИЦА', 337, 104, 75)
     draw('ch', 'guard_idle_0', 115, 75)

@@ -1,47 +1,66 @@
+import { bridgeSeconds } from './rules'
 import type { Run } from './model'
 import type { RouteId, Zone } from '../content/catalog'
-type Fork = { zone: Zone; options: [string, string]; result: [string, string] }
+type Fork = { zone: Zone; preview: string; options: [string, string]; result: [string, string] }
 const choices: Record<RouteId, Fork> = {
   R01: {
+    preview: 'У поручня или в хвосте',
     zone: 'platform',
     options: ['Поручень рядом', 'В хвост · тише'],
     result: ['У поручня тесно', 'В хвосте свободнее · до двери дальше']
   },
   R02: {
+    preview: 'К кассе или в тихий зал',
     zone: 'street1',
     options: ['Ближе к кассе', 'Боковой · тише'],
     result: ['Касса близко · час пик', 'Малый зал · касса справа']
   },
   R03: {
+    preview: 'Сквозь арку или рынок',
     zone: 'car',
     options: ['Арка ↑ · тесно', 'Рынок ↓ · крюк'],
     result: ['Арка · сверху, сквозь толпу', 'Рынок · снизу, до поезда дальше']
   },
   R04: {
+    preview: 'Выйти во дворе или у метро',
     zone: 'bus',
     options: ['До метро', 'Двор · на 2 с раньше'],
     result: ['Метро · до кассы близко', 'Двор · к кассе через очередь']
   },
   R05: {
+    preview: 'Лифт или 14 этажей пешком',
     zone: 'street2',
     options: ['Ждать лифт', 'Пешком · 14 эт.'],
     result: ['Покажи пропуск · лифт сверху', 'Покажи пропуск · лестница внизу']
   },
   R06: {
+    preview: 'Левый вагон ближе к МЦК',
     zone: 'platform',
     options: ['Ближний вагон', 'К переходу ←'],
     result: ['К переходу через зал', 'Из левого вагона ближе на МЦК']
   },
   R07: {
+    preview: 'Контролёр или общая очередь',
     zone: 'street1',
     options: ['Общая очередь', 'У контролёра'],
     result: ['Валидатор у платформы', 'Проверка у входа · поезд через 5 с']
   },
   R08: {
+    preview: 'Мост за ' + bridgeSeconds + ' с или пересадка',
     zone: 'car',
-    options: ['Вторая линия', 'Мост · 35 с'],
+    options: ['Вторая линия', 'Мост · ' + bridgeSeconds + ' с'],
     result: ['На второй поезд через переход', 'Мост к МЦК · без второго поезда']
   }
+}
+export const routePreview = (id: RouteId) => choices[id].preview
+export function selectedPath(r: Run) {
+  if (!r.extra.fork) return ''
+  const choice = choices[r.route].options[r.extra.fork - 1]!
+  if (r.route === 'R05' && r.status === 'office')
+    return choice + ' · финиш ' + (r.extra.stairs ? 'пешком' : 'на лифте')
+  if (via(r, 'R06') && r.index > r.plan.indexOf('car'))
+    return choice + ' · ' + (r.extra.shortExit ? 'короткий выход' : 'через зал')
+  return choice
 }
 export function fork(r: Run) {
   if (

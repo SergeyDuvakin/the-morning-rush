@@ -10,7 +10,13 @@ const responses = [
   'ПОАККУРАТНЕЕ!',
   'ОЙ! ПРОХОДИТЕ!',
   'УСТУПИТЕ МЕСТО?',
-  'СПАСИБО!'
+  'СПАСИБО!',
+  'ДЕРЖУСЬ! ПРОХОДИ!',
+  'Я ПРОСНУЛСЯ! ИДИ!',
+  'НАШИ ТУТ! ПРОХОДИ!',
+  'ВТОРАЯ! ТЕБЕ СЮДА!',
+  'ЗА МНОЙ! СВЕРХУ!',
+  'ЗА МНОЙ! СНИЗУ!'
 ]
 export function speech({ rect, sign }: Brush, r: Run, x: number, y: number, line: number | string) {
   const text = typeof line === 'string' ? line : responses[line]!
@@ -21,7 +27,7 @@ export function speech({ rect, sign }: Brush, r: Run, x: number, y: number, line
   let left = Math.round(clamp(x - width / 2, edge + 5, edge + 443 - width))
   let top = clamp(Math.round(y) - 21, r.zone === 'car' ? 48 : 39, 130)
   if (
-    r.zone === 'car' &&
+    (r.zone === 'car' || r.zone === 'transfer') &&
     actor.y - 62 < top + 17 &&
     actor.y - 16 > top &&
     left < actor.x + 15 &&

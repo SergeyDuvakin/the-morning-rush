@@ -1,8 +1,10 @@
 import { type Run, seat, pole } from '../sim/model'
-import { stride, phase } from './gait'
+import { spriteName, type HeroId } from '../content/catalog'
+import { stride, phase, styles } from './gait'
+import { baggage } from './baggage'
 import { fit } from './wardrobe'
 import { ready } from '../sim/goals'
-import { type Brush, frame, brush } from './art'
+import { type Brush, type Frame, frame, brush } from './art'
 
 const ink = '#1c1c37',
   mint = '#7fffc1'
@@ -82,28 +84,74 @@ function seats(b: Brush, middle: string) {
   rect(pole.x + 7, 116, 8, 2, ink)
 }
 
-export function grip({ rect }: Brush, x: number, y: number, hero: Run['hero']) {
-  const actor = fit[hero]
-  const shoulder = y - 44 + actor.eyes + 8
-  const reach = shoulder - 4
-  rect(x + 4, shoulder - 2, 7, 5, ink)
-  rect(x + 4, shoulder - 1, 6, 3, actor.sleeve)
-  rect(x + 8, reach, 4, 7, ink)
-  rect(x + 9, reach, 2, 6, actor.sleeve)
-  rect(x + 8, reach - 2, 7, 5, ink)
-  rect(x + 9, reach - 1, 5, 3, actor.skin)
-  rect(x + 10, reach, 3, 1, '#955f48')
-  rect(x + 9, reach - 1, 2, 1, '#fff0c8')
+// Положение сустава в исходнике, высота хвата от строки глаз, ширина руки,
+// начало коленей и подвижная часть предмета на коленях (x, y, w, h).
+type Support = {
+  shoulder: number
+  reach: number
+  width: number
+  cut: number
+  lap?: readonly [number, number, number, number]
 }
-export function seatedFeet({ rect }: Brush, x: number, y: number, hero: Run['hero']) {
-  const tint =
-    hero === 'lena' ? '#9a4240' : hero === 'gena' ? '#39458a' : hero === 'baba' ? '#593654' : '#353559'
-  const knee = hero === 'tima' ? y - 9 : y - 11
-  for (let u = x - 6; u <= x + 1; u += 7) {
-    rect(u, knee, 7, 9, ink)
-    rect(u + 1, knee + 1, 5, 5, tint)
-    rect(u + 1, knee + 1, 5, 1, '#bfc4db66')
-    rect(u, knee + 7, 7, 3, ink)
-    rect(u + 1, knee + 9, 6, 1, hero === 'lena' ? '#ea6b48' : '#e2d6c6')
+const support: Record<HeroId, Support> = {
+  serega: { shoulder: 4, reach: 3, width: 3, cut: 37 },
+  baba: { shoulder: 4, reach: 6, width: 3, cut: 39, lap: [13, 39, 7, 7] },
+  varya: { shoulder: 4, reach: 4, width: 3, cut: 37 },
+  rustam: { shoulder: 5, reach: 3, width: 3, cut: 37 },
+  lena: { shoulder: 4, reach: 5, width: 3, cut: 38, lap: [14, 38, 5, 3] },
+  gena: { shoulder: 6, reach: 2, width: 5, cut: 37, lap: [14, 37, 5, 2] },
+  kostya: { shoulder: 5, reach: 4, width: 3, cut: 37, lap: [11, 37, 10, 4] },
+  tima: { shoulder: 3, reach: 5, width: 2, cut: 40 }
+}
+// Корпус с открытым ноутбуком занимает место кисти на поручне.
+// У Кости используем фронтальный хват из той же позы, что на коленях.
+export function grip({ rect, c, drawFrame }: Brush, x: number, y: number, hero: HeroId, source: Frame) {
+  if (hero === 'kostya') {
+    const f = frame('heroes', spriteName(hero) + '_sit_0')
+    c.drawImage(f.img, f.x, f.y + 6, 32, 35, x - 16, y - 44, 32, 35)
+    c.drawImage(source.img, source.x, source.y + 35, 32, 9, x - 16, y - 9, 32, 9)
+  } else drawFrame(source, x - 16, y - 44)
+  const actor = fit[hero],
+    pose = support[hero]
+  const shoulder = y - 44 + actor.eyes + 8
+  const palm = shoulder - 8 + pose.reach
+  const elbow = x + 8,
+    h = pose.width,
+    start = x + pose.shoulder
+  // Плечо опускается к локтю. Кисть огибает трубу в x + 10 независимо от роста.
+  rect(start - 1, shoulder - 2, elbow - start + 4, h + 2, ink)
+  rect(elbow - 1, palm, h + 2, shoulder - palm + h + 1, ink)
+  rect(start, shoulder - 1, elbow - start + 2, h, actor.sleeve)
+  rect(elbow, palm + 1, h, shoulder - palm + h - 1, actor.sleeve)
+  rect(elbow, shoulder + h - 2, h, 1, '#291e394d')
+  rect(x + 8, palm - 2, 6, 6, ink)
+  rect(x + 9, palm - 1, 4, 4, actor.skin)
+  rect(x + 11, palm + 1, 2, 1, '#955f48')
+  rect(x + 9, palm - 1, 1, 2, '#fff0c8')
+}
+export function seated({ rect, c }: Brush, x: number, y: number, hero: HeroId) {
+  const name = spriteName(hero),
+    f = frame('heroes', name + '_sit_0')
+  const { cut, lap } = support[hero]
+  const top = y - 51
+  c.drawImage(f.img, f.x, f.y, 32, cut, x - 16, top, 32, cut)
+  const [, shadow, light, sole] = styles[name]!
+  const knee = top + cut - 1
+  const soleY = y - (hero === 'tima' ? 4 : hero === 'baba' ? 5 : 3)
+  for (let foot = 0; foot < 2; foot++) {
+    const u = x - 6 + foot * 7
+    rect(u, knee, 7, soleY - knee, ink)
+    rect(u + 1, knee + 1, 5, soleY - knee - 3, shadow)
+    rect(u + 1, knee + 1, 5, 2, light)
+    rect(u + 1, knee + 1, 4, 1, '#ffffff33')
+    rect(u, soleY - 3, 8, 3, ink)
+    rect(u + 1, soleY - 2, 6, 1, shadow)
+    rect(u + 1, soleY - 1, 6, 1, sole)
+  }
+  if (hero === 'tima') {
+    baggage(c, hero, x, knee + 1)
+  } else if (lap) {
+    const [u, v, w, h] = lap
+    c.drawImage(f.img, f.x + u, f.y + v, w, h, x - 16 + u, top + v, w, h)
   }
 }

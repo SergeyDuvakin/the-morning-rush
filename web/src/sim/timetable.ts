@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { currentPlan, type ScheduledPlan } from './rules'
 import { journeys, routes, routeNumber, station, type Zone, type RouteId } from '../content/catalog'
 type Run = {
   schedule?: Timetable | undefined
@@ -101,11 +102,18 @@ const active: Record<RouteId, number> = {
   R07: 84,
   R08: 115
 }
-export function allowance(id: RouteId, day: number) {
+const reserveByMorning = [21, 6, 0, 2, 9] as const
+export function allowance(id: RouteId, day: number, version: ScheduledPlan = currentPlan) {
   const age = Math.max(0, day - routes[id].days - 1)
-  return [21, 6, 0, 2, 9][age % 5]!
+  const index = age % reserveByMorning.length
+  return version >= 7 && id !== 'R01' && index === 2 ? 2 : reserveByMorning[index]!
 }
-export function planDay(route: RouteId, day: number, seed: number, version: 2 | 3 | 4 | 5 | 6 = 6): Timetable {
+export function planDay(
+  route: RouteId,
+  day: number,
+  seed: number,
+  version: ScheduledPlan = currentPlan
+): Timetable {
   const n = routeNumber(route),
     path = journeys[route],
     budget = routes[route]
@@ -177,7 +185,10 @@ export function planDay(route: RouteId, day: number, seed: number, version: 2 | 
     // Сохраняем прежний генератор и бюджет для продолжения планов 1–5.
     const scheduled = service.reduce((total, stage) => total + (stage.stops.length ? stage.wait : 0), 0)
     const minimum = service.reduce((total, stage) => total + stage.minimum + stage.wait, 0)
-    const timed = Math.max(Math.ceil(minimum * reserve), scheduled + active[route] + allowance(route, day))
+    const timed = Math.max(
+      Math.ceil(minimum * reserve),
+      scheduled + active[route] + allowance(route, day, version)
+    )
     return {
       forecast,
       news,

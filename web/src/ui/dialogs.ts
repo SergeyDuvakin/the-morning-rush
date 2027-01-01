@@ -1,5 +1,6 @@
 import { incline } from '../sim/space'
 import { paceResult } from '../sim/pace'
+import { selectedPath } from '../sim/forks'
 import { taskReason } from '../domain/task'
 import { btn, box, stars } from './cards'
 import type { Profile, Receipt } from '../domain/profile'
@@ -195,6 +196,7 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
   )
 }
 export function details(r: Run, p: Profile, receipt: Receipt) {
+  const path = selectedPath(r)
   const t = r.tally
   const pace = paceResult(r)
   return box(
@@ -210,6 +212,7 @@ export function details(r: Run, p: Profile, receipt: Receipt) {
           timeText(pace.limit) +
           (pace.met ? ' · Темп выдержан ✓' : ' · Улучши на ' + (pace.time - pace.limit) + ' с')
         : '') +
+      (path ? '</p><p>Выбор · ' + path : '') +
       '</p><p>Просьбы · ' +
       t.asked +
       ' &nbsp; Толчки · ' +

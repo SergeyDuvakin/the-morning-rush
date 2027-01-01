@@ -6,7 +6,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 if (fs.existsSync('.playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.playwright')
 const { chromium } = await import('playwright')
-// Публичные сборки из истории main в порядке версий α1…α11.
+// Публичные сборки из истории main в порядке версий α1…α12.
 const releases = [
   '9237a4117b03f43c601638d219cb27b91065920b',
   '8c8587bd73823ea691d24176658036c32fc6e709',
@@ -18,12 +18,22 @@ const releases = [
   '864219f6a93259bcdc5d77f2c66ce10484a79755',
   '021140db9edc0ddb3327ed04dd96a3025cbe04ce',
   '63658a27f5c8e92078bc0f481b0929efcfe567a9',
-  '463fb0f07bc926e7f99ffdbbd3c8d9e1b6608f25'
+  '463fb0f07bc926e7f99ffdbbd3c8d9e1b6608f25',
+  '782bce36e70308181ea6620ccb94100a2ccb8391'
 ]
+if (process.argv.includes('--all')) {
+  const version = JSON.parse(fs.readFileSync('package.json')).version
+  const next = Number(version.split('-alpha.')[1])
+  assert.equal(releases.length, next - 1, 'Нужны все предыдущие публикации')
+  assert.equal(new Set(releases).size, releases.length, 'Повтор публикации')
+  for (let i = 1; i <= releases.length; i++)
+    execFileSync(process.execPath, [process.argv[1], '--alpha' + i], { stdio: 'inherit' })
+  process.exit(0)
+}
 const alpha = Number(process.argv.find((arg) => arg.startsWith('--alpha'))?.slice(7) ?? 2)
 const old = releases[alpha - 1]
 assert(old, 'Неизвестная версия для проверки обновления')
-const compatible = alpha >= 6
+const compatible = alpha >= 13
 const origin = 'http://127.0.0.1:5194',
   base = '/the-morning-rush/',
   url = origin + base
@@ -49,6 +59,9 @@ const original = bundle((name) =>
   execFileSync('git', ['-c', 'safe.directory=' + process.cwd().replaceAll('\\', '/'), 'show', old + ':' + name])
 )
 const next = bundle((name) => fs.readFileSync('dist/' + name))
+assert.equal(original.version, '5.0.0-alpha.' + alpha, 'Неверная исходная публикация')
+assert.equal(next.version, JSON.parse(fs.readFileSync('package.json')).version, 'Устаревшая сборка')
+console.log(original.version, '→', next.version, '·', old)
 let served = original
 const server = createServer((req, res) => {
   if (req.url === '/monitor') {
@@ -168,7 +181,7 @@ try {
   await tap(upgraded, 'erase')
   await upgraded.locator('[data-id=start]').waitFor()
   const current = await start(upgraded, true)
-  assert.equal(current.run.planVersion, 6)
+  assert.equal(current.run.planVersion, 7)
   assert.equal(current.run.extra.briskSteps, true)
   const rollback = await update(upgraded, original)
   if (compatible) {
@@ -188,7 +201,7 @@ try {
   assert.deepEqual(current.wallet, after.wallet)
   console.log(
     compatible
-      ? 'Compatible plan 6 restored both ways OK'
+      ? 'Compatible plan 7 restored both ways OK'
       : 'Older client refuses the newer plan without overwriting it. Reinstall and resume OK'
   )
 } finally {

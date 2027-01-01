@@ -1,4 +1,6 @@
 import { entrance } from './forks'
+import { currentPlan } from './rules'
+import { meetAgain } from './encounters'
 import { extension, incline } from './space'
 import { planDay } from './timetable'
 import { journeys, taskFor, lessons, type RouteId, type Zone, type HeroId } from '../content/catalog'
@@ -12,6 +14,7 @@ export function arrive(r: Run, index: number) {
   r.extra.speaker = r.extra.offer = null
   r.extra.stride = r.extra.walking = 0
   r.extra.helped = r.extra.escort = false
+  delete r.extra.passage
   r.extra.view = null
   r.focus = null
   r.elapsed = 0
@@ -54,6 +57,7 @@ export function arrive(r: Run, index: number) {
   })
   entrance(r)
   populate(r)
+  meetAgain(r)
 }
 export const duration = (route: RouteId, seed: number, day = 1) => planDay(route, day, seed).seconds
 export function createRun(
@@ -86,7 +90,7 @@ export function createRun(
     hero,
     route,
     plan,
-    planVersion: schedule ? 6 : 1,
+    planVersion: schedule ? currentPlan : 1,
     schedule,
     total,
     left: total,

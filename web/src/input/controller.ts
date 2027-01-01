@@ -1,6 +1,17 @@
 import { type Input, round } from '../sim/model'
 const keys = ['KeyA', 'KeyS', 'KeyD', 'KeyW', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+type Axis = 'x' | 'y' | 0
+// Между двумя порогами сохраняется направление текущего жеста.
+export function axisLock(last: Axis, x: number, y: number): Axis {
+  const u = Math.abs(x),
+    v = Math.abs(y)
+  if (u * u + v * v < 0.14 * 0.14) return 0
+  if (v < (last === 'x' ? 0.28 : 0.18) * u) return 'x'
+  if (u < (last === 'y' ? 0.28 : 0.18) * v) return 'y'
+  return 0
+}
 export class Controller {
+  private axis: Axis = 0
   private held = new Set<string>()
   private stick = -1
   private pad?: HTMLElement
@@ -140,12 +151,14 @@ export class Controller {
     this.x = round((rotated ? dy : dx) / len)
     this.y = round((rotated ? -dx : dy) / len)
     // Небольшой уход пальца поперёк прямого хода не срывает движение по полосе.
-    if (Math.abs(this.y) < 0.18 * Math.abs(this.x)) this.y = 0
-    if (Math.abs(this.x) < 0.18 * Math.abs(this.y)) this.x = 0
+    this.axis = axisLock(this.axis, this.x, this.y)
+    if (this.axis === 'x') this.y = 0
+    if (this.axis === 'y') this.x = 0
     const knob = target.querySelector<HTMLElement>('i')!
     knob.style.transform = 'translate(' + this.x * travel + 'px,' + this.y * travel + 'px)'
   }
   private center() {
+    this.axis = 0
     const base = this.root.querySelector<HTMLElement>('[data-control=stick]')
     if (base && this.stick >= 0 && base.hasPointerCapture(this.stick)) base.releasePointerCapture(this.stick)
     this.x = this.y = 0

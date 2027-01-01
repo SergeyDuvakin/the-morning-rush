@@ -1,4 +1,5 @@
 import { via } from './forks'
+import { inputWindow, walkToMetroTicks } from './rules'
 import { interaction, encounterStep, encounter } from './encounters'
 import { shortRide, onBus, busAge, rideLength, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
@@ -41,7 +42,14 @@ export function serviceMotion(
 export const busMotion = (r: Run) => serviceMotion(r.elapsed, 480, 195, 170, 345, 265)
 export const railMotion = (r: Run) => serviceMotion(r.elapsed, 720, 300, 256, 475, 690)
 export const busHere = (r: Run) => busMotion(r).open
-export const liftHere = (r: Run) => r.elapsed % 600 >= 390
+const liftCycle = 600,
+  descent = 390
+const liftWait = (r: Run) => Math.max(0, descent - (r.elapsed % liftCycle))
+export const liftHere = (r: Run) => !liftWait(r)
+export function liftStatus(r: Run) {
+  const wait = liftWait(r)
+  return { open: !wait, wait, seconds: Math.ceil(wait / 60), floor: 1 + Math.ceil((13 * wait) / descent) }
+}
 export const trainHere = (r: Run) => railMotion(r).open
 export const railTrip = (r: Run) => r.plan[r.index - 1] === 'mcd' || r.plan[r.index - 1] === 'mck'
 export function cityGoal(r: Run) {
@@ -101,8 +109,7 @@ export function otherAction(r: Run) {
   return ''
 }
 export function otherHint(r: Run) {
-  const e = r.extra,
-    t = r.elapsed
+  const e = r.extra
   switch (r.zone) {
     case 'bus':
       if (onBus(r)) {
@@ -137,11 +144,10 @@ export function otherHint(r: Run) {
           : 'Поезд через ' + Math.ceil(railMotion(r).wait / 60) + ' с'
     case 'office':
       if (!e.pass) return 'Покажи пропуск у стойки'
-      if (via(r, 'R05') && !e.stairs) return 'К лестнице справа внизу ↓'
       if (e.stairs) return 'Этаж ' + e.floor + '/14 · силы ' + e.floorsEnergy + '% · вперёд →'
       return liftHere(r)
-        ? 'Заходи в лифт сверху'
-        : 'Лифт через ' + Math.ceil((390 - (t % 600)) / 60) + ' с · внизу лестница'
+        ? 'Лифт открыт ↑ · лестница ↓'
+        : 'Лифт через ' + liftStatus(r).seconds + ' с ↑ · лестница ↓'
     case 'street2':
       return near(r, kiosk) && otherAction(r) ? 'Кофе · 3 монеты, ускорение 6 с' : ''
     case 'car':
@@ -162,7 +168,8 @@ export function otherHint(r: Run) {
 }
 function timedEntry(r: Run, pressed: boolean, motion: { open: boolean; wait: number }, inside: boolean) {
   if (!inside) r.buffer = 0
-  if (inside && pressed && !motion.open && motion.wait <= 6) r.buffer = r.elapsed + motion.wait + 1
+  if (inside && pressed && !motion.open && motion.wait <= inputWindow(r.planVersion))
+    r.buffer = r.elapsed + motion.wait + 1
   return motion.open && (pressed || r.buffer > r.elapsed)
 }
 export function cityStep(r: Run, a: string, note: (text: string) => void, fine: (n: number) => void) {
@@ -215,7 +222,8 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         r.spent.coins += 8
         return true
       }
-      if (a === 'В автобус' && !busHere(r) && busMotion(r).wait > 6) note('Подожди автобус')
+      if (a === 'В автобус' && !busHere(r) && busMotion(r).wait > inputWindow(r.planVersion))
+        note('Подожди автобус')
       if (timedEntry(r, a === 'В автобус', busMotion(r), near(r, stop))) {
         if (r.planVersion < 4) return true
         e.busStart = t + 1
@@ -233,7 +241,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         break
       }
       if (p.x >= 385 && p.y > 148) {
-        if (!e.waiting) e.waiting = r.planVersion >= 4 ? 810 : 360
+        if (!e.waiting) e.waiting = walkToMetroTicks(r.planVersion)
         note('Пешком · ещё ' + Math.ceil(e.waiting / 60) + ' с')
       }
       break
@@ -253,7 +261,11 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         e.validated = true
         note('Билет подтверждён ✓')
       }
-      if ((a === 'Рискнуть' || a === 'Войти') && !trainHere(r) && railMotion(r).wait > 6)
+      if (
+        (a === 'Рискнуть' || a === 'Войти') &&
+        !trainHere(r) &&
+        railMotion(r).wait > inputWindow(r.planVersion)
+      )
         note('Поезд ещё не подошёл')
       if (timedEntry(r, a === 'Рискнуть' || a === 'Войти', railMotion(r), near(r, train))) {
         if (!e.validated) e.risk = true
@@ -292,15 +304,7 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
         note(via(r, 'R05') ? 'Лестница внизу · 14 этажей' : 'Коллега придержит лифт')
       }
       if (!e.pass) p.x = Math.min(p.x, 173)
-      if (
-        timedEntry(
-          r,
-          a === 'В лифт',
-          { open: liftHere(r), wait: 390 - (t % 600) },
-          e.pass && !e.stairs && near(r, lift, 22)
-        )
-      )
-        return true
+      if (timedEntry(r, a === 'В лифт', liftStatus(r), e.pass && !e.stairs && near(r, lift, 22))) return true
       if (a === 'Лестница') {
         e.stairs = true
         e.floor = 1

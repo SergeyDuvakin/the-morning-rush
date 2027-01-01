@@ -4,6 +4,7 @@ import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, o
 import { serviceHint, lineStop, stopInterval, stopOpens } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
 import { askedHint } from './pressure'
+import { passageHint } from './passage'
 import { station } from '../content/catalog'
 import {
   type Run,
@@ -157,15 +158,16 @@ export function instruction(r: Run) {
       (r.initial.tokens ? ' · жетон оплачен' : ' · жетон за 5 монет')
     )
   }
+  const warning = askedHint(r)
+  if (warning && (r.zone === 'street2' || r.zone === 'platform')) return warning
   if (r.notice && r.noticeUntil > r.tick && !(r.zone === 'car' && t >= doors(r) - 60)) return r.notice
   if (incline(r)) return stairHint(r)
   if (detour(r)) return lowerDetour(r) ? 'Ремонт · обойди снизу ↓' : 'Ремонт · обойди сверху ↑'
   if (r.zone === 'street1' && p.x < 42 && extension(r)) return 'Вдоль улицы к переходу →'
-  const warning = askedHint(r)
   if (warning) return warning
   const city = otherHint(r)
   if (city) return city
-  const train = serviceHint(r)
+  const train = (r.zone === 'car' && passageHint(r)) || serviceHint(r)
   if (train) return train
   if (r.zone === 'car' && r.mode !== 'quick' && !isLesson(r) && byDoor(r) && !doorOpen(r) && t < doors(r))
     return 'У двери · до выхода ' + Math.ceil((doors(r) - t) / 60) + ' с'

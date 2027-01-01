@@ -1,3 +1,4 @@
+import { passengerMass } from './rules'
 import { populationChange } from './forks'
 import { type Run, random } from './model'
 import { incline, extension } from './space'
@@ -110,7 +111,7 @@ export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 
       kind,
       lane,
       id: i,
-      mass: kind === 10 ? 1.6 : kind === 11 ? 0.8 : 1,
+      mass: passengerMass(kind),
       told: 0,
       yielding: 0
     })

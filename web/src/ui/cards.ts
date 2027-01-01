@@ -1,4 +1,5 @@
 import { paceLimit } from '../sim/pace'
+import { routePreview } from '../sim/forks'
 import { planDay, season, allowance } from '../sim/timetable'
 import { taskHint } from '../domain/task'
 import { dailyNews } from '../sim/pressure'
@@ -176,11 +177,12 @@ export function catalog(p: Profile) {
             '<small>' +
             (!open
               ? remaining(p, id)
-              : (current ? (p.run ? 'В пути' : 'Выбран') : p.seen.includes(id) ? 'Доступен' : 'Новый') +
-                ' · ' +
+              : routePreview(id) +
+                '<span class="range"> · ' +
                 timeText(d.min) +
                 '–' +
-                timeText(d.max)) +
+                timeText(d.max) +
+                '</span>') +
             '</small></span><i>' +
             (!open ? 'Закрыт' : current ? '✓' : '›') +
             '</i>',

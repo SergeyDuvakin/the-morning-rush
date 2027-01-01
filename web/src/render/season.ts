@@ -3,6 +3,24 @@ import { season } from '../sim/timetable'
 
 export type Season = ReturnType<typeof season>
 export const frost = '#e1f3fc'
+// Единые полосы рассвета для двух соседних участков, от зенита к горизонту.
+const dawn = {
+  Весна: ['#b79db2', '#f4bdab', '#ffe2b7', '#ac8190'],
+  Лето: ['#ed9180', '#ffb77d', '#ffdc99', '#c37f81'],
+  Осень: ['#cc7a7c', '#ffa86f', '#ffce8d', '#b06e71'],
+  Зима: ['#8788b7', '#e8a7ae', '#ffe4bd', '#998197'],
+  Дождь: ['#737da3', '#97afc4', '#d9d3ca', '#747e98']
+} as const
+export function skyline(rect: Brush['rect'], s: Season, rain: boolean, x = 0, width = 448, height = 207) {
+  const [high, mid, low, far] = dawn[rain ? 'Дождь' : s]
+  rect(x, 0, width, height, high)
+  rect(x, 13, width, 8, mid)
+  rect(x, 21, width, 60, low)
+  rect(x, 13, width, 3, high + '77')
+  rect(x, 21, width, 6, mid + 'aa')
+  rect(x, 27, width, 7, mid + '55')
+  return far
+}
 // Один набор материалов на сезон на всей открытой местности.
 export const seasons = {
   Весна: {

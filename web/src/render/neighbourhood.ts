@@ -2,23 +2,31 @@ import { type Brush } from './art'
 import { season, asForecast } from '../sim/timetable'
 import { camera } from '../sim/space'
 import { type Run } from '../sim/model'
-import { frost, seasons } from './season'
+import { frost, seasons, skyline } from './season'
 const ink = '#201d38',
   gold = '#ffd483'
 export function district({ rect, sign }: Brush, r: Run) {
   const n = Number(r.route.slice(-1)),
-    winter = season(r.dayId) === 'Зима'
+    s = season(r.dayId),
+    palette = seasons[s],
+    winter = s === 'Зима'
   // В этом квартале ориентиры находятся в глубине за площадью, до начала ремонта.
   const x = -256
   if (n === 2 || n === 6) {
-    rect(x, 16, 134, 85, n === 2 ? '#ffcd9b' : '#f8cb86')
+    skyline(rect, s, asForecast(r) === 'Дождь', x, 135, 94)
     for (let i = 0; i < 15; i++) {
       const y = 31 + ((i * 19) % 28)
-      rect(x + 9 * i, y, 9, 47, n === 2 ? '#84657c' : '#467060')
-      if (n === 6) rect(x + 9 * i - 3, y + 6, 10, 27, '#689052')
-      else for (let j = 0; j < 4; j++) rect(x + 9 * i + 3, y + 4 + j * 7, 3, 3, gold)
+      rect(x + 9 * i, y, 9, 47, n === 2 ? '#84657c' : palette.shadow)
+      if (n === 6) {
+        rect(x + 9 * i - 3, y + 6, 10, 27, palette.leaves)
+        rect(x + 9 * i - 2, y + 5, 7, 3, palette.tips)
+      } else for (let j = 0; j < 4; j++) rect(x + 9 * i + 3, y + 4 + j * 7, 3, 3, gold)
     }
-    rect(x, 69, 134, 27, n === 2 ? '#477896' : '#80a679')
+    rect(x, 69, 134, 27, n === 2 ? (winter ? '#8bafca' : '#477896') : palette.grass)
+    if (winter) {
+      rect(x, 67, 134, 3, frost)
+      for (let j = 0; j < 12; j++) rect(x + ((j * 19) % 120), 72 + ((j * 5) % 20), 9 + (j % 4), 2, frost)
+    }
     if (n === 2) {
       for (let i = 0; i < 36; i++) rect(x + ((i * 23) % 123), 69 + ((i * 7) % 23), 4 + (i % 7), 1, '#a4cdcc')
       rect(x + 20, 73, 43, 6, ink)
@@ -31,8 +39,15 @@ export function district({ rect, sign }: Brush, r: Run) {
       rect(x + 47, 89, 46, 5, '#866675')
       rect(x + 45, 82, 50, 4, '#b3d5cf')
       rect(x + 65, 62, 10, 20, '#5e657b')
-      for (let i = -19; i <= 19; i += 2) rect(x + 70 + i, 49 + (i * i) / 12, 2, 4, '#c4f4f4')
-      rect(x + 68, 45, 4, 19, '#bbe7ee')
+      if (winter) {
+        rect(x + 56, 60, 28, 5, ink)
+        rect(x + 55, 58, 29, 4, frost)
+        rect(x + 66, 54, 9, 6, frost)
+        rect(x + 46, 79, 49, 5, frost)
+      } else {
+        for (let i = -19; i <= 19; i += 2) rect(x + 70 + i, 49 + (i * i) / 12, 2, 4, '#c4f4f4')
+        rect(x + 68, 45, 4, 19, '#bbe7ee')
+      }
     }
     rect(x, 94, 134, 7, ink)
     rect(x, 94, 134, 2, '#efe5c2')

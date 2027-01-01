@@ -31,12 +31,12 @@ for (const f of entries()) {
 for (const f of Object.keys(files).filter((f) => f.startsWith('art/')))
   assert.equal(files[f].sha256, digest(fs.readFileSync('web/public/' + f)))
 const revision = digest(JSON.stringify(files)).slice(0, 16)
-if (!process.argv.includes('--check')) {
-  const git = (...args) =>
-    execFileSync('git', ['-c', 'safe.directory=' + process.cwd().replaceAll('\\', '/'), ...args], {
-      encoding: 'utf8'
-    }).trim()
-  const version = JSON.parse(fs.readFileSync('package.json')).version
+const git = (...args) =>
+  execFileSync('git', ['-c', 'safe.directory=' + process.cwd().replaceAll('\\', '/'), ...args], {
+    encoding: 'utf8'
+  }).trim()
+const version = JSON.parse(fs.readFileSync('package.json')).version
+if (!process.argv.includes('--check') && !process.argv.includes('--clean')) {
   const build = {
     version,
     commit: git('rev-parse', 'HEAD'),
@@ -47,16 +47,24 @@ if (!process.argv.includes('--check')) {
     files
   }
   fs.writeFileSync('dist/build.json', JSON.stringify(build, null, 2))
-  const worker = fs
+  fs.writeFileSync('dist/sw.js', workerFor(revision, files))
+}
+function workerFor(revision, files) {
+  return fs
     .readFileSync('tools/sw.js', 'utf8')
     .replace('__REVISION__', revision)
     .replace('/*assets*/[]', JSON.stringify([...Object.keys(files), 'build.json']))
-  fs.writeFileSync('dist/sw.js', worker)
 }
 const manifest = JSON.parse(read('build.json'))
+if (process.argv.includes('--clean')) {
+  assert.equal(manifest.dirty, false, 'Сборка с незаписанными изменениями')
+  assert.equal(git('status', '--porcelain'), '', 'Рабочая копия изменилась')
+  assert.equal(manifest.commit, git('rev-parse', 'HEAD'))
+  assert.equal(manifest.version, version)
+}
 assert.deepEqual(manifest.files, files)
 assert.equal(manifest.revision, revision)
-assert(read('sw.js').includes(revision))
+assert.equal(read('sw.js').toString(), workerFor(revision, files))
 let total = 0,
   gzip = 0
 for (const f of entries()) {

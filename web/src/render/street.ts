@@ -4,7 +4,7 @@ import { brush, type Brush } from './art'
 import { type Run } from '../sim/model'
 import { green, lightTime } from '../sim/traffic'
 import { boulevard } from './traffic'
-import { pavement, rooftop, frost, type Season } from './season'
+import { pavement, rooftop, frost, skyline, type Season } from './season'
 import { asForecast, season } from '../sim/timetable'
 
 const ink = '#201d38',
@@ -16,10 +16,7 @@ let cachedSeason: Season | undefined
 // Здания, проулок и швы мостовой строятся один раз на вариант освещения.
 function backdrop(b: Brush, first: boolean, rain: boolean, s: Season) {
   const { rect, sign } = b
-  const sky = rain ? ['#737da3', '#97afc4', '#d9d3ca'] : ['#ed9180', '#ffb77d', '#ffdc99']
-  rect(0, 0, 448, 207, sky[0]!)
-  rect(0, 20, 448, 40, sky[1]!)
-  rect(0, 37, 448, 34, sky[2]!)
+  const far = skyline(rect, s, rain)
   for (let i = 0; i < 5; i++) {
     const w = [7, 13, 17, 13, 7][i]!
     rect(212 - w / 2, 24 + i * 3, w, 3, rain ? '#edd3bd' : '#fff1c1')
@@ -33,8 +30,10 @@ function backdrop(b: Brush, first: boolean, rain: boolean, s: Season) {
       const x = 15 * i - 14 + layer * 7,
         y = 21 + layer * 11 + ((i * 19 + layer * 11) % 23)
       if (Math.abs(x - 210) < 16) continue
-      rect(x, y, 16, 55, layer ? '#92677d' : '#c37f81')
-      rect(x + 3, y - 3, 6, 3, layer ? '#92677d' : '#c37f81')
+      rect(x, y, 16, 55, layer ? '#92677d' : far)
+      rect(x + 3, y - 3, 6, 3, layer ? '#92677d' : far)
+      rect(x + 12, y, 4, 50, '#48345140')
+      if (s === 'Зима') rect(x, y, 12, 1, frost)
       for (let k = 0; k < 3; k++)
         for (let j = 0; j < 4; j++)
           rect(x + 2 + k * 5, y + 3 + j * 6, 2, 3, (i + j + k) % 4 ? '#ffc58866' : cream)
@@ -182,13 +181,14 @@ function entrance({ rect, sign }: Brush, r: Run) {
 
 // Первый квартал. Отдельные фасады и непрерывная мостовая с переходом на главную улицу.
 function block({ rect, sign }: Brush, first: boolean, rain: boolean, s: Season) {
-  rect(0, 0, 448, 163, rain ? '#7b849e' : '#ffb083')
-  rect(0, 28, 448, 45, rain ? '#b3b0ae' : '#ffdc9d')
+  const far = skyline(rect, s, rain)
   for (let i = 0; i < 19; i++) {
     const x = i * 24,
       y = 12 + ((i * 31) % 23)
-    rect(x, y, 23, 60, '#a57783')
-    rect(x + 2, y - 3, 6, 3, '#a57783')
+    rect(x, y, 23, 60, far)
+    rect(x + 2, y - 3, 6, 3, far)
+    rect(x + 18, y, 5, 60, '#48345140')
+    if (s === 'Зима') rect(x, y, 18, 1, frost)
     for (let k = 0; k < 12; k++) rect(x + 3 + (k % 4) * 5, y + 4 + Math.floor(k / 4) * 6, 2, 3, '#ffd7af')
   }
   for (const [x, w, top, wall] of [

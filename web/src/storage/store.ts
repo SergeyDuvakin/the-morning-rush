@@ -1,5 +1,6 @@
 import { currentBuild, fresh, profileSchema, type Profile } from '../domain/profile'
 import { migrate } from './migrate'
+import { currentPlan } from '../sim/rules'
 const key = 'profile'
 const bucket = 'snapshots'
 function database(name: string) {
@@ -27,7 +28,7 @@ function future(v: unknown) {
     return true
   const w = Reflect.get(v, 'week')
   return [Reflect.get(v, 'run'), Reflect.get(v, 'last'), Reflect.get(v, 'lesson'), w?.run].some((run) => {
-    return run && typeof run === 'object' && Number(run.planVersion) > 6
+    return run && typeof run === 'object' && Number(run.planVersion) > currentPlan
   })
 }
 export function parseProfile(data: unknown) {
