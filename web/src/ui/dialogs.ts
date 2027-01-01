@@ -1,6 +1,7 @@
 import { incline } from '../sim/space'
 import { paceResult } from '../sim/pace'
 import { selectedPath } from '../sim/forks'
+import { railEntry } from '../sim/rail-entry'
 import { laneY } from '../sim/timetable'
 import { taskReason } from '../domain/task'
 import { btn, box, stars } from './cards'
@@ -156,7 +157,9 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
     mck: r.extra.validated ? 'Вход в поезд справа.' : 'Сначала приложи билет к валидатору.',
     mcd: r.extra.validated
       ? 'Вход в поезд справа.'
-      : 'Приложи билет до посадки. Без билета рискуешь потерять 10 с.',
+      : railEntry(r).required
+        ? 'Покажи билет контролёру и дождись отметки.'
+        : 'Приложи билет до посадки. Без билета рискуешь потерять 10 с.',
     transfer: laneY(r) > 130 ? 'Обойди ремонт снизу и иди вправо.' : 'Обойди ремонт сверху и иди вправо.',
     street2: r.plan.includes('office') ? 'У вывески нажми «Войти в БЦ».' : 'Встань у вывески и нажми «В офис».',
     office: !r.extra.pass

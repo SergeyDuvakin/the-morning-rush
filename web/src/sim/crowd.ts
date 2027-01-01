@@ -12,6 +12,7 @@ import {
   onBus
 } from './space'
 import { needsDesk } from './goals'
+import { railEntry, railTarget, passingLane } from './rail-entry'
 import { crowdResistance } from './rules'
 import { settle } from './approach'
 import { laneY, asForecast } from './timetable'
@@ -137,8 +138,7 @@ function steer(r: Run, i: Input) {
   else if (z === 'car' && r.mode === 'tutorial') y = 117
   else if (z === 'shop') y = 160
   else if (z === 'park' || z === 'garden') y = 117
-  else if (z === 'mck' || z === 'mcd')
-    y = r.extra.validated ? 117 : r.route === 'R07' && r.extra.fork === 2 ? 162 : 127
+  else if (z === 'mck' || z === 'mcd') y = railTarget(r).y
   else if (z === 'bus') y = 117
   if (!y) return i
   return { x: i.x, y: clamp((y - p.y) / 22, -0.83, 0.83) }
@@ -189,7 +189,7 @@ export function crowd(r: Run, i: Input) {
   let n = 0
   for (const a of r.people)
     if (!a.yielding && Math.abs(p.x - a.x) < 18 && (p.x - a.x) ** 2 + (p.y - a.y) ** 2 < 324) n++
-  const anchored = settle(r, i)
+  const anchored = !!r.extra.inspection || settle(r, i)
   const intent = anchored ? { x: 0, y: 0 } : steer(r, i)
   const strength = Math.hypot(intent.x, intent.y),
     moving = strength > 0.14
@@ -251,6 +251,7 @@ export function crowd(r: Run, i: Input) {
       }
       // Продолжение края кассы плавно сводится к полу, без скачка цели у косяка.
       if (r.zone === 'gate') a.y = Math.max(a.y, 137 - Math.max(0, Math.abs(a.x - 135) - 27) * 1.1)
+      if (r.zone === 'mcd' && railEntry(r).required) a.y = Math.min(a.y, passingLane(a.x))
       smooth(r, a, i)
       if (r.zone === 'street1') sidewalk(r, a)
     }

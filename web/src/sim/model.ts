@@ -269,13 +269,9 @@ export const runSchema = checkpoint.refine(
         r.extra.readTicks !== undefined &&
         r.extra.readTicks >= (r.extra.reading?.used ?? 0) &&
         r.extra.readTicks <= Math.min(r.tick, (r.index + 1) * 2 * readingTicks))) &&
+    (!hasFlow(r.planVersion) || r.route !== 'R07' || !r.extra.fork) &&
     (r.extra.inspection === undefined ||
-      (hasFlow(r.planVersion) &&
-        r.route === 'R07' &&
-        r.extra.fork === 2 &&
-        r.zone === 'mcd' &&
-        !r.extra.validated &&
-        r.extra.inspection > 0)) &&
+      (hasFlow(r.planVersion) && r.zone === 'mcd' && !r.extra.validated && r.extra.inspection > 0)) &&
     (r.player.x >= 0 || (r.planVersion >= 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
     (!r.extra.busStart ||
       (r.planVersion >= 4 &&

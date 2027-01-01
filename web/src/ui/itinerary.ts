@@ -1,6 +1,7 @@
 import { incline, onBus } from '../sim/space'
 import { stairHint } from '../sim/steps'
 import { needsDesk } from '../sim/goals'
+import { railEntry } from '../sim/rail-entry'
 import { laneY } from '../sim/timetable'
 import { labels, lineName, routes, stages, station } from '../content/catalog'
 import type { Run } from '../sim/model'
@@ -66,6 +67,8 @@ export function resumeHint(r: Run) {
       return 'Автобус справа, такси слева.'
     case 'mcd':
     case 'mck':
+      if (railEntry(r).required && !r.extra.validated)
+        return r.extra.inspection ? 'Контролёр проверяет билет.' : 'Покажи билет контролёру перед посадкой.'
       return r.extra.validated ? 'Билет проверен, иди к поезду.' : 'Приложи билет перед посадкой.'
     case 'transfer':
       return laneY(r) > 130 ? 'Обойди ремонт снизу.' : 'Обойди ремонт сверху.'

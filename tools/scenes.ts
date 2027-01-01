@@ -257,7 +257,7 @@ export async function inspect() {
   }
   for (const route of ['R05', 'R07', 'R08'] as const) {
     const r = createRun('ranked', 25, 14, 1, 'varya', undefined, '', route)
-    r.extra.fork = 2
+    if (route !== 'R07') r.extra.fork = 2
     arrive(r, r.plan.indexOf(route === 'R05' ? 'office' : route === 'R07' ? 'mcd' : 'transfer'))
     paint(b, r, false)
     frames['choice' + route] = canvas.toDataURL()

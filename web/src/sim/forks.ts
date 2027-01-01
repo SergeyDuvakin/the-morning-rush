@@ -1,8 +1,9 @@
-import { bridgeSeconds, hasFlow, inspectionBonus, inspectionTicks } from './rules'
+import { bridgeSeconds, hasFlow } from './rules'
+import { controlPreview } from './rail-entry'
 import type { Run } from './model'
 import type { RouteId, Zone } from '../content/catalog'
 type Fork = { zone: Zone; preview: string; options: [string, string]; result: [string, string] }
-const choices: Record<RouteId, Fork> = {
+const choices: Record<Exclude<RouteId, 'R07'>, Fork> = {
   R01: {
     preview: 'У поручня или в хвосте',
     zone: 'platform',
@@ -39,12 +40,6 @@ const choices: Record<RouteId, Fork> = {
     options: ['Через зал', 'К МЦК · выход ←'],
     result: ['К переходу через зал', 'Из левого вагона ближе на МЦК']
   },
-  R07: {
-    preview: 'Контролёр или общая очередь',
-    zone: 'street1',
-    options: ['Сразу · очередь', 'Проверка ' + inspectionTicks / 60 + ' с · +' + inspectionBonus],
-    result: ['Валидатор у платформы', 'Приложи билет у контролёра · +' + inspectionBonus]
-  },
   R08: {
     preview: 'Мост за ' + bridgeSeconds + ' с или пересадка',
     zone: 'car',
@@ -52,9 +47,10 @@ const choices: Record<RouteId, Fork> = {
     result: ['На второй поезд через переход', 'Мост · −' + bridgeSeconds + ' с вместо поезда']
   }
 }
-export const routePreview = (id: RouteId) => choices[id].preview
+export const routePreview = (id: RouteId) => (id === 'R07' ? controlPreview : choices[id].preview)
 export function selectedPath(r: Run) {
   if (!r.extra.fork) return ''
+  if (r.route === 'R07') return hasFlow(r.planVersion) ? '' : r.extra.fork === 2 ? 'Контролёр' : 'Валидатор'
   const choice = choices[r.route].options[r.extra.fork - 1]!
   if (r.route === 'R05' && r.status === 'office')
     return choice + ' · финиш ' + (r.extra.stairs ? 'пешком' : 'на лифте')
@@ -64,6 +60,7 @@ export function selectedPath(r: Run) {
 }
 export function fork(r: Run) {
   if (
+    r.route === 'R07' ||
     r.planVersion < 6 ||
     r.extra.fork ||
     r.zone !== choices[r.route].zone ||
@@ -99,10 +96,6 @@ export function entrance(r: Run) {
   if (firstTrain(r)) {
     if (alt && (r.route === 'R01' || r.route === 'R06')) p.x -= 448
     if (via(r, 'R01')) p.x -= 55
-    if (via(r, 'R07') && r.extra.validated) {
-      p.x = 221
-      r.tally.score += inspectionBonus
-    }
   }
   if (r.zone === 'gate') {
     if (r.route === 'R02') Object.assign(p, alt ? { x: 55, y: 169 } : { x: 106, y: 119 })
@@ -113,7 +106,6 @@ export function entrance(r: Run) {
     if (via(r, 'R06') && r.extra.shortExit) p.x = 240
   }
   if (r.zone === 'platform' && r.route === 'R03' && r.index > r.plan.indexOf('transfer')) p.x = alt ? 57 : 153
-  if (via(r, 'R07') && r.zone === 'mcd') p.y = 162
   if (via(r, 'R08') && r.zone === 'mck') p.y = 166
 }
 export function populationChange(r: Run) {
@@ -122,7 +114,6 @@ export function populationChange(r: Run) {
   if (r.zone === 'gate' && r.route === 'R02') return alt ? -7 : 4
   if (r.zone === 'transfer' && r.route === 'R03') return alt ? -6 : 6
   if (r.zone === 'gate' && r.route === 'R04') return alt ? 7 : -4
-  if (r.zone === 'mcd' && via(r, 'R07')) return -8
   if (r.zone === 'mck' && via(r, 'R08')) return 7
   return 0
 }

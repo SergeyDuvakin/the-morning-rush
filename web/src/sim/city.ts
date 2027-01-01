@@ -1,14 +1,12 @@
 import { via, bridge } from './forks'
-import { bridgeSeconds, inputWindow, walkToMetroTicks, hasFlow, inspectionTicks } from './rules'
+import { bridgeSeconds, inputWindow, walkToMetroTicks, inspectionBonus } from './rules'
+import { railTarget, railEntry, trainDoor, validateTicket } from './rail-entry'
 import { interaction, encounterStep, encounter } from './encounters'
 import { shortRide, onBus, busAge, rideLength, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
 import { type Run, distance, clamp, pole, localPoint } from './model'
 const mark = (x: number, y = 117) => ({ x, y })
 const stop = mark(306),
-  validator = mark(172, 127),
-  inspector = mark(125, 162),
-  train = mark(340),
   security = mark(154, 133),
   lift = mark(302, 112),
   stairs = mark(302, 158)
@@ -62,7 +60,7 @@ export function cityGoal(r: Run) {
       return r.player.x < 234 ? mark(240, laneY(r)) : end
     case 'mcd':
     case 'mck':
-      return x.validated ? train : via(r, 'R07') ? inspector : validator
+      return railTarget(r)
     case 'office':
       return !x.pass ? security : x.stairs || via(r, 'R05') ? stairs : lift
     case 'park':
@@ -81,9 +79,10 @@ export function otherAction(r: Run) {
       break
     case 'mcd':
     case 'mck':
-      if (e.inspection) return 'Проверка…'
-      if (near(r, via(r, 'R07') ? inspector : validator) && !e.validated) return 'Приложить'
-      if (near(r, train)) return e.validated ? 'Войти' : 'Рискнуть'
+      if (e.inspection) return 'Ждём…'
+      if (!e.validated && near(r, railEntry(r).point, railEntry(r).reach)) return railEntry(r).action
+      if (near(r, trainDoor) && (e.validated || !railEntry(r).required))
+        return e.validated ? 'Войти' : 'Рискнуть'
       break
     case 'car':
       if (railTrip(r) && near(r, localPoint(r, mark(265, 111))) && !e.charged) return 'Зарядить'
@@ -138,6 +137,11 @@ export function otherHint(r: Run) {
       )
     case 'mcd':
     case 'mck':
+      if (!e.validated && railEntry(r).required) {
+        const entry = railEntry(r)
+        if (near(r, entry.point, entry.reach)) return 'Покажи билет · ' + entry.duration / 60 + ' с'
+        return r.player.x > entry.point.x ? '← Вернись к контролёру' : 'Подойди к контролёру →'
+      }
       return !e.validated
         ? 'Приложи билет или рискни штрафом'
         : trainHere(r)
@@ -258,27 +262,16 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
       return p.x >= 352
     case 'mcd':
     case 'mck':
-      if (a === 'Приложить' && hasFlow(r.planVersion) && via(r, 'R07') && !e.inspection)
-        e.inspection = inspectionTicks
-      if (e.inspection) {
-        Object.assign(p, inspector, { vx: 0, vy: 0 })
-        if (--e.inspection) break
-        delete e.inspection
-        r.focus = null
-        e.validated = true
-        note('Билет проверен · к поезду →')
-      } else if (a === 'Приложить') {
-        e.validated = true
-        note('Билет подтверждён ✓')
-      }
+      if (!validateTicket(r, a, note)) break
       if (
         (a === 'Рискнуть' || a === 'Войти') &&
         !trainHere(r) &&
         railMotion(r).wait > inputWindow(r.planVersion)
       )
         note('Поезд ещё не подошёл')
-      if (timedEntry(r, a === 'Рискнуть' || a === 'Войти', railMotion(r), near(r, train))) {
+      if (timedEntry(r, a === 'Рискнуть' || a === 'Войти', railMotion(r), near(r, trainDoor))) {
         if (!e.validated) e.risk = true
+        if (railEntry(r).required) r.tally.score += inspectionBonus
         e.ride = true
         return true
       }

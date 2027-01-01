@@ -13,6 +13,10 @@ it('Восемь разных задач, две подписи в итогах 
     hints.add(routePreview(id))
     const r = createRun('ranked', 25, 10, 1, 'gena', undefined, '', id)
     expect(selectedPath(r)).toBe('')
+    if (id === 'R07') {
+      expect(routePreview(id)).toContain('контроль билета')
+      continue
+    }
     r.extra.fork = 1
     const label = selectedPath(r)
     r.extra.fork = 2

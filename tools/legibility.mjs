@@ -60,7 +60,9 @@ for (const engine of [chromium, webkit]) {
         'R03-transfer-2',
         'R08-transfer-2',
         'R05-street2-details',
-        'R07-mcd-2',
+        'R07-mcd',
+        'R07-mcd-show',
+        'R07-mcd-check',
         'R06-mck',
         'R06-car-2'
       ]) {

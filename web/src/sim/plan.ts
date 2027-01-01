@@ -1,4 +1,5 @@
 import { entrance } from './forks'
+import { platformStart } from './rail-entry'
 import { currentPlan } from './rules'
 import { meetAgain, rememberWeek } from './encounters'
 import { extension, incline } from './space'
@@ -57,6 +58,7 @@ export function arrive(r: Run, index: number) {
     nearDoor: false
   })
   entrance(r)
+  platformStart(r)
   populate(r)
   meetAgain(r)
 }

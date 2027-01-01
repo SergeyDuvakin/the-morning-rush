@@ -5,6 +5,8 @@ import { layout } from '../web/src/app/layout'
 import { details } from '../web/src/ui/dialogs'
 import { outcome } from '../web/src/domain/result'
 import { fresh } from '../web/src/domain/profile'
+import { railTarget } from '../web/src/sim/rail-entry'
+import { step } from '../web/src/sim/step'
 export { loadArt }
 export function shot(name, left, large) {
   const root = document.querySelector('#app'),
@@ -14,11 +16,15 @@ export function shot(name, left, large) {
   layout(root, false)
   const [id, z, choice] = name.split('-')
   const r = createRun('ranked', 25, 20, 1, 'gena', undefined, '', id)
-  r.extra.fork = Number(choice) || 0
+  if (id !== 'R07') r.extra.fork = Number(choice) || 0
   arrive(r, r.plan.indexOf(z))
   r.started = true
   if (z === 'car') r.elapsed = 285
   if (z === 'bus') r.player.x = 242
+  if (z === 'mcd' && choice) {
+    Object.assign(r.player, railTarget(r))
+    if (choice === 'check') for (let t = 0; t < 60; t++) step(r, { x: 0, y: 0, action: 'Показать билет' })
+  }
   if (z === 'street2' && choice === 'details') {
     r.left = 0
     r.status = 'late'
@@ -34,6 +40,7 @@ export function shot(name, left, large) {
     if (JSON.stringify(r) !== snapshot) throw Error('Кадр изменил поездку')
   }
   const bad = []
+  if (id === 'R07' && v.querySelector('.fork:not([hidden])')) bad.push('Unexpected route choice on MCD')
   const ctrl = [...v.querySelectorAll('button,.stick')].filter((e) => e.getBoundingClientRect().width)
   const bounds = (e) => e.getBoundingClientRect()
   for (const a of ctrl) {

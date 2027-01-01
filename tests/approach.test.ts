@@ -69,11 +69,13 @@ it('Явный поворот стика снимает остановку, оп
   step(r, right)
   expect(r.comfort).toBe(0)
 })
-it('Промежуточные точки не перехватывают управление, а валидатор отпускает сразу', () => {
+it('После проверки билета контролёр отпускает без нового жеста, выход проходится насквозь', () => {
   const r = createRun('ranked', 881, 7, 1, 'serega', undefined, '', 'R07')
   arrive(r, r.plan.indexOf('mcd'))
-  reach(r, 'Приложить')
-  step(r, { ...right, action: 'Приложить' })
+  reach(r, 'Показать билет')
+  step(r, { ...right, action: 'Показать билет' })
+  for (let n = 1; n < 120; n++) step(r, right)
+  expect(r.extra.validated).toBe(true)
   reach(r, 'Войти')
   const exit = createRun('ranked', 331, 7, 1)
   arrive(exit, 5)

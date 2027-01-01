@@ -14,9 +14,16 @@ function at(route: RouteId, zone: Zone) {
   arrive(r, r.plan.indexOf(zone))
   return r
 }
-it('У каждой линии два допустимых пути. Выбор сохраняется и не срабатывает второй раз', () => {
+it('Семь развилок сохраняются и не срабатывают второй раз. На МЦД один маршрут', () => {
   const zones: Zone[] = ['platform', 'street1', 'car', 'bus', 'street2', 'platform', 'street1', 'car']
   for (const [index, route] of routeIds.entries()) {
+    if (route === 'R07') {
+      const r = at(route, 'street1')
+      expect(fork(r)).toBeNull()
+      step(r, { ...idle, action: 'forkB' })
+      expect(runSchema.parse(r).extra.fork).toBe(0)
+      continue
+    }
     const paths = [1, 2].map((n) => {
       const r = at(route, zones[index]!)
       if (r.zone === 'car') r.elapsed = 246
@@ -40,11 +47,7 @@ it('У каждой линии два допустимых пути. Выбор 
       const next = restored.plan[restored.index + 1]!
       arrive(restored, restored.index + 1)
       if (route === 'R05') restored.extra.pass = true
-      return next === 'transfer'
-        ? laneY(restored)
-        : route === 'R05' || route === 'R07'
-          ? cityGoal(restored)
-          : restored.player.x
+      return next === 'transfer' ? laneY(restored) : route === 'R05' ? cityGoal(restored) : restored.player.x
     })
     expect(paths[0], route).not.toEqual(paths[1])
   }

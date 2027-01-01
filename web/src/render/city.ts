@@ -2,6 +2,7 @@ import { bridge, via } from '../sim/forks'
 import { bridgeSeconds } from '../sim/rules'
 import { camera } from '../sim/space'
 import { panels } from './panels'
+import { railEntry } from '../sim/rail-entry'
 import { park } from './depth'
 import { stationBackdrop } from './platform'
 import { streetY } from './street'
@@ -118,16 +119,33 @@ export function otherScene(b: Brush, r: Run, t: number) {
     }
     if (e.validated) sign(here ? 'ВХОД' : 'ПОЕЗД', 315, 33, 50, navy, here ? mint : gold)
     sign(z === 'mck' ? 'МЦК   •   КОЛЬЦЕВАЯ' : 'МЦД   •   СОННАЯ', 148, 31, 151, '#982855')
-    b.c.save()
-    if (r.route === 'R07' && r.extra.fork === 2) {
-      b.c.translate(-47, 35)
-      draw('ch', 'ctrlM_idle_0', 126, 88)
+    const entry = railEntry(r)
+    if (entry.staffed) {
+      const { x, y } = entry.point
+      const desk = x - 42
+      const light = e.validated ? mint : gold
+      rect(desk - 15, y, 43, 4, '#19152e66')
+      draw('ch', 'ctrlM_idle_0', desk - 16, y - 51)
+      rect(desk - 14, y - 14, 38, 16, navy)
+      rect(desk - 12, y - 11, 34, 11, '#425877')
+      rect(desk - 14, y - 14, 38, 2, '#9fb5cf')
+      rect(desk + 8, y - 22, 10, 9, navy)
+      rect(desk + 10, y - 20, 6, 3, light)
+      if (e.inspection) {
+        rect(desk + 17, y - 18, 8, 5, '#fff4d7')
+        rect(desk + 18, y - 17, 6, 1, '#ac4451')
+      }
+      sign(e.validated ? 'БИЛЕТ ✓' : 'КОНТРОЛЬ', desk - 22, y - 11, 52, navy, light)
+      if (e.inspection) {
+        rect(desk - 22, y + 3, 52, 3, navy)
+        rect(desk - 21, y + 4, 50 * (1 - e.inspection / entry.duration), 1, mint)
+      }
+      return
     }
     rect(148, 95, 5, 35, navy)
     rect(142, 93, 17, 18, '#222c49')
     rect(145, 96, 11, 6, e.validated ? mint : blush)
     sign(e.validated ? 'БИЛЕТ  ✓' : 'БИЛЕТ', 124, 77, 52)
-    b.c.restore()
     return
   }
   if (z === 'transfer') {

@@ -1,5 +1,6 @@
 import { passengerMass } from './rules'
 import { populationChange } from './forks'
+import { railEntry, passingLane } from './rail-entry'
 import { type Run, random } from './model'
 import { incline, extension } from './space'
 const amount = {
@@ -24,7 +25,13 @@ export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 
     const factor = r.dayId >= 4 && r.dayId % 5 === 1 ? 1.15 : r.dayId % 5 === 0 ? 0.9 : 1
     count = Math.min(
       48,
-      Math.round((count + populationChange(r) + (r.route === 'R01' ? 0 : Number(r.route.slice(-1)))) * factor)
+      Math.round(
+        (count +
+          populationChange(r) -
+          (railEntry(r).staffed ? 8 : 0) +
+          (r.route === 'R01' ? 0 : Number(r.route.slice(-1)))) *
+          factor
+      )
     )
   }
   const size = extension(r)
@@ -95,6 +102,7 @@ export function populate(r: Run, count = r.mode === 'tutorial' ? 3 : r.mode === 
       y = 134 + (i % 3) * 16
       if (i === 5 || i === 6 || i === 7 || i === 8) x = (i % 2 ? 112 : 352) - (other ? 448 : 0)
     }
+    if (r.zone === 'mcd' && railEntry(r).required) y = Math.min(y, passingLane(x))
     if (slope) {
       x = i % 2 ? 192 : 256
       y =
