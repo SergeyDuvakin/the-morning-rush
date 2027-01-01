@@ -248,6 +248,13 @@ export async function inspect() {
     tunnel(b, r, r.tick, true)
     frames['side' + z] = canvas.toDataURL()
   }
+  for (const path of [1, 2]) {
+    const r = createRun('ranked', 25, 14, 1, 'varya', undefined, '', 'R03')
+    r.extra.fork = path
+    arrive(r, r.plan.indexOf('transfer'))
+    paint(b, r, false)
+    frames['choiceR03' + path] = canvas.toDataURL()
+  }
   for (const route of ['R05', 'R07', 'R08'] as const) {
     const r = createRun('ranked', 25, 14, 1, 'varya', undefined, '', route)
     r.extra.fork = 2

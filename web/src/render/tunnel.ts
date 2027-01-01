@@ -179,7 +179,7 @@ export function tunnel(b: Brush, r: Run, t: number, side = false, equipped: read
     if (!a) rect(x - 11, y + 3, 22, 2, gold)
     if (!a) protagonist(b, r, x, y, 1, t, false, equipped, side ? 'slope' : up ? 'up' : 'down')
     else if (side) rider(b, r, a, x, y, 1, t, false)
-    else stairPassenger(b, a, x, y, up, t)
+    else stairPassenger(b, a, x, y, up, t, r)
     if (a && r.extra.speaker?.id === a.id) line = pos
   }
   if (side) nearRail(b, d)

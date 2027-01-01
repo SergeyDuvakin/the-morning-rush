@@ -78,15 +78,35 @@ export function luggage({ rect }: Brush, a: Passenger, x: number, y: number, d: 
   const coat = sleeve[a.kind]
   if (!coat || a.id % 3 !== 0) return
   const owner = x - 4 * d
-  const u = owner - d * (4 + (phase < 0 ? 0 : swing[phase]!)),
-    v = y - 14
+  const u = owner - d * (4 + (phase < 0 ? 0 : swing[phase]!))
+  const v = y - 15 + (phase < 0 ? 0 : wave[phase]!)
+  // Кисть и дужка следуют за локтем. Центр тяжести слегка отстаёт при шаге.
   const handle = u + (phase < 0 ? 0 : d * wave[phase]!)
-  rect(handle - 3, v, 7, 6, ink)
-  rect(handle - 1, v + 1, 3, 4, '#caa682')
-  rect(handle - 5, v + 3, 11, 10, ink)
-  rect(handle - 4, v + 4, 9, 8, a.kind === 6 ? '#965136' : '#40516d')
-  rect(handle - 4, v + 5, 9, 2, '#d7ad86')
-  rect(handle - 1, v + 6, 2, 3, '#ffda88')
+  rect(u - 2, v, 5, 5, ink)
+  rect(u - 1, v + 1, 3, 3, '#caa682')
+  if (a.kind === 2) {
+    // Небольшая касса контролёра с латунными уголками.
+    rect(handle - 4, v + 3, 9, 8, ink)
+    rect(handle - 3, v + 4, 7, 6, '#35538b')
+    rect(handle - 3, v + 5, 7, 1, '#ffb34e')
+    rect(handle - 1, v + 5, 3, 2, '#ffdf97')
+  } else if (a.kind === 5) {
+    rect(handle - 6, v + 3, 13, 9, ink)
+    rect(handle - 5, v + 4, 11, 7, '#37405c')
+    rect(handle - 5, v + 5, 11, 1, '#717a95')
+    for (let i = -3; i <= 3; i += 6) rect(handle + i - 1, v + 5, 2, 2, '#c3cdd6')
+  } else if (a.kind === 7) {
+    // Холщовая сумка с боковой складкой.
+    rect(handle - 4, v + 3, 9, 11, ink)
+    rect(handle - 3, v + 4, 7, 9, '#bc885c')
+    rect(handle - 2 * d - 1, v + 4, 2, 9, '#91604a')
+    rect(handle - 1, v + 6, 3, 3, '#ffedb9')
+  } else {
+    rect(handle - 5, v + 3, 11, 10, ink)
+    rect(handle - 4, v + 4, 9, 8, '#965136')
+    rect(handle - 4, v + 5, 9, 2, '#d7ad86')
+    rect(handle - 1, v + 6, 2, 3, '#ffda88')
+  }
   rect(owner - 2, v - 5, 4, 5, ink)
   rect(owner - 1, v - 5, 2, 4, coat)
   const left = Math.min(owner, u)

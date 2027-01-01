@@ -1,5 +1,9 @@
+import { bridge, via } from '../sim/forks'
+import { bridgeSeconds } from '../sim/rules'
 import { camera } from '../sim/space'
-import { tracks, park } from './depth'
+import { panels } from './panels'
+import { park } from './depth'
+import { stationBackdrop } from './platform'
 import { streetY } from './street'
 import { frost } from './season'
 import { asForecast, laneY, season } from '../sim/timetable'
@@ -91,7 +95,7 @@ export function otherScene(b: Brush, r: Run, t: number) {
     const { open: here, shift: offset } = railMotion(r)
     const car = z === 'mck' ? 'lastochka_ext' : 'mcd_ext'
     const s = season(r.dayId)
-    tracks(b, s)
+    stationBackdrop(b, s, z, asForecast(r) === 'Дождь')
     if (s === 'Зима') {
       rect(0, 108, 448, 99, '#c7e2ff40')
       rect(0, 104, 448, 2, frost)
@@ -107,9 +111,10 @@ export function otherScene(b: Brush, r: Run, t: number) {
     rect(0, 99, 448, 5, navy)
     rect(0, 106, 448, 2, gold)
     if (here) {
-      rect(325, 55, 30, 44, navy)
-      rect(328, 58, 24, 41, '#ffe7bc')
-      rect(328, 96, 24, 3, mint)
+      b.c.save()
+      b.c.translate(0, -1)
+      panels(b, 340, 1, mint, '#d7e1ed')
+      b.c.restore()
     }
     if (e.validated) sign(here ? 'ВХОД' : 'ПОЕЗД', 315, 33, 50, navy, here ? mint : gold)
     sign(z === 'mck' ? 'МЦК   •   КОЛЬЦЕВАЯ' : 'МЦД   •   СОННАЯ', 148, 31, 151, '#982855')
@@ -126,19 +131,19 @@ export function otherScene(b: Brush, r: Run, t: number) {
     return
   }
   if (z === 'transfer') {
-    sign(
-      r.route === 'R08' && r.extra.fork === 2
-        ? 'МОСТ К МЦК →'
-        : r.route === 'R03' && r.extra.fork === 2
+    const hall = bridge(r) ? 'bridge' : r.route === 'R03' ? (via(r, 'R03') ? 'market' : 'arcade') : null
+    if (hall) stationBackdrop(b, season(r.dayId), hall, hall === 'bridge' && asForecast(r) === 'Дождь')
+    const label =
+      hall === 'bridge'
+        ? 'МОСТ · −' + bridgeSeconds + ' С →'
+        : hall === 'market'
           ? 'РЫНОК →'
-          : r.plan[r.index + 1] === 'mck'
-            ? 'МЦК    →'
-            : 'ЛИНИЯ  2    →',
-      273,
-      43,
-      113,
-      '#155747'
-    )
+          : hall === 'arcade'
+            ? 'АРКА →'
+            : r.plan[r.index + 1] === 'mck'
+              ? 'МЦК    →'
+              : 'ЛИНИЯ  2    →'
+    sign(label, 273, 43, 113, '#155747')
     const dy = laneY(r) > 130 ? -33 : 0
     rect(184, 134 + dy, 35, 26, navy)
     for (let i = 0; i < 4; i++) {

@@ -1,5 +1,13 @@
 import { timetableSchema, planDay, stopInterval, stopOpens } from './timetable'
-import { scheduledPlans, hasConnections, passageLead, replyLead } from './rules'
+import {
+  scheduledPlans,
+  hasConnections,
+  passageLead,
+  replyLead,
+  hasFlow,
+  inspectionTicks,
+  readingTicks
+} from './rules'
 import { z } from 'zod'
 import { heroIds, journeys, lessons, outings, routeIds, zones, tasks } from '../content/catalog'
 export const nat = z.int().min(0).max(1e12)
@@ -49,6 +57,9 @@ const extraSchema = z.object({
   fork: nat.lte(2).default(0),
   shortExit: z.boolean().default(false),
   validated: z.boolean(),
+  inspection: nat.lte(inspectionTicks).optional(),
+  reading: z.object({ slot: nat.min(1).max(2), used: nat.min(1).max(readingTicks) }).optional(),
+  readTicks: nat.optional(),
   risk: z.boolean(),
   checked: z.boolean(),
   charged: z.boolean(),
@@ -80,9 +91,21 @@ const extraSchema = z.object({
     .object({ stop: nat.lte(12), door: z.literal([331, -117]), moved: z.boolean(), paid: z.boolean() })
     .optional(),
   contact: z.object({ scene: nat.lte(20), kind: nat.lte(11), story: nat.lte(3), replyAt: seconds }).optional(),
+  weekStories: z
+    .array(
+      z.object({
+        day: nat.positive(),
+        scene: nat.lte(20),
+        kind: nat.lte(11),
+        story: nat.lte(3),
+        helped: z.boolean()
+      })
+    )
+    .max(15)
+    .optional(),
   escort: z.boolean().default(false),
   speaker: z
-    .object({ id: nat, until: nat, line: nat.lte(13) })
+    .object({ id: nat, until: nat, line: nat.lte(18) })
     .nullable()
     .default(null),
   offer: z
@@ -194,7 +217,24 @@ const checkpoint = z.object({
   imperfect: z.boolean()
 })
 // Только при чтении сохранения. Проход может относиться к уже пройденной остановке.
+export const workWeek = (day: number) => Math.floor((day - 1) / 5)
 function validEvents(r: z.infer<typeof checkpoint>) {
+  const history = r.extra.weekStories
+  if (history) {
+    if (!hasFlow(r.planVersion)) return false
+    let order = -1,
+      previousDay = 0,
+      count = 0
+    for (const entry of history) {
+      const key = entry.day * 32 + entry.scene
+      count = entry.day === previousDay ? count + 1 : 1
+      if (key <= order || count > 3 || entry.day > r.dayId || workWeek(entry.day) !== workWeek(r.dayId))
+        return false
+      if (entry.day === r.dayId && (entry.scene > r.index || r.plan[entry.scene] !== 'car')) return false
+      order = key
+      previousDay = entry.day
+    }
+  }
   const { contact, passage, helped } = r.extra
   if (!contact && !passage) return true
   const service = r.schedule?.service[r.index]
@@ -224,6 +264,18 @@ export const runSchema = checkpoint.refine(
     validEvents(r) &&
     r.plan[r.index] === r.zone &&
     r.left <= r.total &&
+    ((r.extra.readTicks === undefined && !r.extra.reading) ||
+      (hasFlow(r.planVersion) &&
+        r.extra.readTicks !== undefined &&
+        r.extra.readTicks >= (r.extra.reading?.used ?? 0) &&
+        r.extra.readTicks <= Math.min(r.tick, (r.index + 1) * 2 * readingTicks))) &&
+    (r.extra.inspection === undefined ||
+      (hasFlow(r.planVersion) &&
+        r.route === 'R07' &&
+        r.extra.fork === 2 &&
+        r.zone === 'mcd' &&
+        !r.extra.validated &&
+        r.extra.inspection > 0)) &&
     (r.player.x >= 0 || (r.planVersion >= 4 && ['street1', 'street2', 'car'].includes(r.zone))) &&
     (!r.extra.busStart ||
       (r.planVersion >= 4 &&

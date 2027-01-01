@@ -12,11 +12,12 @@ import {
   onBus
 } from './space'
 import { needsDesk } from './goals'
+import { crowdResistance } from './rules'
 import { settle } from './approach'
 import { laneY, asForecast } from './timetable'
 import { walkerStreet, sidewalk, waitingAtLight } from './traffic'
 import { type Run, type Passenger, type Input, round, clamp, distance, doors } from './model'
-import { expressCrowd } from './pressure'
+import { expressCrowd, approachingExit, queueTarget } from './pressure'
 import { heroes } from '../content/catalog'
 export { populate } from './population'
 function bounds(r: Run, p: { x: number; y: number }) {
@@ -25,6 +26,7 @@ function bounds(r: Run, p: { x: number; y: number }) {
   p.y = round(clamp(p.y, 100, 173))
 }
 function movePeople(r: Run) {
+  const queue = approachingExit(r)
   const size = extension(r)
   const street = r.zone.startsWith('street') || (r.zone === 'bus' && !onBus(r))
   const left = -21 - size,
@@ -69,7 +71,7 @@ function movePeople(r: Run) {
       if (r.mode === 'tutorial' && p.id > 0 && r.player.x > 130) p.home.y = p.id === 1 ? 101 : 163
     }
     const stopped = r.zone === 'street1' && waitingAtLight(r, p)
-    const tx = p.home.x
+    const tx = queue ? queueTarget(p) : p.home.x
     const vx = stopped ? 0.5 : street ? 0.96 : p.lane ? 0.82 : 0.55
     if (p.impulse) {
       p.x += p.impulse
@@ -193,9 +195,7 @@ export function crowd(r: Run, i: Input) {
     moving = strength > 0.14
   const crowdFactor = Math.max(
     0.35,
-    1 /
-      (1 +
-        (h === 'tima' ? 0.2 : 0.35) * Math.min(5, n) * (h === 'baba' ? (r.planVersion >= 6 ? 0.52 : 0.7) : 1))
+    1 / (1 + (h === 'tima' ? 0.2 : 0.35) * Math.min(5, n) * crowdResistance(r.planVersion, h))
   )
   const baseSpeed =
     (r.extra.daze > r.tick ? 0.6 : 1) *

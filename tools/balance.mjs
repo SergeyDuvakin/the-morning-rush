@@ -34,7 +34,7 @@ for (const route of routeIds.filter(supported))
         let i = { x: 0, y: 0 }
         let stall = 0
         const legs = []
-        while (r.status === 'active' && r.tick <= r.total) {
+        while (r.status === 'active' && r.tick <= r.total + (r.extra.readTicks ?? 0)) {
           if (r.tick % interval === 0) i = command(r, level)
           else i = { x: i.x, y: i.y }
           const zone = r.zone

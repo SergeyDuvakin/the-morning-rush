@@ -46,7 +46,7 @@ for (const lag of [7, 21, 33, 13])
         car = 0,
         stand = 0,
         after = 0
-      while (r.status === 'active' && r.tick < r.total) {
+      while (r.status === 'active' && r.tick < r.total + (r.extra.readTicks ?? 0)) {
         const a = context(r)
         const ready = (r.zone !== 'car' || a !== 'Держаться') && needed.has(a) && highlight(r, a) === 'ready'
         after = ready ? after + 1 : 0
@@ -63,7 +63,9 @@ for (const lag of [7, 21, 33, 13])
         if (lag === 13) bot = r.tick % 13 === 0 ? command(r, 1) : { x: bot.x, y: bot.y }
         step(r, lag === 13 ? bot : input)
       }
+      if (r.status === 'active') throw Error('Незавершённый заезд')
       data.push({
+        reading: (r.extra.readTicks ?? 0) / 60,
         lag,
         route,
         seed,

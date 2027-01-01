@@ -1,7 +1,7 @@
 import { type Run, type Input, carOrigin, byDoor } from './model'
 import { legIndex, stopInterval, stopOpens } from './timetable'
 import { intermediateLeg } from './space'
-import { hasConnections, passageBonus, passageLead } from './rules'
+import { hasFlow, supportBonus, hasConnections, passageBonus, passageLead } from './rules'
 
 // Интервал подхода к станции и обмена пассажирами. Выход на своей станции сюда не входит.
 function available(r: Run) {
@@ -16,6 +16,29 @@ function available(r: Run) {
 function clear(r: Run, x: number) {
   const delta = x - r.player.x
   return delta >= 26 && delta <= 69 && r.player.y < 139
+}
+export function steady(r: Run) {
+  return (
+    hasFlow(r.planVersion) &&
+    r.comfort === 1 &&
+    r.hold >= 30 &&
+    r.elapsed % stopInterval === stopOpens &&
+    intermediateLeg(r)
+  )
+}
+export function supportHint(r: Run) {
+  const age = r.elapsed % stopInterval
+  if (
+    !hasFlow(r.planVersion) ||
+    age < 162 ||
+    age >= stopOpens - passageLead ||
+    r.extra.offer ||
+    r.extra.escort ||
+    r.comfort > 1 ||
+    !intermediateLeg(r)
+  )
+    return ''
+  return r.comfort ? 'Держись до торможения · +' + supportBonus : 'За поручень до торможения · +' + supportBonus
 }
 export function passageHint(r: Run) {
   const p = r.extra.passage

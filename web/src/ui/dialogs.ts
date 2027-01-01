@@ -1,6 +1,7 @@
 import { incline } from '../sim/space'
 import { paceResult } from '../sim/pace'
 import { selectedPath } from '../sim/forks'
+import { laneY } from '../sim/timetable'
 import { taskReason } from '../domain/task'
 import { btn, box, stars } from './cards'
 import type { Profile, Receipt } from '../domain/profile'
@@ -152,6 +153,11 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
     car: 'Заранее подойди к двери и нажми «Выйти».',
     exit: incline(r) ? 'Для обгона сместись влево и держи стик вверх ↑.' : 'Иди вправо, к выходу № 2.',
     bus: 'Автобус останавливается справа. Внутри подойди к поручню.',
+    mck: r.extra.validated ? 'Вход в поезд справа.' : 'Сначала приложи билет к валидатору.',
+    mcd: r.extra.validated
+      ? 'Вход в поезд справа.'
+      : 'Приложи билет до посадки. Без билета рискуешь потерять 10 с.',
+    transfer: laneY(r) > 130 ? 'Обойди ремонт снизу и иди вправо.' : 'Обойди ремонт сверху и иди вправо.',
     street2: r.plan.includes('office') ? 'У вывески нажми «Войти в БЦ».' : 'Встань у вывески и нажми «В офис».',
     office: !r.extra.pass
       ? 'Сначала покажи пропуск охране.'
@@ -181,7 +187,8 @@ export function summary(r: Run, result: Receipt | null, reward: number, best: nu
                 : 'Три звезды!')
         : r.status === 'depot'
           ? 'Нажми «Проснуться» до депо.'
-          : (tips[r.zone] ?? 'Подойди к жёлтой метке и нажми действие.')) +
+          : (tips[r.zone] ?? 'Подойди к жёлтой метке и нажми действие.') +
+            (r.penalties ? ' Штрафы · ' + r.penalties / 60 + ' с.' : '')) +
       '</p><b>' +
       pointsText(result.points) +
       ' · ' +
@@ -199,6 +206,8 @@ export function details(r: Run, p: Profile, receipt: Receipt) {
   const path = selectedPath(r)
   const t = r.tally
   const pace = paceResult(r)
+  const reading = r.extra.readTicks ?? 0
+  const actual = Math.max(0, r.tick - reading)
   return box(
     'Итоги поездки',
     '<p>' +
@@ -213,6 +222,12 @@ export function details(r: Run, p: Profile, receipt: Receipt) {
           (pace.met ? ' · Темп выдержан ✓' : ' · Улучши на ' + (pace.time - pace.limit) + ' с')
         : '') +
       (path ? '</p><p>Выбор · ' + path : '') +
+      '</p><p>В пути · ' +
+      timeText(Math.floor(actual / 60)) +
+      ' &nbsp; Штрафы · ' +
+      r.penalties / 60 +
+      ' с' +
+      (reading ? ' &nbsp; Чтение · ' + (reading / 60).toFixed(1).replace('.', ',') + ' с без списания' : '') +
       '</p><p>Просьбы · ' +
       t.asked +
       ' &nbsp; Толчки · ' +

@@ -1,6 +1,15 @@
-import { choose, via } from './forks'
-import { inputWindow, scooterPenalty, scandalPenalty, bridgeSeconds, passageBonus } from './rules'
-import { giveWay } from './passage'
+import { bridge, choose, via, firstTrain } from './forks'
+import {
+  inputWindow,
+  scooterPenalty,
+  scandalPenalty,
+  bridgeSeconds,
+  passageBonus,
+  hasFlow,
+  supportBonus
+} from './rules'
+import { giveWay, steady } from './passage'
+import { readCommand } from './reading'
 import { riseRate, rightLane, stairStride } from './steps'
 import { follow, incline, onBus, inStation, busAge, rideLength } from './space'
 import { brace } from './approach'
@@ -65,8 +74,9 @@ function advance(r: Run) {
     r.status = r.mode === 'tutorial' ? 'learned' : 'office'
     return
   }
-  if (r.zone === 'car' && via(r, 'R06')) r.extra.shortExit = r.player.x < 0
-  if (via(r, 'R08') && r.zone === 'transfer' && r.index === r.plan.indexOf('transfer')) {
+  if (firstTrain(r) && via(r, 'R06')) r.extra.shortExit = r.player.x < 0
+  if (hasFlow(r.planVersion) && r.zone === 'bus' && !onBus(r)) r.extra.fork = 0
+  if (bridge(r)) {
     r.left = Math.max(0, r.left - bridgeSeconds * 60)
     if (!r.left) {
       r.status = 'late'
@@ -98,6 +108,7 @@ export function step(r: Run, input: Input): Event[] {
   const target = goal(r)
   if ((input.action === 'forkA' || input.action === 'forkB') && choose(r, input.action)) emit('ticket')
   const before = context(r)
+  const reading = input.action !== before && readCommand(r, before)
   const atDoorBefore = byDoor(r)
   const fromX = p.x,
     fromY = p.y
@@ -268,6 +279,10 @@ export function step(r: Run, input: Input): Event[] {
         p.vx = p.vy = 0
       }
     }
+    if (steady(r)) {
+      r.tally.score += supportBonus
+      if (r.noticeUntil <= r.tick) note(r, 'Удержался · +' + supportBonus, 64)
+    }
     if (r.comfort && ++r.hold === 30) {
       r.tally.bestComfort = Math.max(r.tally.bestComfort, r.comfort)
       if (r.comfort === 1) r.tally.gripped = true
@@ -311,7 +326,7 @@ export function step(r: Run, input: Input): Event[] {
     advance(r)
     emit('go')
   }
-  if (r.status === 'active' && r.mode !== 'tutorial' && r.mode !== 'weekend' && !--r.left)
+  if (r.status === 'active' && r.mode !== 'tutorial' && r.mode !== 'weekend' && !reading && !--r.left)
     r.status = r.mode === 'quick' ? 'missed' : 'late'
   if (r.status !== 'active') emit(['office', 'escaped', 'learned'].includes(r.status) ? 'win' : 'lose')
   if (r.mode === 'weekend' && r.left > 0) r.left--

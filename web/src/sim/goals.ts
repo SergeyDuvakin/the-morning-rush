@@ -1,10 +1,11 @@
-import { rideLength, busAge, busArrived, shortRide } from './space'
+import { rideLength, busAge, busArrived, shortRide, inStation } from './space'
 import { canRequest, stairHint } from './steps'
 import { incline, inclineGoal, detour, passY, barrier, extension, lowerDetour, onBus } from './space'
 import { serviceHint, lineStop, stopInterval, stopOpens } from './timetable'
 import { cityGoal, otherAction, otherHint, busHere, trainHere, liftHere } from './city'
 import { askedHint } from './pressure'
-import { passageHint } from './passage'
+import { via, fork, firstTrain } from './forks'
+import { passageHint, supportHint } from './passage'
 import { station } from '../content/catalog'
 import {
   type Run,
@@ -123,6 +124,7 @@ export function highlight(r: Run, action: string) {
   if (action === 'Пропустите' && !(r.zone === 'platform' && r.mode === 'tutorial' && !r.asked)) return 'away'
   if (
     r.extra.issuing > 0 ||
+    !!r.extra.inspection ||
     (onBus(r) && !!r.comfort) ||
     ((r.zone === 'platform' || r.zone === 'car') && (r.zone === 'platform' || !isLesson(r)) && !doorOpen(r)) ||
     (r.zone === 'bus' && !onBus(r) && !busHere(r)) ||
@@ -136,6 +138,7 @@ export function instruction(r: Run) {
   const p = r.player,
     t = r.elapsed
   if (r.asleep) return 'Проснись! Скоро депо'
+  if (r.extra.inspection) return 'Проверка билета · ' + Math.ceil(r.extra.inspection / 60) + ' с'
   if (onBus(r)) {
     const left = rideLength(r) - busAge(r)
     if (busArrived(r)) return shortRide(r) ? 'Двор · выходим раньше' : 'Метро · выходим'
@@ -160,14 +163,22 @@ export function instruction(r: Run) {
   }
   const warning = askedHint(r)
   if (warning && (r.zone === 'street2' || r.zone === 'platform')) return warning
-  if (r.notice && r.noticeUntil > r.tick && !(r.zone === 'car' && t >= doors(r) - 60)) return r.notice
+  const boarding = r.zone === 'platform' && doorOpen(r)
+  const exiting = r.zone === 'car' && t >= doors(r) - 60
+  if (inStation(r) && t % stopInterval < stopOpens + 48) {
+    const stop = serviceHint(r)
+    if (stop) return stop
+  }
+  if (r.notice && r.noticeUntil > r.tick && !boarding && !exiting) return r.notice
   if (incline(r)) return stairHint(r)
   if (detour(r)) return lowerDetour(r) ? 'Ремонт · обойди снизу ↓' : 'Ремонт · обойди сверху ↑'
   if (r.zone === 'street1' && p.x < 42 && extension(r)) return 'Вдоль улицы к переходу →'
   if (warning) return warning
   const city = otherHint(r)
   if (city) return city
-  const train = (r.zone === 'car' && passageHint(r)) || serviceHint(r)
+  if (firstTrain(r) && via(r, 'R06') && p.x >= 0 && t < doors(r) - 210 && t % stopInterval < 152)
+    return 'Короткий выход на МЦК ← влево'
+  const train = (r.zone === 'car' && (passageHint(r) || (!fork(r) && supportHint(r)))) || serviceHint(r)
   if (train) return train
   if (r.zone === 'car' && r.mode !== 'quick' && !isLesson(r) && byDoor(r) && !doorOpen(r) && t < doors(r))
     return 'У двери · до выхода ' + Math.ceil((doors(r) - t) / 60) + ' с'

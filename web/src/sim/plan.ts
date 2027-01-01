@@ -1,6 +1,6 @@
 import { entrance } from './forks'
 import { currentPlan } from './rules'
-import { meetAgain } from './encounters'
+import { meetAgain, rememberWeek } from './encounters'
 import { extension, incline } from './space'
 import { planDay } from './timetable'
 import { journeys, taskFor, lessons, type RouteId, type Zone, type HeroId } from '../content/catalog'
@@ -15,6 +15,7 @@ export function arrive(r: Run, index: number) {
   r.extra.stride = r.extra.walking = 0
   r.extra.helped = r.extra.escort = false
   delete r.extra.passage
+  delete r.extra.reading
   r.extra.view = null
   r.focus = null
   r.elapsed = 0
@@ -166,6 +167,7 @@ export function restart(run: Run, attempt: number, practice = false) {
   r.schedule = run.schedule ? structuredClone(run.schedule) : undefined
   r.total = r.left = run.total
   r.planVersion = run.planVersion
+  rememberWeek(r, run)
   r.extra.briskSteps = run.extra.briskSteps
   r.extra.counter = run.extra.counter
   r.random = (r.seed ^ 0x45d9f3b) >>> 0

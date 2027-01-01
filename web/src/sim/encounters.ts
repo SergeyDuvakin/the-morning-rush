@@ -1,7 +1,7 @@
-import { type Run, distance, doors, pole, byDoor, seat } from './model'
+import { type Run, distance, doors, pole, byDoor, seat, workWeek } from './model'
 import { inStation, intermediateLeg } from './space'
 import { stopInterval, stopOpens, laneY } from './timetable'
-import { hasConnections, passengerMass, encounterBonus, replyLead } from './rules'
+import { hasConnections, passengerMass, encounterBonus, replyLead, hasFlow } from './rules'
 // Небольшие просьбы на перегоне с паузой перед предупреждением о выходе.
 const stories = [
   { ask: 'ГДЕ ПОРУЧЕНЬ?', action: 'Показать', hint: 'Подведи к поручню', reply: 'Вот он! Спасибо!' },
@@ -26,7 +26,12 @@ export function encounter(r: Run) {
     return
   let leg = 0
   for (let i = 0; i < r.index; i++) if (r.plan[i] === 'car') leg++
-  const kind = (Number(r.route.slice(-1)) - 1 + leg + ((r.dayId - 1) % 4)) % 4
+  let kind = (Number(r.route.slice(-1)) - 1 + leg + ((r.dayId - 1) % 4)) % 4
+  const last = r.extra.weekStories?.at(-1)
+  if (last) {
+    if (last.day === r.dayId && last.scene === r.index) kind = last.story
+    else if (kind === last.story) kind = (kind + 1) % stories.length
+  }
   if (kind === 1 && !intermediateLeg(r)) return
   const request = stories[kind]!
   const actor = r.people.find((a) => a.id === 1)
@@ -72,6 +77,12 @@ export function encounterStep(r: Run, action: string, note: (text: string) => vo
     return
   }
   const { kind, request, actor } = story
+  if (hasFlow(r.planVersion)) {
+    const history = (r.extra.weekStories ??= [])
+    const last = history.at(-1)
+    if (!last || last.day !== r.dayId || last.scene !== r.index)
+      history.push({ day: r.dayId, scene: r.index, kind: actor.kind, story: kind, helped: false })
+  }
   if (action === request.action) r.extra.escort = true
   if (!r.extra.escort) return
   if (kind !== 1) {
@@ -83,6 +94,8 @@ export function encounterStep(r: Run, action: string, note: (text: string) => vo
   if (!done || (kind !== 1 && Math.abs(actor.x - r.player.x) > 44)) return
   r.extra.escort = false
   r.extra.helped = true
+  const memory = r.extra.weekStories?.at(-1)
+  if (memory) memory.helped = true
   if (hasConnections(r.planVersion)) {
     const segment = Math.ceil((r.elapsed + 96 - stopOpens) / stopInterval)
     const arrival = segment * stopInterval + stopOpens
@@ -95,8 +108,41 @@ export function encounterStep(r: Run, action: string, note: (text: string) => vo
   r.tally.score += encounterBonus
   note(request.reply + ' +' + encounterBonus)
 }
+// Только события до начала дня. Повтор не наследует уже выданный бонус.
+export function rememberWeek(r: Run, previous: Run | null) {
+  if (!hasFlow(r.planVersion) || !previous?.extra.weekStories || workWeek(previous.dayId) !== workWeek(r.dayId))
+    return
+  const history = previous.extra.weekStories.filter((s) => s.day < r.dayId)
+  if (history.length) r.extra.weekStories = structuredClone(history)
+}
+function familiar(r: Run) {
+  const history = r.extra.weekStories
+  if (!history || !hasFlow(r.planVersion)) return
+  const morning = r.zone === 'car' && r.index === r.plan.indexOf('car')
+  const final = r.zone === 'street2' && r.route === 'R08'
+  if (!morning && !final) return
+  const day = morning ? r.dayId - 1 : r.dayId
+  let last: (typeof history)[number] | undefined
+  for (const event of history) if (event.day === day && event.helped) last = event
+  const person = r.people.find((a) => a.id === 1)
+  if (!last || !person) return
+  const other = r.people.find((a) => a.id !== 1 && a.kind === last.kind)
+  if (other) {
+    other.kind = person.kind
+    other.mass = person.mass
+  }
+  person.kind = last.kind
+  person.mass = passengerMass(last.kind)
+  person.x = person.home.x = r.player.x + 44
+  person.y = person.home.y = 145
+  person.yielding = 122
+  person.offset = 14
+  if (final) person.lane = 1
+  r.extra.speaker = { id: person.id, line: morning ? 14 + last.story : 18, until: r.tick + 128 }
+}
 // Попутчик занимает существующее место в потоке. Состав и PRNG не растут.
 export function meetAgain(r: Run) {
+  familiar(r)
   const link = r.extra.contact
   if (!link) return
   delete r.extra.contact

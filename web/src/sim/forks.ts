@@ -1,4 +1,4 @@
-import { bridgeSeconds } from './rules'
+import { bridgeSeconds, hasFlow, inspectionBonus, inspectionTicks } from './rules'
 import type { Run } from './model'
 import type { RouteId, Zone } from '../content/catalog'
 type Fork = { zone: Zone; preview: string; options: [string, string]; result: [string, string] }
@@ -6,13 +6,13 @@ const choices: Record<RouteId, Fork> = {
   R01: {
     preview: 'У поручня или в хвосте',
     zone: 'platform',
-    options: ['Поручень рядом', 'В хвост · тише'],
+    options: ['Поручень рядом', 'Хвост · дальше'],
     result: ['У поручня тесно', 'В хвосте свободнее · до двери дальше']
   },
   R02: {
     preview: 'К кассе или в тихий зал',
     zone: 'street1',
-    options: ['Ближе к кассе', 'Боковой · тише'],
+    options: ['Касса · толпа', 'В обход · тише'],
     result: ['Касса близко · час пик', 'Малый зал · касса справа']
   },
   R03: {
@@ -24,7 +24,7 @@ const choices: Record<RouteId, Fork> = {
   R04: {
     preview: 'Выйти во дворе или у метро',
     zone: 'bus',
-    options: ['До метро', 'Двор · на 2 с раньше'],
+    options: ['Метро · тише', 'Двор · на 2 с раньше'],
     result: ['Метро · до кассы близко', 'Двор · к кассе через очередь']
   },
   R05: {
@@ -36,20 +36,20 @@ const choices: Record<RouteId, Fork> = {
   R06: {
     preview: 'Левый вагон ближе к МЦК',
     zone: 'platform',
-    options: ['Ближний вагон', 'К переходу ←'],
+    options: ['Через зал', 'К МЦК · выход ←'],
     result: ['К переходу через зал', 'Из левого вагона ближе на МЦК']
   },
   R07: {
     preview: 'Контролёр или общая очередь',
     zone: 'street1',
-    options: ['Общая очередь', 'У контролёра'],
-    result: ['Валидатор у платформы', 'Проверка у входа · поезд через 5 с']
+    options: ['Сразу · очередь', 'Проверка ' + inspectionTicks / 60 + ' с · +' + inspectionBonus],
+    result: ['Валидатор у платформы', 'Приложи билет у контролёра · +' + inspectionBonus]
   },
   R08: {
     preview: 'Мост за ' + bridgeSeconds + ' с или пересадка',
     zone: 'car',
-    options: ['Вторая линия', 'Мост · ' + bridgeSeconds + ' с'],
-    result: ['На второй поезд через переход', 'Мост к МЦК · без второго поезда']
+    options: ['Вторая линия', 'Мост · −' + bridgeSeconds + ' с'],
+    result: ['На второй поезд через переход', 'Мост · −' + bridgeSeconds + ' с вместо поезда']
   }
 }
 export const routePreview = (id: RouteId) => choices[id].preview
@@ -70,7 +70,11 @@ export function fork(r: Run) {
     r.index !== r.plan.indexOf(r.zone)
   )
     return null
-  if (r.zone === 'bus' && (!r.extra.busStart || r.elapsed - r.extra.busStart >= 205)) return null
+  if (r.zone === 'bus') {
+    if (!r.extra.busStart) {
+      if (!hasFlow(r.planVersion) || r.extra.waiting || r.extra.taxi || r.player.x < 202) return null
+    } else if (r.elapsed - r.extra.busStart >= 205) return null
+  }
   if (r.zone === 'car' && (r.elapsed < 240 || r.elapsed > 720)) return null
   if (r.zone === 'street1' && r.player.x > 100) return null
   return choices[r.route]
@@ -84,16 +88,20 @@ export function choose(r: Run, key: string) {
   return true
 }
 export const via = (r: Run, route: RouteId) => r.route === route && r.extra.fork === 2
+export const firstTrain = (r: Run) =>
+  r.zone === 'car' && (!hasFlow(r.planVersion) || r.index === r.plan.indexOf('car'))
+export const bridge = (r: Run) =>
+  via(r, 'R08') && r.zone === 'transfer' && r.index === r.plan.indexOf('transfer')
 export function entrance(r: Run) {
   if (r.planVersion < 6) return
   const p = r.player,
     alt = r.extra.fork === 2
-  if (r.zone === 'car') {
+  if (firstTrain(r)) {
     if (alt && (r.route === 'R01' || r.route === 'R06')) p.x -= 448
     if (via(r, 'R01')) p.x -= 55
     if (via(r, 'R07') && r.extra.validated) {
       p.x = 221
-      r.tally.score += 15
+      r.tally.score += inspectionBonus
     }
   }
   if (r.zone === 'gate') {

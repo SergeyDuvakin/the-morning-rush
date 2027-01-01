@@ -3,7 +3,8 @@ import { protagonist, rider } from '../web/src/render/actors'
 import { loadArt, brush } from '../web/src/render/art'
 import { paint } from '../web/src/render/world'
 import { createRun, arrive } from '../web/src/sim/plan'
-import { fit } from '../web/src/render/wardrobe'
+import { fit, luggage } from '../web/src/render/wardrobe'
+import { otherScene } from '../web/src/render/city'
 import { heroIds, spriteName, type Zone } from '../web/src/content/catalog'
 import { pole, seat } from '../web/src/sim/model'
 import { streetBase, streetY } from '../web/src/render/street'
@@ -28,6 +29,34 @@ export async function inspect() {
   ]
   const r = createRun('ranked', 25, 16, 1, 'serega', undefined, '', 'R02')
   const original = r.people[0]!
+  for (const day of [1, 6, 11, 16]) {
+    const backgrounds = new Set<string>()
+    for (const zone of ['mck', 'mcd'] as const) {
+      const state = createRun('ranked', 25, day, 1, 'gena', undefined, '', zone === 'mck' ? 'R06' : 'R07')
+      arrive(state, state.plan.indexOf(zone))
+      b.c.clearRect(0, 0, 448, 207)
+      otherScene(b, state, 0)
+      backgrounds.add(b.c.getImageData(6, 23, 126, 37).data.join())
+      state.elapsed = 340
+      otherScene(b, state, 340)
+      const section = new Set<string>()
+      for (let y = 59; y < 96; y++) section.add(b.c.getImageData(340, y, 1, 1).data.join())
+      if (section.size < 5) failures.push('Flat entrance ' + zone)
+      if (b.c.getImageData(340, 97, 1, 1).data[1] !== 255) failures.push('Missing boarding sill ' + zone)
+    }
+    if (backgrounds.size !== 2) failures.push('Rail stations share silhouette ' + day)
+  }
+  for (const d of [-1, 1])
+    for (let phase = 0; phase < 8; phase++) {
+      const shapes = new Set<string>()
+      for (const kind of [2, 5, 6, 7]) {
+        const bag = brush(surface(56, 58))
+        luggage(bag, { ...original, kind, id: 3 }, 28, 46, d, phase)
+        const data = bag.c.getImageData(0, 0, 56, 58).data
+        shapes.add(data.filter((_, i) => i % 4 === 3).join())
+      }
+      if (shapes.size !== 4) failures.push('Duplicate bags ' + phase + '/' + d)
+    }
   function setup(zone: Zone) {
     arrive(r, Math.max(0, r.plan.indexOf(zone)))
     r.zone = zone
@@ -355,6 +384,9 @@ export async function inspect() {
   const withFlask = b.c.getImageData(187, 94, 7, 9).data
   if (bag.some((v, i) => v !== withFlask[i])) failures.push('Zina lost her bag')
   const saved = JSON.stringify(r)
+  const faces = surface(336, 6 * 46)
+  let neutral = 0,
+    leaks = 0
   for (const d of [-1, 1])
     for (let k = 0; k < 12; k++)
       for (let i = 0; i < 8; i++) {
@@ -362,9 +394,36 @@ export async function inspect() {
         body.c.clearRect(0, 0, 56, 58)
         rider(body, r, npc, 28, 50, d, 385, true)
         const image = readPixels()
+        const protest = { ...r, extra: { ...r.extra, speaker: { id: npc.id, line: 0, until: r.tick + 50 } } }
+        body.c.clearRect(0, 0, 56, 58)
+        rider(body, protest, npc, 28, 50, d, 385, true)
+        const reacted = readPixels()
+        body.c.clearRect(0, 0, 56, 58)
+        rider(body, r, { ...npc, told: 12 }, 28, 50, d, 385, true)
+        const asked = readPixels()
+        let diff = 0,
+          polite = 0
+        for (let j = 0; j < image.length; j++) {
+          if (image[j] !== reacted[j]) diff++
+          if (reacted[j] !== asked[j]) polite++
+          if (image[j] === reacted[j] && image[j] === asked[j]) continue
+          const x = (j >> 2) % 56,
+            y = Math.floor(j / 224)
+          if (y < 18 || y > 28 || x < 22 || x > 33) leaks++
+        }
+        if (!diff || !polite) neutral++
+        if (i === 2 && d === 1) {
+          const x = (k % 2) * 168,
+            y = Math.floor(k / 2) * 46
+          for (const [j, pixels] of [image, asked, reacted].entries())
+            faces.putImageData(new ImageData(pixels, 56, 58), x + j * 56, y - 6, 0, 6, 56, 46)
+        }
         if (!image.slice(49 * 56 * 4, 50 * 56 * 4).some((v) => v)) throw Error('No support ' + k + ' / ' + i)
         if (image.slice(50 * 56 * 4).some((v) => v)) throw Error('Floor crossed ' + k + ' / ' + i)
       }
+  if (neutral || leaks)
+    failures.push('passenger faces unchanged ' + neutral + ' of 192, contacts changed ' + leaks)
+  result.faces = faces.canvas.toDataURL()
   if (JSON.stringify(r) !== saved) throw Error('render mutated run')
   return { result, failures }
 }

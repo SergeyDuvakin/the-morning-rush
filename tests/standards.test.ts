@@ -1,11 +1,42 @@
 import { it, expect, vi } from 'vitest'
 import { createRun, arrive } from '../web/src/sim/plan'
 import { outcome } from '../web/src/domain/result'
-import { summary } from '../web/src/ui/dialogs'
+import { instruction } from '../web/src/sim/goals'
+import { doors } from '../web/src/sim/model'
+import { stopOpens } from '../web/src/sim/timetable'
+import { summary, details } from '../web/src/ui/dialogs'
+import { fresh } from '../web/src/domain/profile'
 import { ask } from '../web/src/sim/crowd'
 import { traffic, TrafficBuffer } from '../web/src/sim/traffic'
 vi.mock('../web/src/render/art', () => ({ portrait: () => '' }))
 const trip = () => createRun('ranked', 17, 12, 1, 'serega', undefined, '', 'R05')
+it('Без звука сигнал открытых дверей выше бытовой реплики, качка видна заранее', () => {
+  const r = createRun('ranked', 25, 20, 1, 'gena', undefined, '', 'R08')
+  arrive(r, r.plan.indexOf('platform'))
+  r.notice = 'Проходите!'
+  r.noticeUntil = 300
+  r.elapsed = doors(r) + 60
+  expect(instruction(r)).toContain('двери № 2')
+  arrive(r, r.plan.indexOf('car'))
+  r.notice = 'Проходите!'
+  r.noticeUntil = 300
+  r.elapsed = stopOpens - 30
+  expect(instruction(r)).toContain('Качка')
+  r.elapsed = stopOpens
+  expect(instruction(r)).toContain('дай выйти')
+})
+it('В итогах опоздания видно время на чтение и штрафы отдельно от пути', () => {
+  const r = trip()
+  r.status = 'late'
+  r.penalties = 360
+  r.left = 0
+  r.tick = r.total - r.penalties + 78
+  r.extra.readTicks = 78
+  const txt = details(r, fresh(), outcome(r))
+  expect(txt).toContain('Штрафы · 6 с')
+  expect(txt).toContain('Чтение · 1,3 с')
+  expect(summary(r, outcome(r), 0, 0)).toContain('Штрафы')
+})
 it('Победа за долю секунды не выглядит опозданием', () => {
   const r = trip()
   r.status = 'office'

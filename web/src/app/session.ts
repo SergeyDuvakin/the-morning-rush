@@ -1,4 +1,5 @@
 import { closeWeekend } from '../domain/week'
+import { rememberWeek } from '../sim/encounters'
 import { migrate } from '../storage/migrate'
 import { Store, parseProfile } from '../storage/store'
 import { fresh, bonus, type Profile } from '../domain/profile'
@@ -46,6 +47,7 @@ export class Session {
       )
     if (mode !== 'quick') p.serial = Math.max(p.serial, next.attempt)
     if (mode === 'ranked') {
+      if (!run) rememberWeek(next, p.last)
       p.run = next
       p.receipt = null
     }

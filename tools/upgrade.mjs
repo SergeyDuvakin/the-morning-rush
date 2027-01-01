@@ -6,7 +6,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 if (fs.existsSync('.playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.playwright')
 const { chromium } = await import('playwright')
-// Публичные сборки из истории main в порядке версий α1…α12.
+// Публичные сборки из истории main в порядке версий α1…α13.
 const releases = [
   '9237a4117b03f43c601638d219cb27b91065920b',
   '8c8587bd73823ea691d24176658036c32fc6e709',
@@ -19,7 +19,8 @@ const releases = [
   '021140db9edc0ddb3327ed04dd96a3025cbe04ce',
   '63658a27f5c8e92078bc0f481b0929efcfe567a9',
   '463fb0f07bc926e7f99ffdbbd3c8d9e1b6608f25',
-  '782bce36e70308181ea6620ccb94100a2ccb8391'
+  '782bce36e70308181ea6620ccb94100a2ccb8391',
+  'e0f4f2a62134d17af259bf60b5025ff185e97e92'
 ]
 if (process.argv.includes('--all')) {
   const version = JSON.parse(fs.readFileSync('package.json')).version
@@ -33,7 +34,7 @@ if (process.argv.includes('--all')) {
 const alpha = Number(process.argv.find((arg) => arg.startsWith('--alpha'))?.slice(7) ?? 2)
 const old = releases[alpha - 1]
 assert(old, 'Неизвестная версия для проверки обновления')
-const compatible = alpha >= 13
+const compatible = alpha >= 14
 const origin = 'http://127.0.0.1:5194',
   base = '/the-morning-rush/',
   url = origin + base
@@ -41,6 +42,7 @@ const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.css': 'text/css',
+  '.txt': 'text/plain; charset=utf-8',
   '.json': 'application/json',
   '.png': 'image/png',
   '.webmanifest': 'application/manifest+json'
@@ -159,7 +161,7 @@ try {
   await originalTab.waitForFunction(() => !!navigator.serviceWorker.controller)
   const second = await open()
   const first = await start(second, true)
-  assert.equal(first.run.planVersion, Math.min(alpha, 6))
+  assert.equal(first.run.planVersion, alpha === 13 ? 7 : Math.min(alpha, 6))
   const upgraded = await update(second, next, originalTab)
   await ctx.setOffline(true)
   await upgraded.reload()
@@ -181,7 +183,7 @@ try {
   await tap(upgraded, 'erase')
   await upgraded.locator('[data-id=start]').waitFor()
   const current = await start(upgraded, true)
-  assert.equal(current.run.planVersion, 7)
+  assert.equal(current.run.planVersion, 8)
   assert.equal(current.run.extra.briskSteps, true)
   const rollback = await update(upgraded, original)
   if (compatible) {
@@ -201,7 +203,7 @@ try {
   assert.deepEqual(current.wallet, after.wallet)
   console.log(
     compatible
-      ? 'Compatible plan 7 restored both ways OK'
+      ? 'Compatible plan 8 restored both ways OK'
       : 'Older client refuses the newer plan without overwriting it. Reinstall and resume OK'
   )
 } finally {

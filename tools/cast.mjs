@@ -27,7 +27,7 @@ for (const engine of [chromium, webkit]) {
     const dir = 'reports/cast/' + engine.name()
     fs.mkdirSync(dir, { recursive: true })
     const names = Object.keys(frames)
-    assert.equal(names.length, 14)
+    assert.equal(names.length, 15)
     if (failures.length) {
       console.error(engine.name(), failures)
       process.exitCode = 1

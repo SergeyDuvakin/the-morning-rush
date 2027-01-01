@@ -26,7 +26,7 @@ for (const engine of [chromium, webkit]) {
         quiet.suspend()
         return { unsupported: true }
       }
-      async function play(cues, settings = {}) {
+      async function play(cues, settings = {}, frequencies = []) {
         const ctx = new Audio(1, 24000, 48000)
         // Подаём настоящие узлы Web Audio на буфер без звука из динамиков.
         const sound = new window.Mix.Sound(() => ({
@@ -42,7 +42,11 @@ for (const engine of [chromium, webkit]) {
           currentTime: 0,
           suspend: async () => {},
           createGain: () => ctx.createGain(),
-          createOscillator: () => ctx.createOscillator(),
+          createOscillator: () => {
+            const osc = ctx.createOscillator()
+            frequencies.push(osc)
+            return osc
+          },
           destination: ctx.destination
         }
         for (const cue of cues)
@@ -55,7 +59,15 @@ for (const engine of [chromium, webkit]) {
         return Number(peak.toFixed(5))
       }
       const all = ['alarm', 'door', 'please', 'music', 'push', 'ticket', 'step', 'click']
+      const nodes = []
+      const busy = await play(
+        ['music', 'ticket', 'step', 'please', 'click', 'go', 'hold', 'door', 'alarm'],
+        {},
+        nodes
+      )
       return {
+        busy,
+        notes: nodes.map((n) => n.frequency.value),
         paused: await play([...all, 'pause']),
         mute: await play(all, { mute: true }),
         musicOff: await play(['music'], { music: 0 }),
@@ -78,6 +90,8 @@ for (const engine of [chromium, webkit]) {
     }
     assert.equal(levels.mute + levels.musicOff + levels.voiceOff + levels.fxOff, 0)
     assert.equal(levels.paused, 0)
+    assert.ok(levels.busy > 0 && levels.busy < 0.85 && levels.notes.length <= 10)
+    assert.deepEqual(levels.notes.slice(-4), [784, 784, 280, 220])
     assert(levels.mix < 0.85 && levels.mix > 0 && levels.music > 0 && levels.voice > 0 && levels.step > 0)
     assert(
       levels.alarm > levels.step * 2 &&

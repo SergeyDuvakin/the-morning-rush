@@ -16,7 +16,12 @@ const responses = [
   'НАШИ ТУТ! ПРОХОДИ!',
   'ВТОРАЯ! ТЕБЕ СЮДА!',
   'ЗА МНОЙ! СВЕРХУ!',
-  'ЗА МНОЙ! СНИЗУ!'
+  'ЗА МНОЙ! СНИЗУ!',
+  'ПРИВЕТ! ПРОХОДИ!',
+  'СЕГОДНЯ НЕ СПЛЮ!',
+  'ТЕПЕРЬ Я ПРОПУЩУ!',
+  'ПОМНЮ! ВТОРАЯ!',
+  'УЖЕ РЯДОМ! БЕГИ!'
 ]
 export function speech({ rect, sign }: Brush, r: Run, x: number, y: number, line: number | string) {
   const text = typeof line === 'string' ? line : responses[line]!

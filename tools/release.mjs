@@ -15,7 +15,7 @@ const files = {}
 for (const f of entries()) {
   if (['sw.js', 'build.json'].includes(f)) continue
   assert(
-    /^(index\.html|site\.webmanifest|(?:favicon-32|icon-192|apple-touch-icon)\.png|art\/(?:frames\.json|(?:cover|heroes|pr|pg|tr|gtr|umb|ch)\.png)|assets\/[\w-]+\.(js|css))$/.test(
+    /^(THIRD_PARTY_NOTICES\.txt|index\.html|site\.webmanifest|(?:favicon-32|icon-192|apple-touch-icon)\.png|art\/(?:frames\.json|(?:cover|heroes|pr|pg|tr|gtr|umb|ch)\.png)|assets\/[\w-]+\.(js|css))$/.test(
       f
     ),
     f

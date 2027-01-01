@@ -1,6 +1,20 @@
 import { extension, exchanging, intermediateLeg, barrier, passY } from './space'
-import { type Run, clamp, distance, doors } from './model'
+import { type Run, type Passenger, clamp, distance, door, doors } from './model'
 import { planDay, stopInterval, stopOpens } from './timetable'
+import { hasFlow } from './rules'
+
+// Две очереди оставляют середину выхода свободной. Цель корректируется до
+// шага и разделения соседей, сами координаты и места после поездки не меняем.
+export function queueTarget(a: Passenger) {
+  const origin = a.home.x < 0 ? -448 : 0
+  const center = origin + door.x
+  const dx = a.home.x - center
+  if (Math.abs(dx) >= 22 || a.home.y + a.offset >= 147 || a.told || a.yielding) return a.home.x
+  const side = dx === 0 ? (a.id % 2 ? 1 : -1) : Math.sign(dx)
+  return center + side * (22 + (a.id % 3) * 3)
+}
+export const approachingExit = (r: Run) =>
+  hasFlow(r.planVersion) && r.zone === 'car' && !!r.schedule && r.elapsed >= doors(r) - 210
 export function dailyNews(route: Run['route'], day: number, seed: number) {
   if (day === 1) return ''
   const plan = planDay(route, day, seed)

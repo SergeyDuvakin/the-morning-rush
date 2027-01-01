@@ -56,7 +56,8 @@ export function paceResult(r: Run) {
   if (!r.schedule || r.planVersion < 3 || r.status !== 'office') return null
   const limit = paceLimit(r.route, r.schedule, r.planVersion)
   const time = Math.ceil(
-    (r.tick +
+    (r.tick -
+      (r.extra.readTicks ?? 0) +
       r.penalties +
       (r.route === 'R08' && r.extra.fork === 2 && r.index > r.plan.indexOf('transfer')
         ? bridgeSeconds * 60

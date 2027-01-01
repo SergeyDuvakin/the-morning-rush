@@ -1,7 +1,7 @@
 {
   "name": "the-morning-rush",
   "private": true,
-  "version": "5.0.0-alpha.13",
+  "version": "5.0.0-alpha.14",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -16,23 +16,26 @@
     "lint": "eslint web/src tests && node tools/boundaries.mjs",
     "test": "vitest run",
     "test:replay": "vitest run tests/replay.test.ts",
-    "build": "npm run art:pack -- --strict && vite build && node tools/release.mjs",
-    "check:budget": "node tools/release.mjs --check",
+    "build": "npm run art:pack -- --strict && vite build && node tools/licenses.mjs --write && node tools/release.mjs",
+    "check:budget": "node tools/licenses.mjs && node tools/release.mjs --check",
     "test:e2e": "node tools/browser.mjs",
     "test:visual": "node tools/browser.mjs --visual",
     "test:balance": "node tools/balance.mjs",
     "test:reaction": "node tools/reaction.mjs",
     "test:matrix": "node tools/matrix.mjs",
     "test:upgrade": "node tools/upgrade.mjs --all",
-    "check:release": "node tools/release.mjs --clean",
+    "check:release": "node tools/licenses.mjs && node tools/release.mjs --clean",
     "test:offline": "node tools/offline.mjs",
     "test:pages": "node tools/pages.mjs",
     "test:touch": "node tools/touch.mjs",
     "test:journey": "node tools/journey.mjs",
     "test:cast": "node tools/cast.mjs",
+    "test:visibility": "node tools/visibility.mjs",
+    "test:career": "node tools/career.mjs",
+    "test:legibility": "node tools/legibility.mjs",
     "test:renderer": "node tools/compare.mjs && node tools/scenes.mjs && node tools/mix.mjs",
     "test:storage": "node tools/storage.mjs && node tools/privacy.mjs",
-    "check": "npm run baseline && npm run art:pack -- --strict && npm run typecheck && npm run lint && npm test && npm run build && npm run check:budget && npm run test:e2e && npm run test:visual && npm run test:cast && npm run test:matrix && npm run test:storage"
+    "check": "npm run baseline && npm run art:pack -- --strict && npm run typecheck && npm run lint && npm test && npm run build && npm run check:budget && npm run test:e2e && npm run test:visual && npm run test:cast && npm run test:matrix && npm run test:storage && npm run test:legibility && npm run test:visibility && npm run test:career"
   },
   "dependencies": {
     "zod": "^4.3.6"

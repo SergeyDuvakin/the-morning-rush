@@ -6,6 +6,7 @@ import { gear } from './gear'
 import { passengers, phase, stride, rearPose, type WalkView } from './gait'
 import { bob, fit, seasonal, luggage } from './wardrobe'
 import { grip, seated } from './bench'
+import { reaction, expression } from './expressions'
 
 const idle = ['idle_0', 'idle_1', 'idle_2'] as const
 const dark = '#1a1626'
@@ -21,10 +22,12 @@ export function rider(
 ) {
   const name = passengers[a.kind]!
   const step = (a.gait ?? 0) >= 3 ? phase(a.stride ?? 0, true) : -1
-  const rest = t && !a.told ? Math.floor((t + a.id * 7) / 37) % 3 : 0
+  const mood = reaction(r, a)
+  const rest = t && !mood ? Math.floor((t + a.id * 7) / 37) % 3 : 0
   if (step >= 0) stride(b, name, x, y, d < 0, step)
-  else b.draw('ch', name + '_' + (a.told ? 'surprised' : idle[rest]), x - 16, y - 44, d < 0)
+  else b.draw('ch', name + '_' + (mood ?? idle[rest]), x - 16, y - 44, d < 0)
   const base = y + (step >= 0 ? bob(step) : rest === 1 ? 1 : 0)
+  if (mood && step >= 0) expression(b, name, mood, x, base, d < 0)
   if (street && a.kind !== 1 && a.kind !== 11)
     seasonal(b, r, x, base - (a.kind === 0 ? 20 : a.kind === 6 ? 22 : 23), d, a.kind + a.id, t ? step : -1)
   luggage(b, a, x, base, d, t ? step : -1)

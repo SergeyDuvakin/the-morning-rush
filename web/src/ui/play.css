@@ -197,6 +197,9 @@
   font-size: var(--body);
   height: 52px;
 }
+.large:not(.compact) .ctrl button {
+  width: 150px;
+}
 .left .stick {
   left: auto;
   right: var(--pad);

@@ -43,10 +43,12 @@ export class Sound {
     this.duck = this.next = 0
     if (this.ctx?.state === 'running') void this.ctx.suspend()
   }
-  private tone(freq: number, duration: number, bus: Bus, start: number, level = 1) {
+  private tone(freq: number, duration: number, bus: Bus, start: number, level = 1, urgent = false) {
     const c = this.ctx,
       v = this.prefs()
-    if (!c || v.mute || !v[bus] || this.active.size >= 10 || (bus === 'voice' && this.voices >= 2)) return
+    // У сигнала двери и тревоги по две ноты. Шаги и реплики не занимают их места.
+    const limit = urgent ? 10 : 10 - notes.door.length - notes.alarm.length
+    if (!c || v.mute || !v[bus] || this.active.size >= limit || (bus === 'voice' && this.voices >= 2)) return
     const o = c.createOscillator(),
       g = c.createGain()
     o.type = bus === 'music' ? 'sine' : 'triangle'
@@ -74,14 +76,16 @@ export class Sound {
     if (now - (this.last.get(id) ?? -1) < 0.09) return
     this.last.set(id, now)
     const voice = ['please', 'farewell'].includes(id)
-    if (voice || id === 'door' || id === 'alarm') this.duck = now + 0.65
+    const urgent = id === 'door' || id === 'alarm'
+    if (voice || urgent) this.duck = now + 0.65
     notes[id].forEach((n, i) =>
       this.tone(
         n,
         id === 'step' ? 0.046 : id === 'click' ? 0.064 : 0.18,
         voice ? 'voice' : 'sfx',
         now + i * 0.09,
-        id === 'step' ? 0.38 : id === 'click' ? 0.66 : id === 'alarm' || id === 'door' ? 1.16 : 1
+        id === 'step' ? 0.38 : id === 'click' ? 0.66 : urgent ? 1.16 : 1,
+        urgent
       )
     )
     if (this.prefs().haptic && !this.prefs().calm && ['ticket', 'push', 'win'].includes(id))

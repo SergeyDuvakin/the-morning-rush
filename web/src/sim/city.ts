@@ -1,5 +1,5 @@
-import { via } from './forks'
-import { inputWindow, walkToMetroTicks } from './rules'
+import { via, bridge } from './forks'
+import { bridgeSeconds, inputWindow, walkToMetroTicks, hasFlow, inspectionTicks } from './rules'
 import { interaction, encounterStep, encounter } from './encounters'
 import { shortRide, onBus, busAge, rideLength, extension, aroundWorks, outdoors } from './space'
 import { weatherFor, asForecast, laneY } from './timetable'
@@ -7,6 +7,7 @@ import { type Run, distance, clamp, pole, localPoint } from './model'
 const mark = (x: number, y = 117) => ({ x, y })
 const stop = mark(306),
   validator = mark(172, 127),
+  inspector = mark(125, 162),
   train = mark(340),
   security = mark(154, 133),
   lift = mark(302, 112),
@@ -61,7 +62,7 @@ export function cityGoal(r: Run) {
       return r.player.x < 234 ? mark(240, laneY(r)) : end
     case 'mcd':
     case 'mck':
-      return x.validated ? train : via(r, 'R07') ? mark(125, 162) : validator
+      return x.validated ? train : via(r, 'R07') ? inspector : validator
     case 'office':
       return !x.pass ? security : x.stairs || via(r, 'R05') ? stairs : lift
     case 'park':
@@ -80,7 +81,8 @@ export function otherAction(r: Run) {
       break
     case 'mcd':
     case 'mck':
-      if (near(r, via(r, 'R07') ? mark(125, 162) : validator) && !e.validated) return 'Приложить'
+      if (e.inspection) return 'Проверка…'
+      if (near(r, via(r, 'R07') ? inspector : validator) && !e.validated) return 'Приложить'
       if (near(r, train)) return e.validated ? 'Войти' : 'Рискнуть'
       break
     case 'car':
@@ -127,8 +129,7 @@ export function otherHint(r: Run) {
           ? 'Автобус здесь · успей сесть'
           : 'Автобус через ' + Math.ceil(busMotion(r).wait / 60) + ' с · такси слева'
     case 'transfer':
-      if (via(r, 'R08') && r.index === r.plan.indexOf('transfer'))
-        return 'К мосту · обход ' + (laneY(r) > 130 ? 'снизу' : 'сверху')
+      if (bridge(r)) return 'Мост −' + bridgeSeconds + ' с · обход ' + (laneY(r) > 130 ? 'снизу' : 'сверху')
       return (
         (r.plan[r.index + 1] === 'mck' ? 'На МЦК' : 'На другую линию') +
         ' · обойди ремонт ' +
@@ -257,7 +258,16 @@ export function cityStep(r: Run, a: string, note: (text: string) => void, fine: 
       return p.x >= 352
     case 'mcd':
     case 'mck':
-      if (a === 'Приложить') {
+      if (a === 'Приложить' && hasFlow(r.planVersion) && via(r, 'R07') && !e.inspection)
+        e.inspection = inspectionTicks
+      if (e.inspection) {
+        Object.assign(p, inspector, { vx: 0, vy: 0 })
+        if (--e.inspection) break
+        delete e.inspection
+        r.focus = null
+        e.validated = true
+        note('Билет проверен · к поезду →')
+      } else if (a === 'Приложить') {
         e.validated = true
         note('Билет подтверждён ✓')
       }

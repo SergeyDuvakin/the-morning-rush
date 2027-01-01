@@ -1,4 +1,5 @@
-import type { Passenger } from '../sim/model'
+import type { Passenger, Run } from '../sim/model'
+import { reaction, frontExpression } from './expressions'
 import { brush, type Brush } from './art'
 import { phase, passengers, styles } from './gait'
 import { luggage, bob } from './wardrobe'
@@ -151,7 +152,7 @@ function strip(name: string, up: boolean) {
   }
   return canvas
 }
-export function stairPassenger(b: Brush, a: Passenger, x: number, y: number, up: boolean, t: number) {
+export function stairPassenger(b: Brush, a: Passenger, x: number, y: number, up: boolean, t: number, r: Run) {
   const name = passengers[a.kind]!
   const key = up ? name + 'Back' : name + 'Front'
   let img = cache.get(key)
@@ -162,5 +163,7 @@ export function stairPassenger(b: Brush, a: Passenger, x: number, y: number, up:
   const stride = (a.gait ?? 0) >= 3 ? phase(a.stride ?? 0, true) : -1
   const pose = stride < 0 ? 8 : stride
   b.c.drawImage(img, 48 * pose, 0, 48, 48, x - 24, y - 44, 48, 48)
+  const mood = !up && reaction(r, a)
+  if (mood) frontExpression(b, mood, x, y - 44 + looks[name]![4] + bob(stride))
   luggage(b, a, x, y + bob(stride), up ? -1 : 1, t ? stride : -1)
 }
